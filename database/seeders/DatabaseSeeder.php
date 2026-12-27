@@ -2,24 +2,27 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Role;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
+    /** Un compte fictif par rôle, mot de passe « password ». Jamais hors du poste de développement. */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (! app()->environment('local', 'testing')) {
+            $this->command?->error('Données fictives refusées hors du poste de développement.');
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+            return;
+        }
+
+        foreach (Role::cases() as $role) {
+            $email = str_replace('_', '-', $role->value).'@example.com';
+
+            if (User::where('email', $email)->doesntExist()) {
+                User::factory()->role($role)->create(['email' => $email, 'last_name' => $role->label(), 'first_name' => 'Démo']);
+            }
+        }
     }
 }
