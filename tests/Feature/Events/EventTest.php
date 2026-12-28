@@ -265,7 +265,7 @@ class EventTest extends TestCase
         $this->assertInvalid('entries', fn () => $enter($this->manager, 'referee'));
         $this->assertNull($enter($this->manager)->first()->event_category_id);
         $this->assertInvalid('entries', fn () => $enter($this->manager), 'déjà engagé');
-        $this->assertInvalid('entries', fn () => $this->enter($seminar), 'que des coachs');
+        $this->assertInvalid('entries', fn () => $this->enter($this->event(['type' => 'meeting'])), 'que des coachs');
     }
 
     public function test_the_federation_validates_refuses_and_publishes_the_list(): void

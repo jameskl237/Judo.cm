@@ -4,6 +4,8 @@ namespace App\Enums;
 
 enum EntryStatus: string
 {
+    /** Frais d'engagement pas encore payés : la fédération ne le valide pas. */
+    case Unpaid = 'unpaid';
     case Pending = 'pending';
     case Validated = 'validated';
     /** Désengagé par le club, ou refusé par la fédération avec un motif. */
@@ -16,10 +18,11 @@ enum EntryStatus: string
     public function label(): string
     {
         return match ($this) {
+            self::Unpaid => 'Paiement attendu',
             self::Pending => 'À valider',
             self::Validated => 'Validé',
             self::Withdrawn => 'Retiré',
-            self::AwaitingPayment => 'Frais à payer',
+            self::AwaitingPayment => 'Supplément à payer',
             self::Disqualified => 'Disqualifié',
         };
     }

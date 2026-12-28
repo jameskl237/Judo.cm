@@ -144,8 +144,11 @@ class DatabaseSeeder extends Seeder
         $place = ['region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé'];
         $events->publish($agent, $events->create($agent, [
             ...$place, 'type' => 'competition', 'title' => 'Championnat national Seniors', 'venue' => 'Palais des sports',
-            'starts_on' => $day(60), 'ends_on' => $day(61), 'entry_deadline' => $day(45), 'categories' => WeightCategory::pluck('id')->all(),
+            'starts_on' => $day(60), 'ends_on' => $day(61), 'entry_deadline' => $day(45), 'entry_fee' => 5000, 'categories' => WeightCategory::pluck('id')->all(),
         ]));
+        $dan = Grade::firstWhere('name', '1er kyu')->id;
+        $events->publish($agent, $events->create($agent, [...$place, 'type' => 'dan_exam', 'title' => 'Passage de DAN', 'starts_on' => $day(40), 'ends_on' => $day(40), 'entry_deadline' => $day(30), 'min_grade_id' => $dan, 'entry_fee' => 15000]));
+        $events->publish($agent, $events->create($agent, [...$place, 'type' => 'seminar', 'title' => 'Séminaire technique', 'starts_on' => $day(50), 'ends_on' => $day(51), 'entry_deadline' => $day(40)]));
         $events->create($agent, [...$place, 'type' => 'meeting', 'title' => 'Assemblée générale', 'starts_on' => $day(90), 'ends_on' => $day(90)]);
     }
 

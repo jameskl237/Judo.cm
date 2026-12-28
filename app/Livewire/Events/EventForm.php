@@ -3,6 +3,7 @@
 namespace App\Livewire\Events;
 
 use App\Enums\EventType;
+use App\Enums\FeeType;
 use App\Enums\ReferenceList;
 use App\Models\Event;
 use App\Models\WeightCategory;
@@ -15,7 +16,7 @@ use Livewire\Component;
 
 class EventForm extends Component
 {
-    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'description', 'categories'];
+    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description', 'categories'];
 
     #[Locked]
     public ?string $eventId = null;
@@ -38,17 +39,34 @@ class EventForm extends Component
 
     public string $min_grade_id = '';
 
+    public string $entry_fee = '';
+
     public string $description = '';
 
     /** @var list<string> */
     public array $categories = [];
 
-    public function mount(?Event $event = null): void
+    /** Le tarif des paramètres est proposé pour une nouvelle compétition. */
+    public function updatedType(SettingsService $settings): void
     {
+        if ($this->eventId === null) {
+            $this->entry_fee = $this->type === EventType::Competition->value ? $this->defaultFee($settings) : '';
+        }
+    }
+
+    private function defaultFee(SettingsService $settings): string
+    {
+        return (string) $settings->currentSeason()?->fees()->where(['type' => FeeType::CompetitionEntry, 'active' => true])->where('amount', '>', 0)->value('amount');
+    }
+
+    public function mount(SettingsService $settings, ?Event $event = null): void
+    {
+        $this->entry_fee = $this->defaultFee($settings);
+
         if ($event?->exists) {
             $this->eventId = $event->id;
             $this->fill([
-                ...array_map(strval(...), $event->only(['title', 'region_id', 'city', 'venue', 'min_grade_id', 'description'])),
+                ...array_map(strval(...), $event->only(['title', 'region_id', 'city', 'venue', 'min_grade_id', 'entry_fee', 'description'])),
                 'type' => $event->type->value, 'starts_on' => $event->starts_on->toDateString(), 'ends_on' => $event->ends_on->toDateString(),
                 'entry_deadline' => (string) $event->entry_deadline?->toDateString(),
                 'categories' => $event->categories()->pluck('weight_category_id')->all(),

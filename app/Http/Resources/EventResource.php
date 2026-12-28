@@ -33,6 +33,8 @@ class EventResource extends JsonResource
             'categories' => $this->categories->map(fn (EventCategory $category): array => [
                 ...$category->only(['id', 'label', 'age_name', 'min_age', 'max_age', 'limit_kg', 'over_kg', 'is_over']), 'sex' => $category->sex->value,
             ]),
+            // Frais d'engagement en FCFA ; null : gratuit.
+            'entry_fee' => $this->entry_fee,
             // Frais de surclassement et de sous-classement ; null : non accepté.
             'category_change_fee' => $this->category_change_fee,
             'entries_published_at' => $this->entries_published_at?->toIso8601String(),

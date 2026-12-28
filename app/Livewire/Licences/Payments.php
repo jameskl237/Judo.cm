@@ -4,6 +4,7 @@ namespace App\Livewire\Licences;
 
 use App\Enums\PaymentOperator;
 use App\Enums\PaymentStatus;
+use App\Models\EntryFee;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\WeighIn;
@@ -102,6 +103,7 @@ class Payments extends Component
     {
         return $query->with(['payer', 'payerClub', 'payable' => fn (MorphTo $morph) => $morph->morphWith([
             Licence::class => ['club', 'season', 'athlete', 'user'], WeighIn::class => ['category', 'entry.athlete', 'entry.event'],
+            EntryFee::class => ['event', 'entries.athlete', 'entries.user'],
         ])]);
     }
 }

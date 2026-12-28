@@ -85,14 +85,18 @@ class EntryService
             }
 
             foreach ($entries as $entry) {
+                // Des frais déjà payés restent acquis si la personne avait été retirée.
+                $fee = $entry->paid_at ? $entry->fee_amount : ($event->type->charges($entry->function) ? $event->entry_fee : null);
                 $entry->forceFill([
-                    'status' => EntryStatus::Pending, 'video_consented_at' => now(), 'withdrawal_reason' => null, 'decided_at' => null,
+                    'status' => $fee === null || $entry->paid_at ? EntryStatus::Pending : EntryStatus::Unpaid, 'fee_amount' => $fee, 'video_consented_at' => now(), 'withdrawal_reason' => null, 'decided_at' => null,
                 ])->save();
                 $this->audit->record('engagement.demande', $actor, $entry);
             }
 
-            $count = $entries->count();
-            $this->notifications->toFederation($this->alert($event, $count > 1 ? "$count engagements à valider" : 'Engagement à valider', $event->title));
+            // Un engagement à payer n'arrive à la fédération qu'après le paiement.
+            if ($count = $entries->where('status', EntryStatus::Pending)->count()) {
+                $this->notifications->toFederation($this->alert($event, $count > 1 ? "$count engagements à valider" : 'Engagement à valider', $event->title));
+            }
 
             return $entries;
         });
@@ -105,7 +109,7 @@ class EntryService
 
         DB::transaction(function () use ($actor, $entry) {
             $this->assertOpen(Event::lockForUpdate()->findOrFail($entry->event_id));
-            $entry = $this->lock($entry, EntryStatus::Pending, EntryStatus::Validated);
+            $entry = $this->lock($entry, EntryStatus::Unpaid, EntryStatus::Pending, EntryStatus::Validated);
             $entry->forceFill(['status' => EntryStatus::Withdrawn])->save();
             $this->audit->record('engagement.retrait', $actor, $entry);
         });
@@ -181,8 +185,8 @@ class EntryService
                 return;
             }
 
-            if (! $event->entries()->where('status', EntryStatus::Validated)->exists()) {
-                throw ValidationException::withMessages(['entries' => "Validez d'abord au moins un engagement."]);
+            if (! $event->entries()->where(['status' => EntryStatus::Validated, 'function' => LicenceFunction::Athlete])->exists()) {
+                throw ValidationException::withMessages(['entries' => "Validez d'abord au moins un athlète."]);
             }
 
             $event->forceFill(['entries_published_at' => now()])->save();
@@ -224,7 +228,7 @@ class EntryService
 
                 return [
                     'athlete' => $athlete, 'categories' => $categories, 'entry' => $entries->get($athlete->id),
-                    'problem' => $this->athleteProblem($event, $athlete, $licensed->has($athlete->id), $categories->isNotEmpty()),
+                    'problem' => $this->athleteProblem($event, $athlete, $licensed->has($athlete->id), $event->type !== EventType::Competition || $categories->isNotEmpty()),
                 ];
             });
     }
@@ -249,7 +253,7 @@ class EntryService
         $athlete = Athlete::with('grade')->find($row['athlete_id']);
         $this->authorize($athlete !== null && $this->access->canManageEntries($actor, $athlete->club_id));
 
-        if ($event->type !== EventType::Competition) {
+        if (! $event->type->acceptsAthletes()) {
             return "{$athlete->full_name} : cet événement ne reçoit que des coachs et des arbitres.";
         }
 
@@ -259,9 +263,9 @@ class EntryService
             return "{$athlete->full_name} : déjà engagé.";
         }
 
-        $category = $event->categories()->find($row['event_category_id'] ?? null);
+        $category = $event->type === EventType::Competition ? $event->categories()->find($row['event_category_id'] ?? null) : null;
 
-        if (! $category) {
+        if (! $category && $event->type === EventType::Competition) {
             return "{$athlete->full_name} : choisissez une catégorie.";
         }
 
@@ -320,7 +324,7 @@ class EntryService
         $licensed = $this->validLicences($event)->where($person)->exists();
 
         return $entry->athlete
-            ? $this->athleteProblem($event, $entry->athlete, $licensed, $entry->category?->accepts($entry->athlete, $event) ?? false)
+            ? $this->athleteProblem($event, $entry->athlete, $licensed, $event->type !== EventType::Competition || $entry->category?->accepts($entry->athlete, $event))
             : ($licensed ? null : "pas de licence valide le jour de l'événement");
     }
 

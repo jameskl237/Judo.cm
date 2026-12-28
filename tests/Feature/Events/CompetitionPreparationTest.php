@@ -309,7 +309,7 @@ class CompetitionPreparationTest extends TestCase
             ->call('saveCategoryChange')->assertHasErrors('fee')->set('change_fee', '10000')->call('saveCategoryChange')->assertHasNoErrors()->assertSee('Accepté · 10 000 FCFA');
 
         Livewire::actingAs($this->staff->fresh())->test(WeighIns::class, ['event' => $this->event])->call('select', $this->entry->id)
-            ->set('weight', '76')->call('record')->assertSee('Passer en Seniors · H −81 kg · 10 000 FCFA')->call('change')->assertHasNoErrors()->assertSee('Frais à payer');
+            ->set('weight', '76')->call('record')->assertSee('Passer en Seniors · H −81 kg · 10 000 FCFA')->call('change')->assertHasNoErrors()->assertSee('Supplément à payer');
         Livewire::actingAs($this->manager)->test(EventShow::class, ['event' => $this->event])->assertSee('Surclassement en Seniors · H −81 kg')->assertDontSee('76,00')->assertDontSee('76 kg')
             ->call('askPayment', $this->entry->id)->set('phone', '12')->call('pay')->assertHasErrors('phone')
             ->set('phone', '670000000')->call('pay')->assertHasNoErrors()->call('simulate', true)->assertHasNoErrors()->assertSee('Reçu des frais');

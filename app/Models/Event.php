@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 // Le statut et les publications ne passent que par les services Events.
-#[Fillable(['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'description'])]
+#[Fillable(['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description'])]
 class Event extends Model
 {
     use HasUlids;
@@ -28,7 +28,7 @@ class Event extends Model
         return [
             'type' => EventType::class, 'status' => EventStatus::class,
             'starts_on' => 'immutable_date', 'ends_on' => 'immutable_date', 'entry_deadline' => 'immutable_date',
-            'category_change_fee' => 'integer', 'published_at' => 'datetime', 'entries_published_at' => 'datetime',
+            'category_change_fee' => 'integer', 'entry_fee' => 'integer', 'published_at' => 'datetime', 'entries_published_at' => 'datetime',
         ];
     }
 
@@ -83,6 +83,13 @@ class Event extends Model
     {
         return $this->status === EventStatus::Published && $this->entry_deadline !== null
             && $this->entry_deadline->toDateString() >= self::today();
+    }
+
+    /** « 5 000 FCFA par athlète » @return Attribute<string, never> */
+    protected function entryFeeLabel(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->entry_fee === null ? 'Gratuit'
+            : number_format($this->entry_fee, 0, ',', ' ').' FCFA par '.($this->type === EventType::Competition ? 'athlète' : 'personne'));
     }
 
     /** « Accepté · 10 000 FCFA » @return Attribute<string, never> */

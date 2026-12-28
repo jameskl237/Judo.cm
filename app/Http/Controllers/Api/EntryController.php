@@ -8,6 +8,7 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Services\Events\CategoryChangeService;
+use App\Services\Events\EntryFeeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\WeighInService;
 use Illuminate\Http\JsonResponse;
@@ -58,6 +59,14 @@ class EntryController extends Controller
             'category' => $weighIn->category->only(['id', 'label']), 'fee_amount' => $weighIn->fee_amount,
             'entry' => new EntryResource($entry->refresh()->load(self::RELATIONS)),
         ]], 201);
+    }
+
+    /** Paie en une fois tout ce que le club doit pour cet événement (EVT-07). */
+    public function payAll(Request $request, Event $event, EntryFeeService $fees): JsonResponse
+    {
+        $clubId = $request->validate(['club_id' => ['required', 'string']])['club_id'];
+
+        return (new PaymentResource($fees->pay($request->user(), $event, $clubId, $request->all(), $request->header('Idempotency-Key'))))->response()->setStatusCode(202);
     }
 
     /** Frais de surclassement ou de sous-classement de la dernière pesée. */

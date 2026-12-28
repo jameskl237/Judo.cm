@@ -21,6 +21,7 @@
             <x-field name="starts_on" label="Début" type="date" required />
             <x-field name="ends_on" label="Fin" type="date" required />
             <x-field name="entry_deadline" label="Date limite d’engagement" type="date" :hint="$type === 'competition' ? 'Ce jour est encore ouvert ; ensuite tout est bloqué pour les clubs.' : 'Laissez vide si l’événement ne reçoit aucun engagement.'" />
+            <x-field name="entry_fee" label="Frais d’engagement (FCFA)" inputmode="numeric" :hint="($type === 'competition' ? 'Par athlète.' : 'Par personne engagée.').' Laissez vide si c’est gratuit.'" />
         </div>
         <div>
             <label for="description" class="mb-1.5 block text-sm font-semibold">Description (facultatif)</label>

@@ -22,6 +22,7 @@ class Entry extends Model
         return [
             'function' => LicenceFunction::class, 'status' => EntryStatus::class,
             'video_consented_at' => 'datetime', 'decided_at' => 'datetime',
+            'fee_amount' => 'integer', 'paid_at' => 'datetime',
         ];
     }
 

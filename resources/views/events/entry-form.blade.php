@@ -13,7 +13,7 @@
             @if ($athletes)
                 <section class="card">
                     <h2 class="text-lg font-extrabold">Athlètes</h2>
-                    <p class="mb-2 text-sm text-muted">Choisissez une catégorie pour chaque athlète à engager.</p>
+                    <p class="mb-2 text-sm text-muted">{{ $byCategory ? 'Choisissez une catégorie pour chaque athlète à engager.' : 'Cochez les athlètes à engager.' }}</p>
                     <ul class="divide-y divide-line">
                         @forelse ($athletes as ['athlete' => $athlete, 'categories' => $categories, 'problem' => $problem, 'entry' => $entry])
                             <li wire:key="{{ $athlete->id }}" class="flex flex-wrap items-center gap-3 py-3">
@@ -22,6 +22,8 @@
                                 @if ($entry) <x-entry-status :status="$entry->status" />
                                 @elseif ($problem)
                                     <p class="text-sm text-rose-ink">{{ Str::ucfirst($problem) }}@if (str_contains($problem, 'licence')) · <a href="{{ $athlete->currentLicence ? route('licences', ['licence' => $athlete->currentLicence->id]) : route('licences.create', ['athlete' => $athlete->id]) }}" class="link">{{ $athlete->currentLicence ? 'Voir la licence' : 'Demander une licence' }}</a>@endif</p>
+                                @elseif (! $byCategory)
+                                    <input type="checkbox" wire:model="choices.{{ $athlete->id }}" aria-label="Engager {{ $athlete->full_name }}" class="size-5 accent-brand">
                                 @else
                                     <select wire:model="choices.{{ $athlete->id }}" aria-label="Catégorie de {{ $athlete->full_name }}" class="input w-full sm:w-64"><option value="">Ne pas engager</option>
                                         @foreach ($categories as $category) <option value="{{ $category->id }}">{{ $category->label }}</option> @endforeach
@@ -47,7 +49,8 @@
             @if ($club_id)
                 <div class="card space-y-5">
                     <x-checkbox name="video_consent">Le club confirme que les personnes engagées, et les parents des mineurs, acceptent d’être filmés et que les vidéos de l’événement soient diffusées.</x-checkbox>
-                    <div class="flex justify-between gap-3"><a href="{{ route('events.show', $event) }}" class="btn btn-light">Annuler</a><button class="btn btn-primary" wire:loading.attr="disabled">Envoyer les engagements</button></div>
+                    @if ($event->entry_fee) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">Frais : {{ $event->entry_fee_label }}. Vous payez à l’étape suivante, en une fois. La fédération reçoit les engagements après le paiement, à faire avant la date limite.</p> @endif
+                    <div class="flex justify-between gap-3"><a href="{{ route('events.show', $event) }}" class="btn btn-light">Annuler</a><button class="btn btn-primary" wire:loading.attr="disabled">{{ $event->entry_fee ? 'Enregistrer les engagements' : 'Envoyer les engagements' }}</button></div>
                 </div>
             @endif
         </form>

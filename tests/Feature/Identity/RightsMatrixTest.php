@@ -21,6 +21,7 @@ use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\DesignationService;
+use App\Services\Events\EntryFeeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
 use App\Services\Events\WeighInService;
@@ -92,7 +93,7 @@ class RightsMatrixTest extends TestCase
         $entry = $this->entry($event, $athlete);
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
-        $changes = app(CategoryChangeService::class);
+        [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
         $people = fn (Athlete $a): array => ['video_consent' => true, 'entries' => [['function' => 'athlete', 'athlete_id' => $a->id]]];
@@ -137,6 +138,8 @@ class RightsMatrixTest extends TestCase
             'EVT-03 dans un autre club' => [self::FEDERATION, fn ($u) => $entries->enter($u, $event, $people($foreign))],
             'EVT-05 désengager un athlète' => [self::WITH_CLUB, fn ($u) => $entries->withdraw($u, $entry)],
             'EVT-05 dans un autre club' => [self::FEDERATION, fn ($u) => $entries->withdraw($u, $foreignEntry)],
+            'EVT-07 payer les engagements' => [self::WITH_CLUB, fn ($u) => $fees->pay($u, $event, $this->club->id, [])],
+            'EVT-07 dans un autre club' => [self::FEDERATION, fn ($u) => $fees->pay($u, $event, $this->otherClub->id, [])],
             'EVT-08 valider un engagement' => [self::FEDERATION, fn ($u) => $entries->approve($u, $event, [$entry->id])],
             'EVT-08 refuser un engagement' => [self::FEDERATION, fn ($u) => $entries->refuse($u, $entry, 'x')],
             'EVT-08 publier la liste' => [self::FEDERATION, fn ($u) => $entries->publishList($u, $event)],

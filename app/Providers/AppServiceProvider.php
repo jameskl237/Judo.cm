@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\Athlete;
+use App\Models\EntryFee;
 use App\Models\Licence;
 use App\Models\User;
 use App\Models\WeighIn;
@@ -33,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Nom stable en base, indépendant du nom de la classe.
-        Relation::morphMap(['licence' => Licence::class, 'weigh_in' => WeighIn::class]);
+        Relation::morphMap(['licence' => Licence::class, 'weigh_in' => WeighIn::class, 'entry_fee' => EntryFee::class]);
 
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
         Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));

@@ -13,8 +13,8 @@
                 <select wire:model.live="category" aria-label="Filtrer par catégorie" class="input w-auto max-w-full"><option value="">Toutes les catégories</option>
                     @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
                 </select></div>
-            <x-tabs :current="$state" :options="['' => ['Tous', $counts['']], 'attente' => ['À peser', $counts['attente']], 'faite' => ['Pesés', $counts['faite']], 'frais' => ['Frais à payer', $counts['frais']]]" label="Filtrer par état" />
-            @if ($counts['frais']) <p wire:poll.15s class="mb-2 text-sm text-muted">« Frais à payer » disparaît dès que le club a payé.</p> @endif
+            <x-tabs :current="$state" :options="['' => ['Tous', $counts['']], 'attente' => ['À peser', $counts['attente']], 'faite' => ['Pesés', $counts['faite']], 'frais' => ['Supplément à payer', $counts['frais']]]" label="Filtrer par état" />
+            @if ($counts['frais']) <p wire:poll.15s class="mb-2 text-sm text-muted">« Supplément à payer » disparaît dès que le club a payé.</p> @endif
             <ul class="divide-y divide-line">
                 @forelse ($entries as $entry)
                     <li wire:key="{{ $entry->id }}" @class(['row-selected' => $selectedId === $entry->id])>

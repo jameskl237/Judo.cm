@@ -1,6 +1,6 @@
 @props(['amount', 'payment' => null, 'simulated' => false])
 {{-- Mobile Money et Orange Money. Le composant Livewire fournit operator, phone, pay() et simulate(). --}}
-@if ($payment?->status === App\Enums\PaymentStatus::Pending)
+@if ($payment?->isWaiting())
     <p wire:poll.5s class="rounded-xl bg-warm p-4 text-sm">En attente de la réponse de l'opérateur…</p>
     @if ($simulated)
         <p class="text-sm text-muted">Paiement simulé : aucun argent ne circule.</p>

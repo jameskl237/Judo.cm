@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Enums\PaymentOperator;
 use App\Enums\PaymentStatus;
+use App\Models\EntryFee;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\User;
@@ -44,6 +45,8 @@ class PaymentReport
             $query->where(fn ($query) => $query->whereAny(['receipt_number', 'provider_reference'], 'like', $like)
                 ->orWhereRelation('payerClub', 'name', 'like', $like)
                 ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query->search($term))
+                ->orWhereHasMorph('payable', [EntryFee::class], fn ($query) => $query->whereHas('entries', fn ($query) => $query
+                    ->whereHas('athlete', fn ($query) => $query->search($term))->orWhereHas('user', fn ($query) => $query->whereAny(['last_name', 'first_name'], 'like', $like))))
                 ->orWhereHasMorph('payable', [WeighIn::class], fn ($query) => $query->whereHas('entry.athlete', fn ($query) => $query->search($term))));
         }
 

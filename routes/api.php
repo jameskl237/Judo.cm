@@ -52,6 +52,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('events/{event}', [EventController::class, 'update']);
     Route::get('events/{event}/entries', [EntryController::class, 'index']);
     Route::post('events/{event}/entries', [EntryController::class, 'store']);
+    Route::post('events/{event}/entries/payment', [EntryController::class, 'payAll'])->middleware('throttle:20,1');
     Route::post('events/{event}/weigh-ins', [EntryController::class, 'weigh'])->middleware('throttle:300,1');
     Route::put('events/{event}/category-change', [EventController::class, 'categoryChange']);
     Route::post('entries/{entry}/payment', [EntryController::class, 'pay'])->middleware('throttle:20,1');

@@ -47,7 +47,7 @@ return [
         'weight_category_id' => 'catégorie de poids', 'guardian_name' => 'nom du parent ou tuteur', 'photo' => 'photo',
         'founded_on' => 'date de création', 'dojo' => 'salle', 'tatami_count' => 'tatamis', 'logo' => 'logo',
         'type' => 'type', 'venue' => 'salle', 'entry_deadline' => "date limite d'engagement", 'min_grade_id' => 'grade minimum', 'description' => 'description',
-        'user_id' => 'personne', 'weight' => 'poids', 'fee' => 'montant des frais', 'accepted' => 'acceptation',
+        'user_id' => 'personne', 'weight' => 'poids', 'fee' => 'montant des frais', 'entry_fee' => "frais d'engagement", 'accepted' => 'acceptation',
         'title' => 'titre', 'body' => 'message', 'audiences' => 'destinataires',
         'starts_on' => 'début', 'ends_on' => 'fin', 'fees.*.amount' => 'montant', 'fees.*.active' => 'actif',
         'rows.*.name' => 'nom', 'rows.*.code' => 'code', 'rows.*.belt' => 'ceinture', 'rows.*.min_age' => 'âge minimum',

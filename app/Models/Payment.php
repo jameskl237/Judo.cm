@@ -18,6 +18,9 @@ class Payment extends Model
 {
     use HasUlids;
 
+    /** Au-delà, un paiement resté sans réponse n'empêche plus un nouvel essai. */
+    private const PENDING_MINUTES = 15;
+
     /** @return array<string, string> */
     protected function casts(): array
     {
@@ -25,6 +28,12 @@ class Payment extends Model
             'amount' => 'integer', 'operator' => PaymentOperator::class,
             'status' => PaymentStatus::class, 'confirmed_at' => 'datetime',
         ];
+    }
+
+    /** L'opérateur n'a pas encore répondu. */
+    public function isWaiting(): bool
+    {
+        return $this->status === PaymentStatus::Pending && $this->created_at->gt(now()->subMinutes(self::PENDING_MINUTES));
     }
 
     /** @return MorphTo<Model, $this> */

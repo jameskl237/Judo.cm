@@ -25,9 +25,6 @@ use Throwable;
 /** Paiements Mobile Money et Orange Money, communs aux licences, engagements et commandes. */
 class PaymentService
 {
-    /** Au-delà, un paiement resté sans réponse n'empêche plus un nouvel essai. */
-    private const PENDING_MINUTES = 15;
-
     public function __construct(private AuditLogger $audit) {}
 
     /**
@@ -64,8 +61,8 @@ class PaymentService
                 throw ValidationException::withMessages(['payment' => "Aucun paiement n'est attendu."]);
             }
 
-            $pending = Payment::whereMorphedTo('payable', $locked)->where('status', PaymentStatus::Pending)
-                ->where('created_at', '>', now()->subMinutes(self::PENDING_MINUTES))->exists();
+            $pending = Payment::whereMorphedTo('payable', $locked)->where('status', PaymentStatus::Pending)->get()
+                ->contains(fn (Payment $payment): bool => $payment->isWaiting());
 
             if ($pending) {
                 throw ValidationException::withMessages(['payment' => 'Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.']);

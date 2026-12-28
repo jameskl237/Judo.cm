@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 /** Événements de la fédération (EVT-01, EVT-02) : brouillon, publication, annulation. */
 class EventService
 {
-    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'description'];
+    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description'];
 
     public function __construct(
         private AccessService $access,
@@ -193,6 +193,8 @@ class EventService
             'ends_on' => ['bail', 'required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'entry_deadline' => ['bail', $competition ? 'required' : 'nullable', 'date_format:Y-m-d', 'before_or_equal:starts_on'],
             'min_grade_id' => ['nullable', 'string', $orKept('grades', $event->min_grade_id)],
+            // Vide : gratuit.
+            'entry_fee' => ['nullable', 'integer', 'between:100,1000000'],
             'description' => ['nullable', 'string', 'max:2000'],
             'categories' => $competition ? ['required', 'array', 'max:200'] : ['array'],
             'categories.*' => ['string', 'distinct', Rule::exists('weight_categories', 'id')

@@ -8,6 +8,7 @@
         <x-details class="mt-6" :rows="[
             'Lieu' => $event->place, 'Région' => $event->region->name,
             'Date limite d’engagement' => $event->entry_deadline?->isoFormat('LL') ?? 'Sans engagement',
+            ...($event->entry_deadline ? ['Frais d’engagement' => $event->entry_fee_label] : []),
             'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
             ...($event->categories->isNotEmpty() ? ['Surclassement et sous-classement' => $event->category_change] : []),
         ]" />
@@ -28,6 +29,15 @@
             @else
                 <ul class="mt-4 flex flex-wrap gap-2">@foreach ($event->categories as $category) <li class="rounded-full bg-soft px-3 py-1.5 text-sm font-semibold">{{ $category->label }}</li> @endforeach</ul>
             @endif
+        </section>
+    @elseif ($entries->isNotEmpty())
+        <section class="card">
+            <h2 class="text-xl font-extrabold">Athlètes engagés · {{ $entries->flatten()->count() }}</h2>
+            <ul class="mt-3 divide-y divide-line">
+                @foreach ($entries->flatten() as $entry)
+                    <li class="flex flex-wrap justify-between gap-x-4 py-2.5"><a href="{{ route('judokas.show', $entry->athlete) }}" class="font-semibold hover:underline">{{ $entry->person_name }}</a><span class="text-muted">{{ $entry->club->name }}</span></li>
+                @endforeach
+            </ul>
         </section>
     @endif
 </div>

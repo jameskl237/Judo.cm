@@ -44,6 +44,7 @@ class AuditJournal
         'evenement.creation' => 'Événement créé', 'evenement.modification' => 'Événement modifié', 'evenement.publication' => 'Événement publié',
         'evenement.surclassement' => 'Surclassement : décision du président', 'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
         'engagement.demande' => 'Engagement demandé', 'engagement.validation' => 'Engagement validé', 'engagement.refus' => 'Engagement refusé', 'engagement.retrait' => 'Engagement retiré',
+        'engagement.paye' => 'Engagement payé', 'engagement.paiement_a_rembourser' => 'Frais d\'engagement à rembourser',
         'designation.ajout' => 'Désignation ajoutée', 'designation.retrait' => 'Désignation retirée',
         'pesee.compliant' => 'Pesée conforme', 'pesee.moved_up' => 'Pesée : surclassement', 'pesee.moved_down' => 'Pesée : sous-classement',
         'pesee.refused' => 'Pesée : refusé, hors catégorie', 'pesee.frais_payes' => 'Frais de surclassement payés', 'pesee.paiement_a_rembourser' => 'Frais de surclassement à rembourser',

@@ -21,6 +21,8 @@ class EntryResource extends JsonResource
             'category' => $this->category?->only(['id', 'label']),
             'entered_category' => $this->enteredCategory?->only(['id', 'label']),
             'status' => $this->status->value,
+            'fee_amount' => $this->fee_amount,
+            'paid_at' => $this->paid_at?->toIso8601String(),
             'withdrawal_reason' => $this->withdrawal_reason,
             'created_at' => $this->created_at->toIso8601String(),
             'decided_at' => $this->decided_at?->toIso8601String(),
