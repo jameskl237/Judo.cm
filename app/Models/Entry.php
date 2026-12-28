@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Engagement d'un athlète, d'un coach ou d'un arbitre. Aucun champ en masse : tout passe par EntryService. */
 class Entry extends Model
@@ -35,6 +37,12 @@ class Entry extends Model
         return $this->belongsTo(EventCategory::class, 'event_category_id');
     }
 
+    /** Le choix du club : la pesée se compare toujours à cette catégorie. @return BelongsTo<EventCategory, $this> */
+    public function enteredCategory(): BelongsTo
+    {
+        return $this->belongsTo(EventCategory::class);
+    }
+
     /** @return BelongsTo<Club, $this> */
     public function club(): BelongsTo
     {
@@ -51,6 +59,18 @@ class Entry extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** De la plus récente à la plus ancienne. @return HasMany<WeighIn, $this> */
+    public function weighIns(): HasMany
+    {
+        return $this->hasMany(WeighIn::class)->orderByDesc('id');
+    }
+
+    /** La pesée qui compte. @return HasOne<WeighIn, $this> */
+    public function weighIn(): HasOne
+    {
+        return $this->hasOne(WeighIn::class)->latestOfMany();
     }
 
     /** @return Attribute<string, never> */

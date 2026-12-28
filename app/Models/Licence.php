@@ -121,4 +121,9 @@ class Licence extends Model implements Payable
     {
         return $this->club_id;
     }
+
+    public function paymentUrl(): string
+    {
+        return route('licences', ['licence' => $this->id]);
+    }
 }

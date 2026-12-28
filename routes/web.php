@@ -7,6 +7,7 @@ use App\Livewire\Events;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
 use App\Livewire\Licences;
+use App\Livewire\Search;
 use App\Models\Payment;
 use App\Services\Identity\AccountService;
 use Illuminate\Http\Request;
@@ -24,6 +25,7 @@ Route::middleware('throttle:60,1')->group(function () {
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/recherche', Search::class)->name('search');
     Route::get('/calendrier', Events\Calendar::class)->name('calendar');
     Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');
 });
@@ -88,6 +90,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
     Route::middleware('can:manage-events')->group(function () {
         Route::get('/evenements/nouveau', Events\EventForm::class)->name('events.create');
+        Route::get('/evenements/{event}/designations', Events\EventStaff::class)->name('events.staff');
         Route::get('/evenements/{event}/modifier', Events\EventForm::class)->name('events.edit');
     });
     Route::middleware('can:manage-entries')->group(function () {
@@ -95,6 +98,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');
         Route::get('/evenements/{event}/engager', Events\EntryForm::class)->name('events.enter');
     });
+
+    // Le staff désigné ouvre la pesée ; l'écran et le service vérifient l'événement.
+    Route::get('/mes-designations', Events\Designations::class)->middleware('can:view-designations')->name('designations');
+    Route::get('/evenements/{event}/pesee', Events\WeighIns::class)->name('events.weigh-ins');
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');
     Route::get('/journal', Federation\Journal::class)->middleware('can:view-audit')->name('audit');

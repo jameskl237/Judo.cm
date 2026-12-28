@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\User;
+use App\Services\Events\CategoryChangeService;
 use App\Services\Events\EventService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,7 @@ class EventController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', Rule::enum(EventType::class)],
             'region' => ['nullable', 'string', 'max:5'],
             'category' => ['nullable', 'string', 'max:50'],
@@ -32,6 +34,7 @@ class EventController extends Controller
 
         return EventResource::collection(
             $this->events->visibleTo($this->user($request))->with(self::RELATIONS)
+                ->search($filters['q'] ?? '')
                 ->when($filters['type'] ?? null, fn ($query, $type) => $query->where('type', $type))
                 ->when($filters['region'] ?? null, fn ($query, $code) => $query->whereRelation('region', 'code', $code))
                 ->when($filters['category'] ?? null, fn ($query, $name) => $query->whereRelation('categories', 'age_name', $name))
@@ -64,6 +67,12 @@ class EventController extends Controller
         };
 
         return new EventResource($event->load(self::RELATIONS));
+    }
+
+    /** Réservé au président : accepted, et fee en FCFA. */
+    public function categoryChange(Request $request, Event $event, CategoryChangeService $changes): EventResource
+    {
+        return new EventResource($changes->configure($request->user(), $event, $request->all())->load(self::RELATIONS));
     }
 
     private function user(Request $request): ?User

@@ -16,10 +16,14 @@ use App\Models\Licence;
 use App\Models\Season;
 use App\Models\Transfer;
 use App\Models\User;
+use App\Models\WeighIn;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
+use App\Services\Events\CategoryChangeService;
+use App\Services\Events\DesignationService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
+use App\Services\Events\WeighInService;
 use App\Services\Federation\AnnouncementService;
 use App\Services\Federation\ClubService;
 use App\Services\Federation\LicenceService;
@@ -87,6 +91,10 @@ class RightsMatrixTest extends TestCase
         $event = $this->event();
         $entry = $this->entry($event, $athlete);
         $foreignEntry = $this->entry($event, $foreign);
+        $otherEvent = $this->event();
+        $changes = app(CategoryChangeService::class);
+        [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
+        $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
         $people = fn (Athlete $a): array => ['video_consent' => true, 'entries' => [['function' => 'athlete', 'athlete_id' => $a->id]]];
         $photo = fn () => UploadedFile::fake()->image('p.jpg');
 
@@ -132,6 +140,13 @@ class RightsMatrixTest extends TestCase
             'EVT-08 valider un engagement' => [self::FEDERATION, fn ($u) => $entries->approve($u, $event, [$entry->id])],
             'EVT-08 refuser un engagement' => [self::FEDERATION, fn ($u) => $entries->refuse($u, $entry, 'x')],
             'EVT-08 publier la liste' => [self::FEDERATION, fn ($u) => $entries->publishList($u, $event)],
+            'EVT-09 désigner' => [['administrator', 'president'], fn ($u) => $designations->designate($u, $event, [])],
+            'EVT-09 retirer une désignation' => [['administrator', 'president'], fn ($u) => $designations->remove($u, $event, $designated->id)],
+            'Surclassement : accepter et fixer les frais' => [['administrator', 'president'], fn ($u) => $changes->configure($u, $event, [])],
+            'Surclassement : payer les frais' => [self::WITH_CLUB, fn ($u) => $changes->pay($u, $this->weighIn($entry), [])],
+            'Surclassement : payer pour un autre club' => [self::FEDERATION, fn ($u) => $changes->pay($u, $this->weighIn($foreignEntry), [])],
+            'EVT-10 peser, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $weighIns->record($u, $entry, [])],
+            'EVT-10 peser dans un autre événement' => [self::FEDERATION, fn ($u) => $weighIns->record($u, $this->entry($otherEvent, $athlete), [])],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];
@@ -152,8 +167,11 @@ class RightsMatrixTest extends TestCase
         $athlete = Athlete::factory()->create(['club_id' => $this->club->id]);
         $athlete->forceFill(['user_id' => $this->users['athlete']->id])->save();
         $event = $this->event();
+        $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
         $screens = [
             '/evenements' => self::WITH_CLUB, "/evenements/{$event->id}" => self::WITH_CLUB, "/evenements/{$event->id}/engager" => self::WITH_CLUB,
+            "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
+            "/evenements/{$this->event()->id}/pesee" => self::FEDERATION, '/mes-designations' => ['technical_staff'], '/recherche' => array_keys($this->users),
             '/evenements/nouveau' => self::FEDERATION, "/evenements/{$event->id}/modifier" => self::FEDERATION,
             '/calendrier' => array_keys($this->users), "/calendrier/{$event->id}" => array_keys($this->users),
             '/comptes' => self::FEDERATION, '/comptes/inviter' => self::FEDERATION, '/clubs' => self::FEDERATION, '/clubs/nouveau' => self::FEDERATION,
@@ -194,6 +212,16 @@ class RightsMatrixTest extends TestCase
         $entry->save();
 
         return $entry;
+    }
+
+    private function weighIn(Entry $entry): WeighIn
+    {
+        $weighIn = (new WeighIn)->forceFill([
+            'entry_id' => $entry->id, 'weighed_by_id' => $this->users['technical_staff']->id, 'weight_kg' => 76, 'decision' => 'moved_up', 'fee_amount' => 5000,
+        ]);
+        $weighIn->save();
+
+        return $weighIn;
     }
 
     private function licence(Athlete $athlete, Season $season): Licence

@@ -23,7 +23,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -42,8 +42,11 @@ class AuditJournal
         'transfert.demande' => 'Transfert demandé', 'transfert.accord_club' => 'Transfert accepté par le club d\'arrivée', 'transfert.refus_club' => 'Transfert refusé par le club d\'arrivée',
         'transfert.validation' => 'Transfert validé', 'transfert.refus' => 'Transfert refusé',
         'evenement.creation' => 'Événement créé', 'evenement.modification' => 'Événement modifié', 'evenement.publication' => 'Événement publié',
-        'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
+        'evenement.surclassement' => 'Surclassement : décision du président', 'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
         'engagement.demande' => 'Engagement demandé', 'engagement.validation' => 'Engagement validé', 'engagement.refus' => 'Engagement refusé', 'engagement.retrait' => 'Engagement retiré',
+        'designation.ajout' => 'Désignation ajoutée', 'designation.retrait' => 'Désignation retirée',
+        'pesee.compliant' => 'Pesée conforme', 'pesee.moved_up' => 'Pesée : surclassement', 'pesee.moved_down' => 'Pesée : sous-classement',
+        'pesee.refused' => 'Pesée : refusé, hors catégorie', 'pesee.frais_payes' => 'Frais de surclassement payés', 'pesee.paiement_a_rembourser' => 'Frais de surclassement à rembourser',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
         'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',

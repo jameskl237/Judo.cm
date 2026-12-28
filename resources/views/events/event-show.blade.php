@@ -47,6 +47,19 @@
                                 @endif
                             @endif
                         </div>
+                        @if ($entry->status === EntryStatus::AwaitingPayment && $entry->weighIn)
+                            <div wire:key="fee-{{ $entry->id }}" class="mt-3 grid gap-3 rounded-xl bg-paper p-4">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <p class="text-sm"><strong>{{ $entry->weighIn->decision->label() }} en {{ $entry->weighIn->category?->label }}</strong><br>{{ number_format($entry->weighIn->fee_amount, 0, ',', ' ') }} FCFA à payer avant la compétition.</p>
+                                    @if ($running && $paying !== $entry->id) <button type="button" wire:click="askPayment('{{ $entry->id }}')" class="btn btn-primary px-3! py-2! text-sm!">Payer</button> @endif
+                                </div>
+                                @if ($running && $paying === $entry->id)
+                                    <x-form-errors name="payment" />
+                                    <x-online-payment :amount="$entry->weighIn->fee_amount" :payment="$entry->weighIn->payment" :$simulated />
+                                @endif
+                            </div>
+                        @endif
+                        @if ($entry->weighIn?->payment?->receipt_url) <a href="{{ $entry->weighIn->payment->receipt_url }}" target="_blank" class="link mt-2 inline-block text-sm">Reçu des frais</a> @endif
                         @if ($refusing === $entry->id)
                             <form wire:submit="refuse" class="mt-3 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-[1fr_auto] sm:items-end">
                                 <x-field name="reason" label="Motif du refus" maxlength="500" required /><button class="btn btn-danger">Confirmer le refus</button>
@@ -67,7 +80,17 @@
                 'Date limite' => $event->entry_deadline?->format('d/m/Y') ?? 'Sans engagement',
                 'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
                 'Liste des engagés' => $event->entries_published_at ? 'Publiée le '.$event->entries_published_at->timezone('Africa/Douala')->format('d/m/Y') : 'Non publiée',
+                ...($weighIn || $event->categories->isNotEmpty() ? ['Surclassement et sous-classement' => $event->category_change] : []),
             ]" />
+            @if ($canDecideChanges && $editable && $event->categories->isNotEmpty())
+                <form wire:submit="saveCategoryChange" class="mt-4 grid gap-3 rounded-xl bg-paper p-4">
+                    <x-checkbox name="change_accepted" wire:model.live="change_accepted">Accepter un athlète hors de sa catégorie, contre des frais</x-checkbox>
+                    @error('accepted') <p class="text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
+                    @if ($change_accepted) <x-field name="change_fee" label="Frais par athlète (FCFA)" inputmode="numeric" />
+                        @error('fee') <p class="text-sm font-medium text-flag-red">{{ $message }}</p> @enderror @endif
+                    <button class="btn btn-light" wire:loading.attr="disabled">Enregistrer la décision</button>
+                </form>
+            @endif
             @if ($event->description) <p class="mt-4 text-sm whitespace-pre-line">{{ $event->description }}</p> @endif
             @if ($byCategory->isNotEmpty())
                 <h3 class="eyebrow mt-6 mb-2">Engagés par catégorie</h3>
@@ -86,6 +109,8 @@
                     <button type="button" wire:click="publishList" wire:confirm="Rendre publique la liste des athlètes validés ?" class="btn btn-primary">Publier la liste des engagés</button>
                 @endif
                 @if ($counts->sum()) <button type="button" wire:click="export" class="btn btn-light"><x-icon name="download" />Exporter (Excel)</button> @endif
+                @if ($federal) <a href="{{ route('events.staff', $event) }}" class="btn btn-light"><x-icon name="users" />Désignations ({{ $event->designations_count }})</a> @endif
+                @if ($federal && $weighIn) <a href="{{ route('events.weigh-ins', $event) }}" class="btn btn-light">Pesée</a> @endif
                 @if ($event->published_at) <a href="{{ route('calendar.show', $event) }}" class="btn btn-light">Page publique</a> @endif
                 @if ($editable)
                     <button type="button" wire:click="askCancel" class="btn btn-danger">Annuler l’événement</button>

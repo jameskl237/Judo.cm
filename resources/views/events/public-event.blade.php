@@ -9,6 +9,7 @@
             'Lieu' => $event->place, 'Région' => $event->region->name,
             'Date limite d’engagement' => $event->entry_deadline?->isoFormat('LL') ?? 'Sans engagement',
             'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
+            ...($event->categories->isNotEmpty() ? ['Surclassement et sous-classement' => $event->category_change] : []),
         ]" />
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>

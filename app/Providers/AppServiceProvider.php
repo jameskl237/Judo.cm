@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\Athlete;
 use App\Models\Licence;
 use App\Models\User;
+use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
 use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -32,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Nom stable en base, indépendant du nom de la classe.
-        Relation::morphMap(['licence' => Licence::class]);
+        Relation::morphMap(['licence' => Licence::class, 'weigh_in' => WeighIn::class]);
 
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
         Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
@@ -40,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('own-athlete', fn (User $user): bool => app(AccessService::class)->canManageOwnPhoto($user, $user->id)
             && Athlete::where('user_id', $user->id)->exists());
         Gate::define('manage-events', fn (User $user): bool => app(AccessService::class)->canManageEvents($user));
+        Gate::define('designate', fn (User $user): bool => app(AccessService::class)->canDesignate($user));
+        Gate::define('decide-category-changes', fn (User $user): bool => app(AccessService::class)->canDecideCategoryChanges($user));
+        Gate::define('view-designations', fn (User $user): bool => app(AccessService::class)->hasDesignations($user));
         Gate::define('manage-entries', fn (User $user): bool => app(AccessService::class)->eventClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);
         Gate::define('verify-licences', fn (User $user): bool => app(AccessService::class)->canVerifyLicences($user));

@@ -8,6 +8,7 @@ use App\Enums\LicenceStatus;
 use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\Club;
+use App\Models\Entry;
 use App\Models\Fee;
 use App\Models\Grade;
 use App\Models\Licence;
@@ -15,6 +16,9 @@ use App\Models\Region;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeightCategory;
+use App\Services\Events\CategoryChangeService;
+use App\Services\Events\DesignationService;
+use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
 use App\Services\Federation\AnnouncementService;
 use App\Services\Federation\LicenceService;
@@ -52,6 +56,7 @@ class DatabaseSeeder extends Seeder
         $this->licences(app(LicenceService::class), app(PaymentService::class), app(SimulatedGateway::class));
 
         $this->events(app(EventService::class));
+        $this->weighIn(app(EventService::class), app(EntryService::class), app(DesignationService::class));
 
         app(AnnouncementService::class)->send(User::firstWhere('email', 'agent@judo.test'), [
             'audiences' => ['clubs', 'coaches', 'referees'], 'title' => 'Bienvenue sur Judo.cm',
@@ -142,6 +147,34 @@ class DatabaseSeeder extends Seeder
             'starts_on' => $day(60), 'ends_on' => $day(61), 'entry_deadline' => $day(45), 'categories' => WeightCategory::pluck('id')->all(),
         ]));
         $events->create($agent, [...$place, 'type' => 'meeting', 'title' => 'Assemblée générale', 'starts_on' => $day(90), 'ends_on' => $day(90)]);
+    }
+
+    /** Une compétition qui commence demain : le staff désigné peut peser deux athlètes. */
+    private function weighIn(EventService $events, EntryService $entries, DesignationService $designations): void
+    {
+        [$president, $agent] = [User::firstWhere('email', 'president@judo.test'), User::firstWhere('email', 'agent@judo.test')];
+        $tomorrow = today()->addDay()->toDateString();
+        $event = $events->publish($agent, $events->create($agent, [
+            'type' => 'competition', 'title' => 'Open de Douala', 'region_id' => Region::firstWhere('code', 'LIT')->id, 'city' => 'Douala',
+            'starts_on' => $tomorrow, 'ends_on' => $tomorrow, 'entry_deadline' => today()->toDateString(), 'categories' => WeightCategory::pluck('id')->all(),
+        ]));
+        app(CategoryChangeService::class)->configure($president, $event, ['accepted' => true, 'fee' => 10000]);
+        foreach (['staff' => ['technical_staff', 'Responsable de la pesée'], 'arbitre' => ['referee', 'National']] as $login => [$role, $position]) {
+            $designations->designate($president, $event, ['user_id' => User::firstWhere('email', "$login@judo.test")->id, 'role' => $role, 'position' => $position]);
+        }
+        // Le dernier jour de la saison, les licences ne couvrent pas demain : la liste reste vide.
+        $entered = Athlete::with('weightCategory')->whereIn('last_name', ['Validée', 'Bravo'])
+            ->whereHas('licences', fn ($query) => $query->where('status', LicenceStatus::Validated)
+                ->whereHas('season', fn ($season) => $season->whereDate('starts_on', '<=', $tomorrow)->whereDate('ends_on', '>=', $tomorrow)))->get()
+            ->map(fn (Athlete $athlete): Entry => $entries->enter(User::firstWhere('email', $athlete->last_name === 'Bravo' ? 'club-b@judo.test' : 'club-a@judo.test'), $event, [
+                'video_consent' => true, 'entries' => [[
+                    'function' => 'athlete', 'athlete_id' => $athlete->id,
+                    'event_category_id' => $event->categories->first(fn ($category) => $category->sex === $athlete->sex && $category->limit_kg === $athlete->weightCategory->limit_kg && ! $category->is_over)->id,
+                ]],
+            ])->sole());
+        if ($entered->isNotEmpty()) {
+            $entries->approve($agent, $event, $entered->pluck('id')->all());
+        }
     }
 
     /** Une licence dans chaque état ; Nina, Max et David n'en ont pas cette saison. */

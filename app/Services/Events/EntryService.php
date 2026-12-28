@@ -267,6 +267,7 @@ class EntryService
 
         $entry->forceFill(['club_id' => $athlete->club_id, 'function' => LicenceFunction::Athlete]);
         $entry->category()->associate($category);
+        $entry->enteredCategory()->associate($category);
         $entry->setRelation('athlete', $athlete);
         $entries->push($entry);
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EntryStatus;
 use App\Enums\EventStatus;
 use App\Enums\EventType;
+use App\Enums\ScopeType;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 // Le statut et les publications ne passent que par les services Events.
 #[Fillable(['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'description'])]
@@ -26,7 +28,7 @@ class Event extends Model
         return [
             'type' => EventType::class, 'status' => EventStatus::class,
             'starts_on' => 'immutable_date', 'ends_on' => 'immutable_date', 'entry_deadline' => 'immutable_date',
-            'published_at' => 'datetime', 'entries_published_at' => 'datetime',
+            'category_change_fee' => 'integer', 'published_at' => 'datetime', 'entries_published_at' => 'datetime',
         ];
     }
 
@@ -60,6 +62,12 @@ class Event extends Model
         return $this->entries()->where('status', '!=', EntryStatus::Withdrawn);
     }
 
+    /** Staff technique et arbitres retenus (EVT-09). @return HasMany<RoleAssignment, $this> */
+    public function designations(): HasMany
+    {
+        return $this->hasMany(RoleAssignment::class, 'scope_id')->where('scope_type', ScopeType::Event)->orderBy('id');
+    }
+
     /** Le jour au Cameroun : une date limite se termine à minuit, heure de Douala. */
     public static function today(): string
     {
@@ -77,6 +85,12 @@ class Event extends Model
             && $this->entry_deadline->toDateString() >= self::today();
     }
 
+    /** « Accepté · 10 000 FCFA » @return Attribute<string, never> */
+    protected function categoryChange(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->category_change_fee === null ? 'Non accepté' : 'Accepté · '.number_format($this->category_change_fee, 0, ',', ' ').' FCFA');
+    }
+
     /** Un brouillon annulé n'a jamais été public et le reste. @param Builder<Event> $query */
     #[Scope]
     protected function public(Builder $query): void
@@ -89,6 +103,15 @@ class Event extends Model
     protected function upcoming(Builder $query): void
     {
         $query->where('ends_on', '>=', self::today());
+    }
+
+    /** Chaque mot doit se trouver dans le titre ou la ville. @param Builder<Event> $query */
+    #[Scope]
+    protected function search(Builder $query, string $term): void
+    {
+        foreach (array_filter(explode(' ', Str::squish($term)), fn (string $word): bool => $word !== '') as $word) {
+            $query->whereAny(['title', 'city'], 'like', '%'.addcslashes($word, '%_\\').'%');
+        }
     }
 
     /** « 14–15 mars 2027 » @return Attribute<string, never> */

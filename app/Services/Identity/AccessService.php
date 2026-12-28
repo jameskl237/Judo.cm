@@ -83,6 +83,31 @@ class AccessService
         return $this->allows($actor, Module::Events, AccessLevel::Manage);
     }
 
+    /** EVT-09 : le président désigne le staff et les arbitres ; un agent ne le fait pas à sa place. */
+    public function canDesignate(User $actor): bool
+    {
+        return $this->canManageEvents($actor) && ($actor->hasRole(Role::President) || $actor->hasRole(Role::Administrator));
+    }
+
+    /** Surclassement et sous-classement : la même réserve que pour les désignations. */
+    public function canDecideCategoryChanges(User $actor): bool
+    {
+        return $this->canDesignate($actor);
+    }
+
+    /** EVT-10, puis le pupitre : le staff désigné pour cet événement, et la fédération. */
+    public function canRunCompetition(User $actor, string $eventId): bool
+    {
+        return $this->allows($actor, Module::Competition, AccessLevel::Manage, ScopeType::Event, $eventId);
+    }
+
+    public function hasDesignations(User $actor): bool
+    {
+        return $actor->isActive() && $actor->roleAssignments->contains(
+            fn ($assignment) => $assignment->scope_type === ScopeType::Event && $assignment->scope_id !== null
+        );
+    }
+
     /** EVT-03 à EVT-05 : un responsable n'engage que pour son club. */
     public function canManageEntries(User $actor, string $clubId): bool
     {

@@ -31,8 +31,10 @@ class EventResource extends JsonResource
             'status' => $this->status->value,
             'cancellation_reason' => $this->cancellation_reason,
             'categories' => $this->categories->map(fn (EventCategory $category): array => [
-                ...$category->only(['id', 'label', 'age_name', 'min_age', 'max_age', 'limit_kg', 'is_over']), 'sex' => $category->sex->value,
+                ...$category->only(['id', 'label', 'age_name', 'min_age', 'max_age', 'limit_kg', 'over_kg', 'is_over']), 'sex' => $category->sex->value,
             ]),
+            // Frais de surclassement et de sous-classement ; null : non accepté.
+            'category_change_fee' => $this->category_change_fee,
             'entries_published_at' => $this->entries_published_at?->toIso8601String(),
             // La liste publiée, sur la fiche d'un seul événement.
             'published_entries' => $this->when($request->routeIs('api.events.show'), fn () => app(EntryService::class)->published($this->resource)

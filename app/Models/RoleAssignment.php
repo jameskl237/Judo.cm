@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['role', 'scope_type', 'scope_id'])]
+#[Fillable(['role', 'scope_type', 'scope_id', 'position'])]
 class RoleAssignment extends Model
 {
     use HasUlids;
@@ -18,6 +18,18 @@ class RoleAssignment extends Model
     public function club(): BelongsTo
     {
         return $this->belongsTo(Club::class, 'scope_id');
+    }
+
+    /** Seulement pour une désignation (EVT-09). @return BelongsTo<Event, $this> */
+    public function event(): BelongsTo
+    {
+        return $this->belongsTo(Event::class, 'scope_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /** @return array<string, string> */

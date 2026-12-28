@@ -19,6 +19,7 @@ class EntryResource extends JsonResource
             'person' => ['athlete_id' => $this->athlete_id, 'user_id' => $this->user_id, 'name' => $this->person_name],
             'club' => $this->club->only(['id', 'name']),
             'category' => $this->category?->only(['id', 'label']),
+            'entered_category' => $this->enteredCategory?->only(['id', 'label']),
             'status' => $this->status->value,
             'withdrawal_reason' => $this->withdrawal_reason,
             'created_at' => $this->created_at->toIso8601String(),

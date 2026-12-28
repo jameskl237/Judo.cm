@@ -13,4 +13,7 @@ interface Payable
 
     /** Le club qui paie, ou null pour un particulier. */
     public function payerClubId(): ?string;
+
+    /** L'écran où l'on suit ce qui est payé. */
+    public function paymentUrl(): string;
 }

@@ -16,7 +16,7 @@ class EventCategory extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['sex' => Sex::class, 'min_age' => 'integer', 'max_age' => 'integer', 'limit_kg' => 'integer', 'is_over' => 'boolean'];
+        return ['sex' => Sex::class, 'min_age' => 'integer', 'max_age' => 'integer', 'limit_kg' => 'integer', 'over_kg' => 'integer', 'is_over' => 'boolean'];
     }
 
     /** @return HasMany<Entry, $this> */
@@ -31,6 +31,22 @@ class EventCategory extends Model
         $age = $event->starts_on->year - $athlete->birth_date->year;
 
         return $athlete->sex === $this->sex && $age >= $this->min_age && ($this->max_age === null || $age <= $this->max_age);
+    }
+
+    /** Au-dessus de la catégorie inférieure, et jusqu'à sa propre limite comprise : 66,00 kg entre en −66 kg, pas en −73 kg. */
+    public function fits(float $weight): bool
+    {
+        return ($this->over_kg === null || $weight > $this->over_kg) && ($this->is_over || $weight <= $this->limit_kg);
+    }
+
+    /** « plus de 66 à 73 kg » */
+    public function range(): string
+    {
+        return match (true) {
+            $this->is_over => "plus de {$this->limit_kg} kg",
+            $this->over_kg === null => "jusqu'à {$this->limit_kg} kg",
+            default => "plus de {$this->over_kg} à {$this->limit_kg} kg",
+        };
     }
 
     /** « Seniors · H −73 kg » @return Attribute<string, never> */

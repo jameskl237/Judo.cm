@@ -6,6 +6,7 @@ use App\Enums\PaymentOperator;
 use App\Enums\PaymentStatus;
 use App\Models\Licence;
 use App\Models\Payment;
+use App\Models\WeighIn;
 use App\Services\Federation\CsvExport;
 use App\Services\Payments\PaymentReport;
 use Illuminate\Contracts\View\View;
@@ -99,6 +100,8 @@ class Payments extends Component
     /** @param Builder<Payment> $query @return Builder<Payment> */
     private function withDetails(Builder $query): Builder
     {
-        return $query->with(['payer', 'payerClub', 'payable' => fn (MorphTo $morph) => $morph->morphWith([Licence::class => ['club', 'season', 'athlete', 'user']])]);
+        return $query->with(['payer', 'payerClub', 'payable' => fn (MorphTo $morph) => $morph->morphWith([
+            Licence::class => ['club', 'season', 'athlete', 'user'], WeighIn::class => ['category', 'entry.athlete', 'entry.event'],
+        ])]);
     }
 }

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EntryResource;
+use App\Http\Resources\PaymentResource;
 use App\Models\Entry;
 use App\Models\Event;
+use App\Services\Events\CategoryChangeService;
 use App\Services\Events\EntryService;
+use App\Services\Events\WeighInService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -15,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class EntryController extends Controller
 {
-    private const RELATIONS = ['athlete', 'user', 'club', 'category'];
+    private const RELATIONS = ['athlete', 'user', 'club', 'category', 'enteredCategory'];
 
     public function __construct(private EntryService $entries) {}
 
@@ -42,6 +45,27 @@ class EntryController extends Controller
             : $this->entries->refuse($request->user(), $entry, $data['reason'] ?? null);
 
         return new EntryResource($entry->refresh()->load(self::RELATIONS));
+    }
+
+    /** entry_id, weight, puis hors catégorie : change ou refuse. */
+    public function weigh(Request $request, Event $event, WeighInService $weighIns): JsonResponse
+    {
+        $entry = $event->entries()->findOrFail($request->validate(['entry_id' => ['required', 'string']])['entry_id']);
+        $weighIn = $weighIns->record($request->user(), $entry, $request->all());
+
+        return response()->json(['data' => [
+            'id' => $weighIn->id, 'weight_kg' => $weighIn->weight_kg, 'decision' => $weighIn->decision->value,
+            'category' => $weighIn->category->only(['id', 'label']), 'fee_amount' => $weighIn->fee_amount,
+            'entry' => new EntryResource($entry->refresh()->load(self::RELATIONS)),
+        ]], 201);
+    }
+
+    /** Frais de surclassement ou de sous-classement de la dernière pesée. */
+    public function pay(Request $request, Entry $entry, CategoryChangeService $changes): JsonResponse
+    {
+        $payment = $changes->pay($request->user(), $entry->weighIn ?? abort(404), $request->all(), $request->header('Idempotency-Key'));
+
+        return (new PaymentResource($payment))->response()->setStatusCode(202);
     }
 
     public function destroy(Request $request, Entry $entry): Response

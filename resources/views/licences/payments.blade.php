@@ -61,7 +61,7 @@
                 ]" />
                 <div class="mt-5 grid gap-3">
                     @if ($selected->receipt_url) <a href="{{ $selected->receipt_url }}" target="_blank" class="btn btn-primary"><x-icon name="download" />Reçu de paiement</a> @endif
-                    @if ($selected->payable) <a href="{{ route('licences', ['licence' => $selected->payable->id]) }}" class="btn btn-light">Voir la licence</a> @endif
+                    @if ($selected->payable) <a href="{{ $selected->payable->paymentUrl() }}" class="btn btn-light">Voir le dossier</a> @endif
                 </div>
             @endif
         </x-panel>

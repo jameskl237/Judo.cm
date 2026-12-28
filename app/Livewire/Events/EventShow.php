@@ -2,12 +2,18 @@
 
 namespace App\Livewire\Events;
 
+use App\Contracts\PaymentGateway;
 use App\Enums\EntryStatus;
+use App\Enums\EventType;
 use App\Models\Entry;
 use App\Models\Event;
+use App\Models\WeighIn;
+use App\Services\Events\CategoryChangeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
 use App\Services\Federation\CsvExport;
+use App\Services\Payments\PaymentService;
+use App\Services\Payments\SimulatedGateway;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -40,9 +46,23 @@ class EventShow extends Component
 
     public bool $cancelling = false;
 
+    /** Réglage du président. */
+    public bool $change_accepted = false;
+
+    public string $change_fee = '';
+
+    #[Url(as: 'payer')]
+    public ?string $paying = null;
+
+    public string $operator = 'mtn';
+
+    public string $phone = '';
+
     public function mount(Event $event): void
     {
         $this->eventId = $event->id;
+        $this->change_accepted = $event->category_change_fee !== null;
+        $this->change_fee = (string) $event->category_change_fee;
     }
 
     public function updated(string $property): void
@@ -104,6 +124,38 @@ class EventShow extends Component
         $this->run(fn () => $entries->publishList(Auth::user(), $this->event()), 'Liste des engagés publiée.');
     }
 
+    public function saveCategoryChange(CategoryChangeService $changes): void
+    {
+        $this->run(fn () => $changes->configure(Auth::user(), $this->event(), ['accepted' => $this->change_accepted, 'fee' => $this->change_fee]), 'Décision enregistrée.');
+        $this->change_fee = $this->change_accepted ? $this->change_fee : '';
+    }
+
+    public function askPayment(string $id): void
+    {
+        $this->paying = $this->paying === $id ? null : $id;
+        $this->reset('phone');
+        $this->resetErrorBag();
+    }
+
+    public function pay(EntryService $entries, CategoryChangeService $changes): void
+    {
+        $this->resetErrorBag();
+        $changes->pay(Auth::user(), $this->paidWeighIn($entries), $this->only(['operator', 'phone']));
+        $this->reset('phone');
+    }
+
+    /** Poste de développement seulement : joue le retour signé de l'agrégateur. */
+    public function simulate(bool $succeeded, EntryService $entries, PaymentService $payments, PaymentGateway $gateway): void
+    {
+        abort_unless($gateway instanceof SimulatedGateway, 404);
+        $payments->handleCallback($gateway->callback($this->paidWeighIn($entries)->payment ?? abort(404), $succeeded));
+    }
+
+    private function paidWeighIn(EntryService $entries): WeighIn
+    {
+        return $this->visible($entries)->findOrFail($this->paying)->weighIn ?? abort(404);
+    }
+
     public function export(EntryService $entries): StreamedResponse
     {
         $this->authorize('manage-entries');
@@ -117,7 +169,7 @@ class EventShow extends Component
     public function render(EntryService $entries): View
     {
         $this->authorize('manage-entries');
-        $event = $this->event()->load(['region', 'minGrade', 'categories']);
+        $event = $this->event()->load(['region', 'minGrade', 'categories'])->loadCount('designations');
         $counts = $this->visible($entries)->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return view('events.event-show', [
@@ -126,6 +178,9 @@ class EventShow extends Component
             'counts' => collect(EntryStatus::cases())->mapWithKeys(fn ($s) => [$s->value => (int) ($counts[$s->value] ?? 0)]),
             'byCategory' => $this->visible($entries)->whereNotNull('event_category_id')->whereIn('status', [EntryStatus::Pending, EntryStatus::Validated])
                 ->toBase()->selectRaw('event_category_id, status, count(*) as total')->groupBy('event_category_id', 'status')->get()->groupBy('event_category_id'),
+            'simulated' => config('services.payments.gateway') === 'simulated',
+            'canDecideChanges' => Auth::user()->can('decide-category-changes'),
+            'weighIn' => $event->type === EventType::Competition && $event->published_at !== null,
             'federal' => Auth::user()->can('manage-events'),
         ])->title($event->title);
     }
@@ -152,7 +207,7 @@ class EventShow extends Component
     /** @return Builder<Entry> */
     private function filtered(EntryService $entries): Builder
     {
-        return $this->visible($entries)->with(['athlete', 'user', 'club.region', 'category'])
+        return $this->visible($entries)->with(['athlete', 'user', 'club.region', 'category', 'weighIn.category', 'weighIn.payment'])
             ->when(EntryStatus::tryFrom($this->status), fn ($query, $status) => $query->where('status', $status))
             ->when($this->category !== '', fn ($query) => $query->where('event_category_id', $this->category))
             ->oldest()->orderBy('id');

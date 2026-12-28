@@ -1,5 +1,6 @@
 <div class="space-y-6">
-    <h1 class="text-3xl font-extrabold">Judokas</h1>
+    <h1 class="text-3xl font-extrabold">Judokas{{ $clubName ? ' · '.$clubName : '' }}</h1>
+    @if ($clubName) <a href="{{ route('judokas') }}" class="link">Voir tous les judokas</a> @endif
     <input type="search" wire:model.live.debounce.300ms="search" placeholder="Nom, prénom…" aria-label="Rechercher un judoka" class="input">
     <ul class="card divide-y divide-line">
         @forelse ($athletes as $athlete)

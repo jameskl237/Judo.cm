@@ -1,6 +1,5 @@
 @php
     use App\Enums\LicenceStatus;
-    use App\Enums\PaymentStatus;
     $money = fn (int $amount): string => number_format($amount, 0, ',', ' ').' FCFA';
 @endphp
 <div class="space-y-6">
@@ -61,7 +60,6 @@
                 @php
                     $current = $selected->currentStatus();
                     $payment = $selected->payment;
-                    $waiting = $current === LicenceStatus::Requested && $payment?->status === PaymentStatus::Pending;
                 @endphp
                 <div class="mb-4 flex items-center justify-between gap-3"><h2 class="text-lg font-extrabold">Demande de licence</h2><x-licence-status :status="$current" /></div>
                 <article class="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand to-brand-dark p-5 pb-6 text-white">
@@ -99,22 +97,8 @@
                     @error($key) <p class="mt-4 text-sm font-medium text-flag-red" role="alert">{{ $message }}</p> @enderror
                 @endforeach
                 <div class="mt-6 grid gap-3" wire:key="actions-{{ $selected->id }}-{{ $current->value }}">
-                    @if ($waiting)
-                        <p wire:poll.5s class="rounded-xl bg-warm p-4 text-sm">En attente de la réponse de l'opérateur…</p>
-                        @if ($simulated)
-                            <p class="text-sm text-muted">Paiement simulé : aucun argent ne circule.</p>
-                            <button type="button" wire:click="simulate(true)" class="btn btn-light">Simuler un paiement accepté</button>
-                            <button type="button" wire:click="simulate(false)" class="btn btn-danger">Simuler un échec</button>
-                        @endif
-                    @elseif ($current === LicenceStatus::Requested)
-                        <form wire:submit="pay" class="grid gap-4">
-                            @if ($payment?->status === PaymentStatus::Failed) <p class="text-sm font-medium text-flag-red">Le dernier paiement a échoué. Vous pouvez réessayer.</p> @endif
-                            <x-select name="operator" label="Opérateur">
-                                @foreach (App\Enums\PaymentOperator::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
-                            </x-select>
-                            <x-field name="phone" label="Numéro à débiter" type="tel" hint="Transmis à l'opérateur, jamais enregistré." />
-                            <button class="btn btn-primary" wire:loading.attr="disabled">Payer {{ $money($selected->amount) }}</button>
-                        </form>
+                    @if ($current === LicenceStatus::Requested)
+                        <x-online-payment :amount="$selected->amount" :$payment :$simulated />
                     @elseif ($current === LicenceStatus::Paid && $canDecide)
                         <button type="button" wire:click="approve" wire:loading.attr="disabled" class="btn btn-primary"><x-icon name="check" />Valider la licence</button>
                         <form wire:submit="refuse" class="grid gap-3 border-t border-line pt-4">

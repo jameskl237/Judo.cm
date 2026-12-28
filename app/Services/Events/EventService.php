@@ -29,6 +29,7 @@ class EventService
         private AccessService $access,
         private AuditLogger $audit,
         private NotificationService $notifications,
+        private DesignationService $designations,
     ) {}
 
     /** @param array<string, mixed> $input avec categories : identifiants des catégories de poids ouvertes */
@@ -75,6 +76,7 @@ class EventService
 
             $event->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
             $this->audit->record('evenement.publication', $actor, $event);
+            $this->designations->summon($event, $event->designations()->get());
 
             return $event;
         });
@@ -137,15 +139,19 @@ class EventService
     /** @param list<string> $wanted */
     private function syncCategories(Event $event, array $wanted): bool
     {
-        $current = $event->categories()->withCount(['entries' => fn ($query) => $query->whereIn('id', $event->activeEntries()->select('id'))])->get();
+        $current = $event->categories()->get();
         $removed = $current->whereNotIn('weight_category_id', $wanted);
+        $busy = $removed->first(fn (EventCategory $category): bool => $event->activeEntries()->where(fn ($query) => $query
+            ->where('event_category_id', $category->id)->orWhere('entered_category_id', $category->id)
+            ->orWhereHas('weighIns', fn ($query) => $query->where('event_category_id', $category->id)))->exists());
 
-        if ($busy = $removed->firstWhere('entries_count', '>', 0)) {
+        if ($busy) {
             throw ValidationException::withMessages(['categories' => "Des athlètes sont engagés en {$busy->label} : cette catégorie reste ouverte."]);
         }
 
         // Un engagement retiré garde sa trace, sans la catégorie fermée.
         $event->entries()->whereIn('event_category_id', $removed->modelKeys())->update(['event_category_id' => null]);
+        $event->entries()->whereIn('entered_category_id', $removed->modelKeys())->update(['entered_category_id' => null]);
         EventCategory::whereKey($removed->modelKeys())->delete();
         $added = array_diff($wanted, $current->pluck('weight_category_id')->all());
 
@@ -154,6 +160,9 @@ class EventService
                 'event_id' => $event->id, 'weight_category_id' => $weight->id, 'age_name' => $weight->ageCategory->name,
                 'min_age' => $weight->ageCategory->min_age, 'max_age' => $weight->ageCategory->max_age,
                 'sex' => $weight->sex, 'limit_kg' => $weight->limit_kg, 'is_over' => $weight->is_over,
+                'over_kg' => $weight->is_over ? $weight->limit_kg : WeightCategory::where([
+                    'age_category_id' => $weight->age_category_id, 'sex' => $weight->sex, 'is_over' => false, 'active' => true,
+                ])->where('limit_kg', '<', $weight->limit_kg)->max('limit_kg'),
                 'position' => $weight->ageCategory->position * 1000 + $weight->position,
             ])->save();
         }

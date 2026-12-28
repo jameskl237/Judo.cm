@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\User;
+use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,7 +43,8 @@ class PaymentReport
             $like = '%'.addcslashes($term, '%_\\').'%';
             $query->where(fn ($query) => $query->whereAny(['receipt_number', 'provider_reference'], 'like', $like)
                 ->orWhereRelation('payerClub', 'name', 'like', $like)
-                ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query->search($term)));
+                ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query->search($term))
+                ->orWhereHasMorph('payable', [WeighIn::class], fn ($query) => $query->whereHas('entry.athlete', fn ($query) => $query->search($term))));
         }
 
         return $query;

@@ -3,6 +3,7 @@
 namespace App\Livewire\Athletes;
 
 use App\Models\Athlete;
+use App\Models\Club;
 use App\Services\Athletes\AthleteService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -21,6 +22,10 @@ class PublicSearch extends Component
     #[Url(as: 'q')]
     public string $search = '';
 
+    /** Les judokas d'un club, depuis la recherche. */
+    #[Url]
+    public string $club = '';
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -30,7 +35,9 @@ class PublicSearch extends Component
     {
         return view('athletes.public-search', [
             'athletes' => Athlete::with(['club.region', 'grade', 'weightCategory'])->search($this->search)
+                ->when($this->club !== '', fn ($query) => $query->where('club_id', $this->club))
                 ->orderBy('last_name')->orderBy('first_name')->orderBy('id')->paginate(20),
+            'clubName' => $this->club !== '' ? Club::find($this->club)?->name : null,
             'ageCategory' => $service->ageCategory(...),
         ]);
     }
