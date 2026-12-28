@@ -1,5 +1,7 @@
 <?php
 
+use App\Livewire\Athletes;
+use App\Livewire\Federation;
 use App\Livewire\Identity;
 use App\Services\Identity\AccountService;
 use Illuminate\Http\Request;
@@ -8,6 +10,12 @@ use Illuminate\Support\Facades\Route;
 
 // Le portail public remplacera cette redirection.
 Route::redirect('/', '/tableau-de-bord');
+
+// Portail public : recherche et fiche d'un judoka (ATH-03, ATH-10).
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/judokas', Athletes\PublicSearch::class)->name('judokas');
+    Route::get('/judokas/{athlete}', Athletes\PublicProfile::class)->name('judokas.show');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('/connexion', Identity\Login::class)->name('login');
@@ -33,6 +41,18 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/comptes', Identity\Accounts::class)->name('accounts');
         Route::get('/comptes/inviter', Identity\InviteAccount::class)->name('accounts.invite');
     });
+
+    Route::middleware('can:manage-clubs')->group(function () {
+        Route::get('/clubs', Federation\Clubs::class)->name('clubs');
+        Route::get('/clubs/nouveau', Federation\ClubForm::class)->name('clubs.create');
+        Route::get('/clubs/{club}/modifier', Federation\ClubForm::class)->name('clubs.edit');
+    });
+    Route::middleware('can:manage-athletes')->group(function () {
+        Route::get('/athletes', Athletes\Athletes::class)->name('athletes');
+        Route::get('/athletes/nouveau', Athletes\AthleteForm::class)->name('athletes.create');
+        Route::get('/athletes/{athlete}/modifier', Athletes\AthleteForm::class)->name('athletes.edit');
+    });
+    Route::get('/parametres/{section?}', Federation\Settings::class)->middleware('can:view-settings')->name('settings');
 
     Route::post('/deconnexion', function (Request $request) {
         Auth::guard('web')->logout();

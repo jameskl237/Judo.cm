@@ -60,6 +60,35 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Manage);
     }
 
+    public function canManageClubs(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Manage);
+    }
+
+    /** ATH-01 : la fédération gère tous les athlètes, un responsable ceux de son club. */
+    public function canManageAthletes(User $actor, string $clubId): bool
+    {
+        return $this->allows($actor, Module::Athletes, AccessLevel::Contribute, ScopeType::Club, $clubId);
+    }
+
+    /** @return list<string>|null les clubs dont ce compte gère les athlètes ; null : tous */
+    public function athleteClubIds(User $actor): ?array
+    {
+        if ($this->allows($actor, Module::Athletes, AccessLevel::Manage)) {
+            return null;
+        }
+
+        return array_values($actor->roleAssignments->where('scope_type', ScopeType::Club)->pluck('scope_id')
+            ->filter(fn (?string $id): bool => $id !== null && $this->canManageAthletes($actor, $id))
+            ->unique()->all());
+    }
+
+    /** ADM-09 : la fédération consulte les paramètres, seul un administrateur les modifie. */
+    public function canConfigure(User $actor): bool
+    {
+        return $actor->isActive() && $actor->hasRole(Role::Administrator);
+    }
+
     /** Seul un administrateur touche aux comptes fédéraux ; personne ne gère son propre compte ici. */
     public function canManageAccount(User $actor, User $target): bool
     {

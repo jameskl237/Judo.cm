@@ -1,8 +1,13 @@
 @php
     $links = [['dashboard', 'Tableau de bord', 'dashboard'], ['account', 'Mon compte', 'account']];
-    if (auth()->user()->can('manage-accounts')) {
-        array_splice($links, 1, 0, [['accounts', 'Comptes et rôles', 'accounts*']]);
-    }
+    $federation = [
+        'manage-clubs' => ['clubs', 'Clubs', 'clubs*'],
+        'manage-athletes' => ['athletes', 'Athlètes', 'athletes*'],
+        'manage-accounts' => ['accounts', 'Comptes et rôles', 'accounts*'],
+        'view-settings' => ['settings', 'Paramètres', 'settings'],
+    ];
+    array_splice($links, 1, 0, array_filter($federation, fn (string $ability) => auth()->user()->can($ability), ARRAY_FILTER_USE_KEY));
+    $season = app(App\Services\Federation\SettingsService::class)->currentSeason();
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -22,6 +27,12 @@
                     class="rounded-xl px-4 py-3 font-medium whitespace-nowrap text-muted hover:bg-paper aria-[current]:bg-brand-soft aria-[current]:font-bold aria-[current]:text-brand-dark">{{ $label }}</a>
             @endforeach
         </nav>
+        @if ($season)
+            <div class="mt-10 hidden rounded-2xl bg-warm p-4 text-sm lg:block">
+                <p class="font-bold">Saison {{ $season->name }}</p>
+                <p class="mt-1 text-muted">Les licences expirent le {{ $season->ends_on->isoFormat('LL') }}.</p>
+            </div>
+        @endif
     </aside>
     <div class="min-w-0">
         <x-flag />

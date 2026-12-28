@@ -14,6 +14,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
+        Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
+        Gate::define('manage-athletes', fn (User $user): bool => app(AccessService::class)->athleteClubIds($user) !== []);
+        Gate::define('view-settings', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
+        Gate::define('manage-settings', fn (User $user): bool => app(AccessService::class)->canConfigure($user));
 
         // Un compte désactivé est aussi bloqué pendant les actions Livewire.
         Livewire::addPersistentMiddleware([EnsureAccountIsActive::class]);

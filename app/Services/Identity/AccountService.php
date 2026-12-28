@@ -4,6 +4,7 @@ namespace App\Services\Identity;
 
 use App\Enums\AccountStatus;
 use App\Enums\Role;
+use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\InvitationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -116,6 +117,41 @@ class AccountService
                 'ajoutes' => array_column($added, 'value'),
                 'retires' => array_column($removed, 'value'),
             ]);
+        });
+    }
+
+    /** Un club a un seul responsable et un responsable dirige un seul club. */
+    public function assignClubManager(User $actor, User $target, string $clubId): void
+    {
+        if (! $this->access->canManageAccount($actor, $target) || $target->status === AccountStatus::Disabled) {
+            throw ValidationException::withMessages(['email' => 'Vous ne pouvez pas rattacher ce compte à un club.']);
+        }
+
+        DB::transaction(function () use ($actor, $target, $clubId) {
+            User::whereKey($target->id)->lockForUpdate()->first();
+            $assignments = $target->roleAssignments()->where('role', Role::ClubManager)->get();
+
+            if ($assignments->contains('scope_id', $clubId)) {
+                return;
+            }
+
+            if ($assignments->whereNotNull('scope_id')->isNotEmpty()) {
+                throw ValidationException::withMessages(['email' => 'Ce compte est déjà responsable d\'un autre club.']);
+            }
+
+            // L'ancien responsable garde son compte et son rôle, sans club rattaché.
+            RoleAssignment::where('role', Role::ClubManager)->where('scope_id', $clubId)->update(['scope_id' => null]);
+
+            if ($unattached = $assignments->first()) {
+                $unattached->update(['scope_id' => $clubId]);
+            } else {
+                $target->roleAssignments()->create([
+                    'role' => Role::ClubManager, 'scope_type' => Role::ClubManager->scopeType(), 'scope_id' => $clubId,
+                ]);
+            }
+
+            $target->unsetRelation('roleAssignments');
+            $this->audit->record('compte.club_rattache', $actor, $target, ['club' => $clubId]);
         });
     }
 

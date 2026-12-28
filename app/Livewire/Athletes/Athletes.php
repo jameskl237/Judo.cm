@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Livewire\Athletes;
+
+use App\Enums\ReferenceList;
+use App\Services\Athletes\AthleteService;
+use App\Services\Federation\SettingsService;
+use App\Services\Identity\AccessService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+use Livewire\WithPagination;
+
+#[Title('Athlètes')]
+class Athletes extends Component
+{
+    use WithPagination;
+
+    #[Url(as: 'q')]
+    public string $search = '';
+
+    #[Url]
+    public string $region = '';
+
+    #[Url(as: 'athlete')]
+    public ?string $selectedId = null;
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['search', 'region'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    public function select(string $id): void
+    {
+        $this->selectedId = $id;
+    }
+
+    public function render(AthleteService $service, SettingsService $settings, AccessService $access): View
+    {
+        $this->authorize('manage-athletes');
+        $actor = Auth::user();
+        $relations = ['club.region', 'grade', 'weightCategory'];
+        $athletes = $service->managedBy($actor)->with($relations)
+            ->search($this->search)
+            ->when($this->region !== '', fn ($query) => $query->whereRelation('club', 'region_id', $this->region))
+            ->orderBy('last_name')->orderBy('first_name')->orderBy('id')
+            ->paginate(20);
+        $selected = $this->selectedId ? $service->managedBy($actor)->with($relations)->find($this->selectedId) : null;
+
+        return view('athletes.athletes', [
+            'athletes' => $athletes,
+            'selected' => $selected,
+            'ageCategory' => $service->ageCategory(...),
+            'total' => $service->managedBy($actor)->count(),
+            'regions' => $access->athleteClubIds($actor) === null ? $settings->entries(ReferenceList::Regions) : null,
+        ]);
+    }
+}
