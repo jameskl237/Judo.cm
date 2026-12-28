@@ -1,5 +1,5 @@
 <div class="space-y-6">
-    <h1 class="text-3xl font-extrabold">Mon compte</h1>
+    <x-page-header title="Mon compte" subtitle="Profil et sécurité" />
     <x-status />
     <div class="grid items-start gap-6 xl:grid-cols-2">
         <form wire:submit="saveProfile" class="card space-y-5">
@@ -16,8 +16,8 @@
         <section class="card space-y-6">
             <h2 class="text-xl font-extrabold">Sécurité</h2>
             <form wire:submit="changePassword" class="space-y-4">
-                <x-field name="current_password" label="Mot de passe actuel" type="password" autocomplete="current-password" required />
-                <x-field name="password" label="Nouveau mot de passe" type="password" autocomplete="new-password" hint="10 caractères au moins, avec des lettres et des chiffres." required />
+                <x-password name="current_password" label="Mot de passe actuel" autocomplete="current-password" required />
+                <x-password label="Nouveau mot de passe" meter autocomplete="new-password" required />
                 <button class="btn btn-light">Changer le mot de passe</button>
             </form>
             <div class="flex items-center justify-between gap-4 border-t border-line pt-5">

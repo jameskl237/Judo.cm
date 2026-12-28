@@ -13,8 +13,10 @@ use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\Season;
 use App\Models\User;
+use App\Notifications\InAppNotification;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
+use App\Services\Identity\NotificationService;
 use App\Services\Payments\PaymentService;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -41,6 +43,7 @@ class LicenceService
         private SettingsService $settings,
         private PaymentService $payments,
         private AuditLogger $audit,
+        private NotificationService $notifications,
     ) {}
 
     /**
@@ -119,6 +122,7 @@ class LicenceService
 
             $licence->forceFill(['status' => LicenceStatus::Paid])->save();
             $this->audit->record('licence.payee', null, $licence);
+            $this->notifications->toFederation($this->alert($licence, 'Licence à valider', "{$licence->holder_name} · {$licence->club->name}"));
         });
     }
 
@@ -132,6 +136,7 @@ class LicenceService
                 'number' => $this->nextNumber($licence->season),
             ])->save();
             $this->audit->record('licence.validation', $actor, $licence, ['numero' => $licence->number]);
+            $this->notifications->toClub($licence->club_id, $this->alert($licence, 'Licence validée', "{$licence->holder_name} · {$licence->number}"));
         });
     }
 
@@ -144,6 +149,7 @@ class LicenceService
         return $this->transition($licence, LicenceStatus::Paid, function (Licence $licence) use ($actor, $reason) {
             $licence->forceFill(['status' => LicenceStatus::Refused, 'refusal_reason' => $reason])->save();
             $this->audit->record('licence.refus', $actor, $licence);
+            $this->notifications->toClub($licence->club_id, $this->alert($licence, 'Licence refusée', "{$licence->holder_name} · {$reason}"));
         });
     }
 
@@ -155,6 +161,7 @@ class LicenceService
         return $this->transition($licence, LicenceStatus::Refused, function (Licence $licence) use ($actor) {
             $licence->forceFill(['status' => LicenceStatus::Paid])->save();
             $this->audit->record('licence.nouvelle_presentation', $actor, $licence);
+            $this->notifications->toFederation($this->alert($licence, 'Licence représentée', "{$licence->holder_name} · {$licence->club->name}"));
         });
     }
 
@@ -164,6 +171,11 @@ class LicenceService
         $clubIds = $this->access->licenceClubIds($actor);
 
         return Licence::query()->when($clubIds !== null, fn ($query) => $query->whereIn('club_id', $clubIds));
+    }
+
+    private function alert(Licence $licence, string $title, string $body): InAppNotification
+    {
+        return new InAppNotification($title, $body, 'card', route('licences', ['licence' => $licence->id], absolute: false));
     }
 
     private function transition(Licence $licence, LicenceStatus $from, Closure $change): Licence

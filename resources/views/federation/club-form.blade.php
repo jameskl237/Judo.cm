@@ -1,5 +1,5 @@
 <div class="max-w-5xl space-y-6">
-    <h1 class="text-3xl font-extrabold">{{ $club ? 'Modifier « '.$club->name.' »' : 'Nouveau club' }}</h1>
+    <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">{{ $club ? 'Modifier « '.$club->name.' »' : 'Nouveau club' }}</h1>
     <form wire:submit="submit" class="card space-y-6">
         <h2 class="eyebrow">Le club</h2>
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

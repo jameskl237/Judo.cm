@@ -311,6 +311,7 @@ class AccountService
         ])->save();
 
         $url = route('invitation', ['user' => $user->id, 'token' => $token]);
+        DevMailbox::putInvitation($user, $url);
         $user->notify(new InvitationNotification($url));
 
         return $url;

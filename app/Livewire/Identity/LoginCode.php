@@ -4,6 +4,7 @@ namespace App\Livewire\Identity;
 
 use App\Models\User;
 use App\Services\Identity\AuthService;
+use App\Services\Identity\DevMailbox;
 use App\Services\Identity\SessionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Str;
@@ -45,6 +46,6 @@ class LoginCode extends Component
     {
         $email = User::find(session('login_challenge.user'))?->email ?? '';
 
-        return view('identity.login-code', ['email' => Str::mask($email, '•', 1, max(0, strpos($email, '@') - 1))]);
+        return view('identity.login-code', ['devCode' => DevMailbox::code(session('login_challenge.id')), 'email' => Str::mask($email, '•', 1, max(0, strpos($email, '@') - 1))]);
     }
 }

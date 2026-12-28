@@ -38,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-athletes', fn (User $user): bool => app(AccessService::class)->athleteClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);
         Gate::define('verify-licences', fn (User $user): bool => app(AccessService::class)->canVerifyLicences($user));
+        Gate::define('send-announcements', fn (User $user): bool => app(AccessService::class)->canSendAnnouncements($user));
+        Gate::define('view-audit', fn (User $user): bool => app(AccessService::class)->canViewAudit($user));
         Gate::define('view-settings', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
         Gate::define('manage-settings', fn (User $user): bool => app(AccessService::class)->canConfigure($user));
 

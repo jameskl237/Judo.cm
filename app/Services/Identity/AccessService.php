@@ -77,6 +77,18 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Contribute, ScopeType::Club, $clubId);
     }
 
+    /** ADM-11 */
+    public function canSendAnnouncements(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Manage);
+    }
+
+    /** ADM-12 : le journal contient des données de comptes, réservées à la fédération. */
+    public function canViewAudit(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Manage);
+    }
+
     /** ADM-07 : seule la fédération valide ou refuse. */
     public function canDecideLicences(User $actor): bool
     {

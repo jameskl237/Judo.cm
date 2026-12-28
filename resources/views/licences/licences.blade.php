@@ -4,27 +4,22 @@
     $money = fn (int $amount): string => number_format($amount, 0, ',', ' ').' FCFA';
 @endphp
 <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-extrabold">Licences</h1>
-            <p class="mt-1 text-muted">{{ $counts['paid'] }} {{ $counts['paid'] > 1 ? 'demandes attendent' : 'demande attend' }} la validation de la fédération</p>
-        </div>
-        <div class="flex flex-wrap gap-3">
-            <a href="{{ route('licences.check') }}" class="btn btn-light">Vérifier une licence</a>
-            <a href="{{ route('licences.create') }}" class="btn btn-primary">+ Nouvelle licence</a>
-        </div>
-    </div>
+    <x-page-header title="Licences" :subtitle="$counts['paid'].($counts['paid'] > 1 ? ' demandes attendent' : ' demande attend').($canDecide ? ' votre validation' : ' la validation de la fédération')">
+        <button type="button" wire:click="export" wire:loading.attr="disabled" class="btn btn-light"><x-icon name="download" />Exporter</button>
+        <a href="{{ route('licences.create') }}" class="btn btn-primary"><x-icon name="plus" />Nouvelle licence</a>
+    </x-page-header>
     <x-status />
-    <div class="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
+    <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrer par statut">
-                @foreach (['' => ['Toutes', $total], ...collect(LicenceStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])] as $value => [$label, $count])
-                    <button type="button" wire:click="filter('{{ $value }}')" aria-pressed="{{ $status === $value ? 'true' : 'false' }}"
-                        class="rounded-xl border border-line px-3 py-2 text-sm font-semibold text-muted aria-pressed:bg-brand-soft aria-pressed:text-brand-dark">{{ $label }} · {{ $count }}</button>
-                @endforeach
-            </div>
+            <x-tabs :current="$status" :options="['' => ['Toutes', $total], ...collect(LicenceStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
             <div class="mb-5 flex flex-wrap gap-3">
-                <input type="search" wire:model.live.debounce.300ms="search" placeholder="Nom, n° de licence…" aria-label="Rechercher une licence" class="input min-w-56 flex-1">
+                <x-search placeholder="Nom, n° de licence…" label="Rechercher une licence" />
+                @if ($regions)
+                    <select wire:model.live="region" aria-label="Filtrer par région" class="input w-auto">
+                        <option value="">Toutes les régions</option>
+                        @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
+                    </select>
+                @endif
                 <select wire:model.live="function" aria-label="Filtrer par type" class="input w-auto">
                     <option value="">Tous les types</option>
                     @foreach ($functions as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
@@ -35,20 +30,21 @@
                 </select>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left">
+                <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th class="p-3">Titulaire</th><th class="p-3">Type</th><th class="p-3">Paiement</th><th class="p-3">Statut</th><th class="p-3">Demande</th>
+                        <th>Titulaire</th><th class="hidden md:table-cell">Type</th><th class="hidden sm:table-cell">Paiement</th><th>Statut</th><th class="hidden md:table-cell">Demande</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($licences as $licence)
-                            <tr wire:key="{{ $licence->id }}" @class(['bg-brand-soft' => $selectedId === $licence->id])>
-                                <td class="p-3"><button type="button" wire:click="select('{{ $licence->id }}')" class="text-left hover:underline">
-                                    <span class="block font-bold">{{ $licence->holder_name }}</span><span class="block text-sm text-muted">{{ $licence->club->name }} · {{ $licence->club->region->name }}</span>
+                            <tr wire:key="{{ $licence->id }}" @class(['row-selected' => $selectedId === $licence->id])>
+                                <td><button type="button" wire:click="select('{{ $licence->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
+                                    <x-avatar :initials="($licence->athlete ?? $licence->user)->initials" />
+                                    <span><span class="block font-bold">{{ $licence->holder_name }}</span><span class="block text-sm text-muted">{{ $licence->club->name }} · {{ $licence->club->region->name }}</span></span>
                                 </button></td>
-                                <td class="p-3">{{ $licence->function->label() }}</td>
-                                <td class="p-3">{{ $licence->payment?->status->label() ?? '—' }}<span class="block text-sm text-muted">{{ $licence->payment?->operator->label() }}</span></td>
-                                <td class="p-3"><x-licence-status :status="$licence->currentStatus()" /></td>
-                                <td class="p-3">{{ $licence->created_at->format('d/m/Y') }}</td>
+                                <td class="hidden md:table-cell">{{ $licence->function->label() }}</td>
+                                <td class="hidden sm:table-cell">{{ $licence->payment?->status->label() ?? '—' }}<span class="block text-sm text-muted">{{ $licence->payment?->operator->label() }}</span></td>
+                                <td><x-licence-status :status="$licence->currentStatus()" /></td>
+                                <td class="hidden md:table-cell">{{ $licence->created_at->format('d/m/Y') }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">Aucune licence ne correspond.</td></tr>
@@ -58,7 +54,7 @@
             </div>
             <div class="mt-4">{{ $licences->links() }}</div>
         </section>
-        <section class="card">
+        <x-panel :selected="$selected?->id">
             @if (! $selected)
                 <p class="text-muted">Choisissez une licence pour voir le dossier.</p>
             @else
@@ -67,33 +63,37 @@
                     $payment = $selected->payment;
                     $waiting = $current === LicenceStatus::Requested && $payment?->status === PaymentStatus::Pending;
                 @endphp
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="eyebrow">Licence {{ Str::lower($selected->function->label()) }} · {{ $selected->season->name }}</p>
-                        <h2 class="mt-1 text-xl font-extrabold break-words">{{ $selected->holder_name }}</h2>
-                        <p class="text-sm text-muted">{{ $selected->club->name }} · {{ $selected->club->region->name }}</p>
+                <div class="mb-4 flex items-center justify-between gap-3"><h2 class="text-lg font-extrabold">Demande de licence</h2><x-licence-status :status="$current" /></div>
+                <article class="relative overflow-hidden rounded-2xl bg-linear-to-br from-brand to-brand-dark p-5 pb-6 text-white">
+                    <svg viewBox="0 0 24 24" class="absolute -top-3 -right-3 size-32 fill-white/10" aria-hidden="true"><path d="m12 1 3 7.5 8 .6-6.1 5.2 2 7.9-6.9-4.3-6.9 4.3 2-7.9L1 9.1l8-.6z" /></svg>
+                    <p class="text-xs font-bold tracking-wider uppercase">Licence {{ Str::lower($selected->function->label()) }} · {{ $selected->season->name }}</p>
+                    <div class="mt-4 flex items-center gap-3">
+                        @if ($selected->athlete) <x-athlete-photo :athlete="$selected->athlete" size="size-14 text-lg" /> @else <x-avatar :initials="$selected->user->initials" size="size-14 text-lg" /> @endif
+                        <div class="min-w-0"><p class="text-lg font-extrabold break-words">{{ $selected->holder_name }}</p><p class="text-sm text-white/85">{{ $selected->club->name }} · {{ $selected->club->region->name }}</p></div>
                     </div>
-                    <x-licence-status :status="$current" />
-                </div>
-                <dl class="mt-6 divide-y divide-line border-y border-line text-sm">
-                    @foreach ([
-                        'N° de licence' => $selected->number,
-                        'Montant' => $money($selected->amount),
-                        'Paiement' => $payment ? $payment->operator->label().' · '.$payment->status->label() : null,
-                        'Reçu' => $payment?->receipt_number,
-                        ...($selected->athlete ? [
-                            'Grade' => $selected->athlete->grade->name,
-                            'Poids' => $selected->athlete->weightCategory?->label,
-                            'Photo' => $selected->athlete->photo_path ? 'Fournie' : 'Absente',
-                            ...($selected->athlete->isMinor() ? ['Accord parental' => $selected->athlete->guardian_consented_at?->format('d/m/Y')] : []),
-                        ] : []),
-                        "Valable jusqu'au" => $selected->season->ends_on->format('d/m/Y'),
-                    ] as $label => $value)
-                        <div class="flex justify-between gap-4 py-3"><dt class="text-muted">{{ $label }}</dt><dd class="min-w-0 text-right font-semibold break-words">{{ $value ?? '—' }}</dd></div>
+                    <dl class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                        @foreach (array_filter(['N°' => $selected->number ?? 'À la validation', 'Poids' => $selected->athlete?->weightCategory?->label, 'Grade' => $selected->athlete?->grade->name]) as $label => $value)
+                            <div><dt class="text-white/75">{{ $label }}</dt><dd class="font-bold">{{ $value }}</dd></div>
+                        @endforeach
+                    </dl>
+                    <x-flag class="absolute inset-x-0 bottom-0" />
+                </article>
+                <h3 class="eyebrow mt-5">Contrôles du dossier</h3>
+                <ul class="mt-2 divide-y divide-line border-y border-line text-sm">
+                    @foreach (array_filter([
+                        ['Paiement', $current !== LicenceStatus::Requested, $payment ? $money($selected->amount).' · '.$payment->operator->label().' · '.($payment->receipt_number ? 'reçu '.$payment->receipt_number : $payment->status->label()) : $money($selected->amount)],
+                        $selected->athlete ? ['Photo', (bool) $selected->athlete->photo_path, $selected->athlete->photo_path ? 'Fournie' : 'Absente de la fiche'] : null,
+                        $selected->athlete?->isMinor() ? ['Accord parental', (bool) $selected->athlete->guardian_consented_at, $selected->athlete->guardian_consented_at?->format('d/m/Y') ?? 'Manquant'] : null,
+                    ]) as [$label, $ok, $detail])
+                        <li class="flex items-center gap-3 py-2.5">
+                            <span @class(['grid size-8 shrink-0 place-items-center rounded-full', 'bg-brand-soft text-brand' => $ok, 'bg-warm text-warm-ink' => ! $ok])><x-icon :name="$ok ? 'check' : 'alert'" class="size-4!" /></span>
+                            <span><span class="block font-bold">{{ $label }}</span><span class="text-muted">{{ $detail }}</span></span>
+                        </li>
                     @endforeach
-                </dl>
+                </ul>
+                <p class="mt-3 text-sm text-muted">Valable jusqu'au {{ $selected->season->ends_on->isoFormat('LL') }}</p>
                 @if ($current === LicenceStatus::Refused)
-                    <p class="mt-4 rounded-xl bg-red-50 p-4 text-sm"><strong>Motif du refus :</strong> {{ $selected->refusal_reason }}</p>
+                    <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>Motif du refus :</strong> {{ $selected->refusal_reason }}</p>
                 @endif
                 @foreach (['payment', 'status'] as $key)
                     @error($key) <p class="mt-4 text-sm font-medium text-flag-red" role="alert">{{ $message }}</p> @enderror
@@ -116,10 +116,10 @@
                             <button class="btn btn-primary" wire:loading.attr="disabled">Payer {{ $money($selected->amount) }}</button>
                         </form>
                     @elseif ($current === LicenceStatus::Paid && $canDecide)
-                        <button type="button" wire:click="approve" wire:loading.attr="disabled" class="btn btn-primary">Valider la licence</button>
+                        <button type="button" wire:click="approve" wire:loading.attr="disabled" class="btn btn-primary"><x-icon name="check" />Valider la licence</button>
                         <form wire:submit="refuse" class="grid gap-3 border-t border-line pt-4">
                             <x-field name="reason" label="Motif du refus" maxlength="500" />
-                            <button class="btn btn-danger" wire:loading.attr="disabled">Refuser</button>
+                            <button class="btn btn-danger" wire:loading.attr="disabled"><x-icon name="close" />Refuser</button>
                         </form>
                     @elseif ($current === LicenceStatus::Refused && ! $selected->season->isOver())
                         <button type="button" wire:click="resubmit" class="btn btn-primary">Représenter la demande</button>
@@ -129,6 +129,6 @@
                     @if ($payment?->receipt_url) <a href="{{ $payment->receipt_url }}" target="_blank" class="btn btn-light">Reçu de paiement</a> @endif
                 </div>
             @endif
-        </section>
+        </x-panel>
     </div>
 </div>

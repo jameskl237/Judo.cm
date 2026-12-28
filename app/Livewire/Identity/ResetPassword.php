@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Identity;
 
+use App\Services\Identity\DevMailbox;
 use App\Services\Identity\PasswordService;
 use App\Services\Identity\SessionService;
 use Illuminate\Contracts\View\View;
@@ -31,6 +32,6 @@ class ResetPassword extends Component
 
     public function render(): View
     {
-        return view('identity.reset-password');
+        return view('identity.reset-password', ['devCode' => DevMailbox::code($this->challenge)]);
     }
 }

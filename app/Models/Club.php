@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LicenceStatus;
 use App\Enums\Role;
 use Database\Factories\ClubFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -43,6 +45,19 @@ class Club extends Model
     {
         return $this->hasOneThrough(User::class, RoleAssignment::class, 'scope_id', 'id', 'id', 'user_id')
             ->where('role_assignments.role', Role::ClubManager);
+    }
+
+    /** @return HasMany<Athlete, $this> */
+    public function athletes(): HasMany
+    {
+        return $this->hasMany(Athlete::class);
+    }
+
+    /** Licences validées de la saison en cours. @return HasMany<Licence, $this> */
+    public function currentLicences(): HasMany
+    {
+        return $this->hasMany(Licence::class)->where('status', LicenceStatus::Validated)->whereHas('season', fn ($query) => $query
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today()));
     }
 
     /** @param Builder<Club> $query */

@@ -1,6 +1,6 @@
 <div class="max-w-3xl space-y-6">
     <div>
-        <h1 class="text-3xl font-extrabold">Nouvelle licence</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Nouvelle licence</h1>
         <p class="mt-1 text-muted">{{ $season ? "Saison {$season->name}, valable jusqu'au {$season->ends_on->isoFormat('LL')}" : "Aucune saison n'est ouverte." }}</p>
     </div>
     <form wire:submit="submit" class="card space-y-6">

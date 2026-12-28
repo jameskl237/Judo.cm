@@ -9,7 +9,7 @@
     </div>
     <x-field name="email" label="Adresse e-mail" type="email" autocomplete="email" required />
     <x-field name="phone" label="Téléphone (facultatif)" type="tel" autocomplete="tel" />
-    <x-field name="password" label="Mot de passe" type="password" autocomplete="new-password" hint="10 caractères au moins, avec des lettres et des chiffres." required />
+    <x-password label="Mot de passe" meter autocomplete="new-password" required />
     <x-checkbox name="consent">J'accepte que Judo.cm utilise mes données personnelles pour gérer mon compte.</x-checkbox>
     <button class="btn btn-primary w-full" wire:loading.attr="disabled">Créer mon compte</button>
     <p class="text-center"><a href="{{ route('login') }}" class="link text-sm">← Retour à la connexion</a></p>

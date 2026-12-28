@@ -1,16 +1,12 @@
 <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-extrabold">Comptes et rôles</h1>
-            <p class="mt-1 text-muted">{{ $total }} {{ $total > 1 ? 'comptes' : 'compte' }}</p>
-        </div>
-        <a href="{{ route('accounts.invite') }}" class="btn btn-primary">+ Inviter un compte</a>
-    </div>
+    <x-page-header title="Comptes et rôles" :subtitle="$total.($total > 1 ? ' comptes' : ' compte')">
+        <a href="{{ route('accounts.invite') }}" class="btn btn-primary"><x-icon name="plus" />Inviter un compte</a>
+    </x-page-header>
     <x-status />
-    <div class="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
-        <section class="card">
+    <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
+        <section class="card min-w-0">
             <div class="mb-5 flex flex-wrap gap-3">
-                <input type="search" wire:model.live.debounce.300ms="search" placeholder="Nom, e-mail ou téléphone…" aria-label="Rechercher un compte" class="input min-w-56 flex-1">
+                <x-search placeholder="Nom, e-mail ou téléphone…" label="Rechercher un compte" />
                 <select wire:model.live="role" aria-label="Filtrer par rôle" class="input w-auto">
                     <option value="">Tous les rôles</option>
                     @foreach (App\Enums\Role::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
@@ -21,31 +17,26 @@
                 </select>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left">
+                <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th class="p-3">Compte</th><th class="p-3">Rôles</th><th class="p-3">Connexion</th><th class="p-3">Statut</th>
+                        <th>Compte</th><th class="hidden sm:table-cell">Rôles</th><th class="hidden md:table-cell">Rattachement · connexion</th><th>Statut</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($users as $user)
-                            <tr wire:key="{{ $user->id }}" @class(['bg-brand-soft' => $selectedId === $user->id])>
-                                <td class="p-3">
-                                    <button type="button" wire:click="select('{{ $user->id }}')" class="text-left hover:underline">
-                                        <span class="block font-bold">{{ $user->full_name }}</span>
-                                        <span class="block text-sm text-muted">{{ $user->email }}</span>
+                            <tr wire:key="{{ $user->id }}" @class(['row-selected' => $selectedId === $user->id])>
+                                <td>
+                                    <button type="button" wire:click="select('{{ $user->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
+                                        <x-avatar :initials="$user->initials" />
+                                        <span class="min-w-0"><span class="block font-bold">{{ $user->full_name }}</span><span class="block text-sm break-all text-muted">{{ $user->email }}</span></span>
                                     </button>
                                 </td>
-                                <td class="p-3"><div class="flex flex-wrap gap-1">
+                                <td class="hidden sm:table-cell"><div class="flex flex-wrap gap-1">
                                     @foreach ($user->roles() as $userRole)
-                                        <span class="rounded-full bg-paper px-3 py-1 text-xs font-semibold">{{ $userRole->label() }}</span>
+                                        <x-badge :dot="false" :tone="$userRole->isFederal() ? 'yellow' : 'gray'">{{ $userRole->label() }}</x-badge>
                                     @endforeach
                                 </div></td>
-                                <td class="p-3 text-sm whitespace-nowrap text-muted">{{ $user->last_login_at?->diffForHumans() ?? 'Jamais' }}</td>
-                                <td class="p-3"><span @class([
-                                    'rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap',
-                                    'bg-brand-soft text-brand-dark' => $user->status === App\Enums\AccountStatus::Active,
-                                    'bg-warm text-warm-ink' => $user->status === App\Enums\AccountStatus::Invited,
-                                    'bg-line text-muted' => $user->status === App\Enums\AccountStatus::Disabled,
-                                ])>{{ $user->status->label() }}</span></td>
+                                <td class="hidden text-sm text-muted md:table-cell"><span class="block text-ink">{{ $user->roleAssignments->map(fn ($a) => $a->club?->name)->filter()->unique()->implode(', ') ?: ($user->isFederal() ? 'Fédération' : '—') }}</span>{{ $user->last_login_at?->diffForHumans() ?? 'Jamais' }}</td>
+                                <td><x-badge :tone="match ($user->status) { App\Enums\AccountStatus::Active => 'green', App\Enums\AccountStatus::Invited => 'yellow', default => 'gray' }">{{ $user->status->label() }}</x-badge></td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="p-6 text-center text-muted">Aucun compte ne correspond.</td></tr>
@@ -55,7 +46,7 @@
             </div>
             <div class="mt-4">{{ $users->links() }}</div>
         </section>
-        <section class="card">
+        <x-panel :selected="$selected?->id">
             @if (! $selected)
                 <p class="text-muted">Choisissez un compte pour voir ses rôles.</p>
             @else
@@ -82,7 +73,12 @@
                         {{ $selected->is(auth()->user()) ? 'Vous ne pouvez pas modifier vos propres rôles.' : 'Seul un administrateur peut modifier un compte fédéral.' }}
                     </p>
                 @endif
+                @if ($invitation)
+                    <p class="mt-4 rounded-xl bg-sky p-4 text-sm text-sky-ink">Mode test, aucun e-mail n'est envoyé. <a href="{{ $invitation }}" class="font-bold underline">Lien d'activation</a> à ouvrir dans une fenêtre privée.</p>
+                @endif
+                <h3 class="eyebrow mt-6 mb-2">Droits de ce compte</h3>
+                <x-details :rows="collect(App\Enums\Module::cases())->mapWithKeys(fn ($module) => [$module->label() => match (collect($selected->roles())->max(fn ($role) => $role->level($module)->value)) { 3 => 'Gère', 2 => 'Son périmètre', 1 => 'Consulte', default => '—' }])" />
             @endif
-        </section>
+        </x-panel>
     </div>
 </div>

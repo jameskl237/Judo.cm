@@ -7,7 +7,7 @@
 @endphp
 <div class="space-y-6">
     <div>
-        <h1 class="text-3xl font-extrabold">Paramètres</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Paramètres</h1>
         <p class="mt-1 text-muted">Ces réglages s'appliquent à toute la plateforme</p>
     </div>
     <x-status />
@@ -69,7 +69,7 @@
                 </fieldset>
                 @if ($editable)
                     <div class="mt-6 flex flex-wrap justify-between gap-3">
-                        <button type="button" wire:click="addRow" class="btn btn-light">+ Ajouter une ligne</button>
+                        <button type="button" wire:click="addRow" class="btn btn-light"><x-icon name="plus" />Ajouter une ligne</button>
                         <button class="btn btn-primary" wire:loading.attr="disabled">Enregistrer</button>
                     </div>
                 @endif

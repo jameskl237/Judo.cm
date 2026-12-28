@@ -42,7 +42,9 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'active'])->group(function () {
-    Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
+    Route::get('/tableau-de-bord', Federation\Dashboard::class)->name('dashboard');
+    Route::view('/menu', 'menu')->name('menu');
+    Route::get('/notifications', Identity\Notifications::class)->name('notifications');
     Route::get('/mon-compte', Identity\MyAccount::class)->name('account');
     Route::get('/mon-compte/donnees', fn (Request $request, AccountService $accounts) => response()->streamDownload(
         function () use ($request, $accounts) {
@@ -71,7 +73,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('can:manage-licences')->group(function () {
         Route::get('/licences', Licences\Licences::class)->name('licences');
         Route::get('/licences/nouvelle', Licences\LicenceForm::class)->name('licences.create');
+        Route::get('/paiements', Licences\Payments::class)->name('payments');
     });
+    Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');
+    Route::get('/journal', Federation\Journal::class)->middleware('can:view-audit')->name('audit');
     Route::get('/parametres/{section?}', Federation\Settings::class)->middleware('can:view-settings')->name('settings');
 
     Route::post('/deconnexion', function (Request $request) {

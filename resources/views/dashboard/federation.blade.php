@@ -1,0 +1,72 @@
+@php
+    $money = fn (int $amount): string => number_format($amount, 0, ',', ' ');
+    $licensed = $byStatus['validated'];
+    $total = $byStatus->sum();
+    $segments = [
+        ['validated', 'Validées', '#0d7a54'], ['paid', 'À valider', '#e0b400'], ['requested', 'Paiement attendu', '#9aa59f'], ['refused', 'Refusées', '#ce1126'],
+    ];
+    $offset = 0;
+    $max = max(1, $byRegion->max());
+@endphp
+<div class="space-y-6">
+    <x-page-header title="Tableau de bord" :subtitle="$season ? 'Saison '.$season->name : 'Aucune saison ouverte'">
+        <a href="{{ route('announcements') }}" class="btn btn-primary"><x-icon name="megaphone" />Nouvelle annonce</a>
+    </x-page-header>
+    <div class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+        <x-stat label="Clubs actifs" :value="$activeClubs" icon="club" :href="route('clubs')">+{{ $newClubs }} cette saison</x-stat>
+        <x-stat label="Licenciés" :value="$money($licensed)" icon="users" tone="blue" :href="route('licences', ['statut' => 'validated'])">sur {{ $money($athletes) }} {{ $athletes > 1 ? 'athlètes enregistrés' : 'athlète enregistré' }}</x-stat>
+        <x-stat label="Licences à valider" :value="$byStatus['paid']" icon="card" tone="yellow" :href="route('licences', ['statut' => 'paid'])">{{ $byStatus['requested'] }} en attente de paiement</x-stat>
+        <x-stat label="Recettes des licences" :value="$money($revenue)" icon="cash" tone="red" :href="route('payments')">FCFA encaissés</x-stat>
+    </div>
+    <div class="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
+        <section class="card">
+            <div class="mb-4 flex items-baseline justify-between gap-3"><h2 class="text-lg font-extrabold">Licenciés par région</h2><p class="text-sm text-muted">Saison en cours</p></div>
+            <ul class="gap-x-10 md:columns-2">
+                @foreach ($byRegion as $region => $count)
+                    <li class="flex break-inside-avoid items-center gap-3 py-2" title="{{ $region }} : {{ $count }}">
+                        <span class="w-28 shrink-0 text-sm text-muted">{{ $region }}</span>
+                        <span class="h-2.5 flex-1 rounded-full bg-soft" aria-hidden="true"><i class="block h-full rounded-full bg-brand" style="width: {{ round(100 * $count / $max, 1) }}%"></i></span>
+                        <strong class="w-10 text-right">{{ $count }}</strong>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+        <section class="card">
+            <h2 class="mb-4 text-lg font-extrabold">Licences par statut</h2>
+            <div class="flex flex-wrap items-center gap-6">
+                <svg viewBox="0 0 120 120" class="size-36 shrink-0" role="img" aria-label="{{ $total }} licences réparties par statut, détail à côté">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#eceee8" stroke-width="16" />
+                    @foreach ($segments as [$key, $label, $color])
+                        @continue(! $byStatus[$key])
+                        @php($share = 100 * $byStatus[$key] / $total)
+                        {{-- Un léger vide sépare les parts. --}}
+                        <circle cx="60" cy="60" r="50" fill="none" stroke="{{ $color }}" stroke-width="16" pathLength="100" transform="rotate(-90 60 60)"
+                            stroke-dasharray="{{ round($share < 100 ? max(0.5, $share - 0.7) : 100, 2) }} 100" stroke-dashoffset="{{ round(-$offset, 2) }}"><title>{{ $label }} : {{ $byStatus[$key] }}</title></circle>
+                        @php($offset += $share)
+                    @endforeach
+                    <text x="60" y="62" text-anchor="middle" font-size="24" font-weight="800" fill="#14251e">{{ $total }}</text>
+                    <text x="60" y="77" text-anchor="middle" font-size="11" fill="#5d6963">{{ $total > 1 ? 'licences' : 'licence' }}</text>
+                </svg>
+                <ul class="min-w-44 flex-1 text-sm">
+                    @foreach ($segments as [$key, $label, $color])
+                        <li><a href="{{ route('licences', ['statut' => $key]) }}" class="flex items-center gap-3 py-1.5 hover:underline"><i class="size-3 rounded-sm" style="background: {{ $color }}" aria-hidden="true"></i><span class="flex-1 text-muted">{{ $label }}</span><strong>{{ $byStatus[$key] }}</strong></a></li>
+                    @endforeach
+                </ul>
+            </div>
+        </section>
+        <section class="card">
+            <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-extrabold">À traiter en priorité</h2><a href="{{ route('licences') }}" class="link text-sm">Tout voir</a></div>
+            <x-licence-queue :licences="$queue" empty="Aucun dossier en attente." />
+        </section>
+        <section class="card">
+            <h2 class="mb-3 text-lg font-extrabold">Athlètes licenciés par catégorie</h2>
+            <ul class="divide-y divide-line">
+                @forelse ($byCategory as $category => $count)
+                    <li class="flex justify-between py-2.5"><span class="text-muted">{{ $category }}</span><strong>{{ $count }}</strong></li>
+                @empty
+                    <li class="py-6 text-muted">Aucun athlète licencié cette saison.</li>
+                @endforelse
+            </ul>
+        </section>
+    </div>
+</div>

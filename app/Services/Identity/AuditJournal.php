@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Services\Identity;
+
+use App\Models\Announcement;
+use App\Models\Athlete;
+use App\Models\AuditLog;
+use App\Models\Club;
+use App\Models\Licence;
+use App\Models\Payment;
+use App\Models\Season;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/** Lecture du journal d'audit (ADM-12). */
+class AuditJournal
+{
+    /** Début du code de l'action => type affiché. */
+    public const TYPES = [
+        'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence',
+        'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
+    ];
+
+    private const LABELS = [
+        'auth.connexion' => 'Connexion', 'auth.echec' => 'Connexion refusée',
+        'compte.inscription' => 'Compte créé', 'compte.invitation' => 'Compte invité', 'compte.activation' => 'Compte activé',
+        'compte.administrateur_console' => 'Administrateur créé par la console', 'compte.acces_reinitialise' => 'Accès réinitialisé',
+        'compte.club_rattache' => 'Responsable rattaché au club', 'compte.desactivation' => 'Compte désactivé', 'compte.reactivation' => 'Compte réactivé',
+        'compte.double_authentification' => 'Double authentification modifiée', 'compte.mot_de_passe_change' => 'Mot de passe changé',
+        'compte.mot_de_passe_reinitialise' => 'Mot de passe réinitialisé', 'compte.roles' => 'Rôles modifiés',
+        'club.creation' => 'Club créé', 'club.modification' => 'Club modifié', 'club.desactivation' => 'Club désactivé', 'club.reactivation' => 'Club réactivé',
+        'athlete.creation' => 'Athlète créé', 'athlete.modification' => 'Athlète modifié',
+        'licence.demande' => 'Licence demandée', 'licence.payee' => 'Licence payée', 'licence.validation' => 'Licence validée', 'licence.refus' => 'Licence refusée',
+        'licence.nouvelle_presentation' => 'Licence représentée', 'licence.paiement_en_double' => 'Licence payée deux fois',
+        'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
+        'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
+        'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',
+        'tarifs.modification' => 'Tarifs modifiés', 'parametres.modification' => 'Paramètres modifiés',
+    ];
+
+    private const SUBJECTS = [
+        'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
+        'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Announcement' => [Announcement::class, []],
+    ];
+
+    public static function label(AuditLog $log): string
+    {
+        return self::LABELS[$log->action] ?? $log->action;
+    }
+
+    public static function type(AuditLog $log): string
+    {
+        return self::TYPES[Str::before($log->action, '.')] ?? 'Autre';
+    }
+
+    /** @return Builder<AuditLog> */
+    public function search(string $term = '', string $type = '', ?int $days = null): Builder
+    {
+        $term = Str::squish($term);
+        $actions = array_keys(array_filter(self::LABELS, fn (string $label) => $term !== '' && Str::contains(Str::ascii($label), Str::ascii($term), true)));
+        $like = '%'.addcslashes($term, '%_\\').'%';
+
+        return AuditLog::query()->with('actor')
+            ->when(isset(self::TYPES[$type]), fn ($query) => $query->where('action', 'like', $type.'.%'))
+            ->when($days, fn ($query) => $query->where('created_at', '>=', now()->subDays($days)))
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->whereIn('action', $actions)
+                ->orWhereHas('actor', fn ($query) => $query->whereAny(['last_name', 'first_name', 'email'], 'like', $like))))
+            ->latest('created_at')->latest('id');
+    }
+
+    /**
+     * Nom de l'objet de chaque ligne, avec une requête par type d'objet.
+     *
+     * @param  Collection<int, AuditLog>  $logs
+     * @return array<string, string> identifiant de la ligne => nom
+     */
+    public function subjects(Collection $logs): array
+    {
+        $names = [];
+
+        foreach ($logs->whereNotNull('subject_id')->groupBy('subject_type') as $type => $group) {
+            [$model, $relations] = self::SUBJECTS[$type] ?? [null, []];
+            $found = $model ? $model::with($relations)->findMany($group->pluck('subject_id')->unique())->keyBy('id') : collect();
+            foreach ($group as $log) {
+                $names[$log->id] = ($subject = $found->get($log->subject_id)) ? $this->name($subject) : '';
+            }
+        }
+
+        return $names;
+    }
+
+    private function name(object $subject): string
+    {
+        return match (true) {
+            $subject instanceof User, $subject instanceof Athlete => $subject->full_name,
+            $subject instanceof Licence => trim($subject->holder_name.' · '.$subject->number, ' ·'),
+            $subject instanceof Payment => number_format($subject->amount, 0, ',', ' ').' FCFA · '.$subject->operator->label(),
+            $subject instanceof Announcement => $subject->title,
+            default => $subject->name,
+        };
+    }
+}

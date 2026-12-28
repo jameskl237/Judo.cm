@@ -2,6 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AccountStatus;
+use App\Enums\LicenceFunction;
+use App\Enums\LicenceStatus;
 use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\Club;
@@ -9,16 +12,23 @@ use App\Models\Fee;
 use App\Models\Grade;
 use App\Models\Licence;
 use App\Models\Region;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\WeightCategory;
+use App\Services\Federation\AnnouncementService;
 use App\Services\Federation\LicenceService;
 use App\Services\Payments\PaymentService;
 use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Seeder;
 
+/**
+ * Données de test, décrites dans COMPTES-DE-TEST.md (dossier JUDO.CM).
+ * Tout remettre à zéro : php artisan migrate:fresh --seed
+ */
 class DatabaseSeeder extends Seeder
 {
-    /** Paramètres de départ, puis un compte fictif par rôle, mot de passe « password ». Jamais hors du poste de développement. */
+    public const PASSWORD = 'judocm2026';
+
     public function run(): void
     {
         $this->call(ReferenceDataSeeder::class);
@@ -28,8 +38,27 @@ class DatabaseSeeder extends Seeder
 
             return;
         }
+        if (User::where('email', 'admin@judo.test')->exists()) {
+            $this->command?->warn('Données de test déjà présentes. Pour repartir de zéro : php artisan migrate:fresh --seed');
 
-        // Montants d'exemple des maquettes.
+            return;
+        }
+
+        $this->fees();
+        $this->clubs();
+        $this->accounts();
+        $this->athletes();
+        $this->licences(app(LicenceService::class), app(PaymentService::class), app(SimulatedGateway::class));
+
+        app(AnnouncementService::class)->send(User::firstWhere('email', 'agent@judo.test'), [
+            'audiences' => ['clubs', 'coaches', 'referees'], 'title' => 'Bienvenue sur Judo.cm',
+            'body' => 'Les demandes de licence de la saison sont ouvertes. Pensez à ajouter la photo de chaque athlète.',
+        ]);
+    }
+
+    /** Montants d'exemple des maquettes. */
+    private function fees(): void
+    {
         $amounts = [
             'athlete_licence' => 5000, 'youth_licence' => 3000, 'coach_licence' => 10000,
             'referee_licence' => 10000, 'club_affiliation' => 50000, 'competition_entry' => 5000,
@@ -37,65 +66,106 @@ class DatabaseSeeder extends Seeder
         foreach ($amounts as $type => $amount) {
             Fee::where(['type' => $type, 'amount' => 0, 'active' => false])->update(['amount' => $amount, 'active' => true]);
         }
+    }
 
+    private function clubs(): void
+    {
         $clubs = [
-            ['Club A', 'Douala', 'LIT'], ['Club B', 'Yaoundé', 'CEN'], ['Club C', 'Bafoussam', 'OUE'], ['Club M', 'Garoua', 'NOR'],
+            ['Club A', 'Douala', 'LIT'], ['Club B', 'Yaoundé', 'CEN'], ['Club C', 'Bafoussam', 'OUE'],
+            ['Club D', 'Garoua', 'NOR'], ['Club E', 'Bertoua', 'EST'],
         ];
         foreach ($clubs as [$name, $city, $region]) {
-            Club::firstOrCreate(['name' => $name], ['city' => $city, 'region_id' => Region::firstWhere('code', $region)->id]);
+            Club::create(['name' => $name, 'city' => $city, 'region_id' => Region::firstWhere('code', $region)->id, 'dojo' => "Dojo de $city", 'tatami_count' => 2]);
         }
+        Club::firstWhere('name', 'Club E')->forceFill(['active' => false])->save();
+    }
 
+    private function accounts(): void
+    {
+        // [adresse, prénom, nom, rôle, club, téléphone]
+        $accounts = [
+            ['admin', 'Alice', 'Admin', Role::Administrator, null, '+237690000001'],
+            ['president', 'Paul', 'Président', Role::President, null, '+237690000002'],
+            ['agent', 'Agnès', 'Agent', Role::FederationAgent, null, '+237690000003'],
+            ['club-a', 'Albert', 'Club A', Role::ClubManager, 'Club A', '+237690000004'],
+            ['club-b', 'Béa', 'Club B', Role::ClubManager, 'Club B', '+237690000005'],
+            ['coach', 'Carl', 'Coach', Role::Coach, 'Club A', '+237690000006'],
+            ['arbitre', 'Ariane', 'Arbitre', Role::Referee, null, '+237690000007'],
+            ['staff', 'Steve', 'Staff', Role::TechnicalStaff, null, '+237690000008'],
+            ['expert', 'Emma', 'Expert', Role::Expert, null, '+237690000009'],
+            ['athlete', 'Théo', 'Athlète', Role::Athlete, null, '+237690000010'],
+            ['client', 'Clara', 'Client', Role::Buyer, null, '+237690000011'],
+            ['desactive', 'Denis', 'Désactivé', Role::Referee, null, '+237690000012'],
+        ];
+        foreach ($accounts as [$login, $first, $last, $role, $club, $phone]) {
+            User::factory()->role($role, $club ? Club::firstWhere('name', $club)->id : null)->create([
+                'email' => "$login@judo.test", 'first_name' => $first, 'last_name' => $last, 'phone' => $phone, 'password' => self::PASSWORD,
+            ]);
+        }
+        User::firstWhere('email', 'desactive@judo.test')->forceFill(['status' => AccountStatus::Disabled])->save();
+    }
+
+    private function athletes(): void
+    {
+        $minor = today()->subYears(16)->toDateString();
         // [prénom, nom, club, naissance, sexe, limite de poids, grade]
         $athletes = [
-            ['Athlète', 'A', 'Club A', '2001-04-12', 'M', 73, '1er dan'], ['Athlète', 'L', 'Club A', '2003-09-02', 'F', 57, '1er kyu'],
-            ['Athlète', 'B', 'Club B', '1999-01-25', 'M', 73, '1er dan'], ['Athlète', 'C', 'Club C', '2000-06-18', 'M', 73, '2e dan'],
-            ['Athlète', 'M', 'Club M', today()->subYears(16)->toDateString(), 'M', 66, '1er kyu'],
+            ['Aline', 'Validée', 'Club A', '2001-04-12', 'F', 57, '1er dan'], ['Luc', 'Apayer', 'Club A', '2003-09-02', 'M', 73, '1er kyu'],
+            ['Marc', 'Échec', 'Club A', '2000-02-20', 'M', 81, '1er dan'], ['Rose', 'Refusée', 'Club A', '1999-11-05', 'F', 63, '1er dan'],
+            ['Nina', 'Nouvelle', 'Club A', '2004-07-15', 'F', 52, '2e kyu'], ['Max', 'Mineur', 'Club A', $minor, 'M', 66, '1er kyu'],
+            ['Bruno', 'Avalider', 'Club B', '1999-01-25', 'M', 73, '1er dan'], ['Bella', 'Bravo', 'Club B', '2002-03-08', 'F', 48, '1er dan'],
+            ['Chris', 'Charlie', 'Club C', '2000-06-18', 'M', 90, '2e dan'], ['David', 'Delta', 'Club D', '1998-12-01', 'M', 100, '2e dan'],
         ];
         foreach ($athletes as [$first, $last, $club, $birth, $sex, $limit, $grade]) {
-            if (Athlete::where(['last_name' => $last, 'first_name' => $first])->doesntExist()) {
-                Athlete::factory()->create([
-                    'last_name' => $last, 'first_name' => $first, 'birth_date' => $birth, 'sex' => $sex,
-                    'club_id' => Club::firstWhere('name', $club)->id,
-                    'grade_id' => Grade::firstWhere('name', $grade)->id,
-                    'weight_category_id' => WeightCategory::firstWhere(['sex' => $sex, 'limit_kg' => $limit, 'is_over' => false])->id,
-                    'guardian_name' => $last === 'M' ? 'Parent M' : null,
-                    'guardian_consented_at' => $last === 'M' ? now() : null,
-                ]);
-            }
-        }
-
-        foreach (Role::cases() as $role) {
-            $email = str_replace('_', '-', $role->value).'@example.com';
-
-            if (User::where('email', $email)->doesntExist()) {
-                User::factory()->role($role)->create(['email' => $email, 'last_name' => $role->label(), 'first_name' => 'Démo']);
-            }
-        }
-
-        // Le responsable de démonstration dirige le Club A.
-        User::firstWhere('email', 'club-manager@example.com')?->roleAssignments()
-            ->where('role', Role::ClubManager)->whereNull('scope_id')
-            ->update(['scope_id' => Club::firstWhere('name', 'Club A')->id]);
-
-        if (Licence::doesntExist()) {
-            $this->seedLicences(app(LicenceService::class), app(PaymentService::class), app(SimulatedGateway::class));
+            Athlete::factory()->create([
+                'last_name' => $last, 'first_name' => $first, 'birth_date' => $birth, 'sex' => $sex,
+                'club_id' => Club::firstWhere('name', $club)->id,
+                'grade_id' => Grade::firstWhere('name', $grade)->id,
+                'weight_category_id' => WeightCategory::firstWhere(['sex' => $sex, 'limit_kg' => $limit, 'is_over' => false])->id,
+                'guardian_name' => $birth === $minor ? 'Parent de Max' : null,
+                'guardian_consented_at' => $birth === $minor ? now() : null,
+            ]);
         }
     }
 
-    /** Une licence validée, une payée, une en attente de paiement ; les autres athlètes n'en ont pas. */
-    private function seedLicences(LicenceService $licences, PaymentService $payments, SimulatedGateway $gateway): void
+    /** Une licence dans chaque état ; Nina, Max et David n'en ont pas cette saison. */
+    private function licences(LicenceService $licences, PaymentService $payments, SimulatedGateway $gateway): void
     {
-        $agent = User::firstWhere('email', 'federation-agent@example.com');
-        $request = fn (string $lastName): Licence => $licences->request($agent, [
-            'function' => 'athlete', 'athlete_id' => Athlete::firstWhere(['first_name' => 'Athlète', 'last_name' => $lastName])->id,
-        ]);
-        $pay = fn (Licence $licence) => $payments->handleCallback(
-            $gateway->callback($licences->pay($agent, $licence, ['operator' => 'mtn', 'phone' => '670000000']), true)
-        );
+        $agent = User::firstWhere('email', 'agent@judo.test');
+        $managers = ['Club A' => User::firstWhere('email', 'club-a@judo.test'), 'Club B' => User::firstWhere('email', 'club-b@judo.test')];
+        $athlete = function (string $lastName) use ($licences, $agent, $managers): Licence {
+            $athlete = Athlete::with('club')->firstWhere('last_name', $lastName);
 
-        $pay($validated = $request('A'));
-        $licences->approve($agent, $validated);
-        $pay($request('B'));
-        $request('L');
+            return $licences->request($managers[$athlete->club->name] ?? $agent, ['function' => 'athlete', 'athlete_id' => $athlete->id]);
+        };
+        $staff = fn (string $function): Licence => $licences->request($managers['Club A'], [
+            'function' => $function, 'club_id' => Club::firstWhere('name', 'Club A')->id, 'email' => ($function === 'coach' ? 'coach' : 'arbitre').'@judo.test',
+        ]);
+        $pay = function (Licence $licence, bool $succeeded = true, string $operator = 'mtn') use ($licences, $payments, $gateway, $agent, $managers): Licence {
+            $payment = $licences->pay($managers[$licence->club->name] ?? $agent, $licence, ['operator' => $operator, 'phone' => '670000000']);
+            $payments->handleCallback($gateway->callback($payment, $succeeded));
+
+            return $licence;
+        };
+
+        $licences->approve($agent, $pay($athlete('Validée')));
+        $licences->approve($agent, $pay($athlete('Bravo'), operator: 'orange'));
+        $licences->approve($agent, $pay($athlete('Charlie')));
+        $licences->approve($agent, $pay($staff('coach'), operator: 'orange'));
+        $licences->refuse($agent, $pay($athlete('Refusée')), 'Photo absente : ajoutez-la puis représentez la demande.');
+        $pay($athlete('Avalider'));
+        $pay($staff('referee'));
+        $pay($athlete('Échec'), succeeded: false);
+        $athlete('Apayer');
+
+        // Une licence de la saison passée, donc expirée.
+        $current = Season::orderByDesc('starts_on')->firstOrFail();
+        $start = $current->starts_on->subYear();
+        $past = Season::create(['name' => $start->year.'-'.$current->starts_on->year, 'starts_on' => $start, 'ends_on' => $current->starts_on->subDay()]);
+        $old = Athlete::firstWhere('last_name', 'Delta');
+        (new Licence)->forceFill([
+            'number' => 'CMR-'.$start->format('y').'-00001', 'season_id' => $past->id, 'club_id' => $old->club_id, 'athlete_id' => $old->id,
+            'function' => LicenceFunction::Athlete, 'amount' => 5000, 'status' => LicenceStatus::Validated, 'validated_at' => $start->addMonth(),
+        ])->save();
     }
 }

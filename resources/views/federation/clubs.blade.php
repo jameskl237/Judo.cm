@@ -1,16 +1,13 @@
 <div class="space-y-6">
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-extrabold">Clubs</h1>
-            <p class="mt-1 text-muted">{{ $activeCount }} {{ $activeCount > 1 ? 'clubs actifs' : 'club actif' }}</p>
-        </div>
-        <a href="{{ route('clubs.create') }}" class="btn btn-primary">+ Nouveau club</a>
-    </div>
+    <x-page-header title="Clubs" :subtitle="$activeCount.($activeCount > 1 ? ' clubs actifs' : ' club actif')">
+        <button type="button" wire:click="export" wire:loading.attr="disabled" class="btn btn-light"><x-icon name="download" />Exporter</button>
+        <a href="{{ route('clubs.create') }}" class="btn btn-primary"><x-icon name="plus" />Nouveau club</a>
+    </x-page-header>
     <x-status />
-    <div class="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
+    <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <div class="mb-5 flex flex-wrap gap-3">
-                <input type="search" wire:model.live.debounce.300ms="search" placeholder="Nom du club, ville…" aria-label="Rechercher un club" class="input min-w-56 flex-1">
+                <x-search placeholder="Nom du club, ville…" label="Rechercher un club" />
                 <select wire:model.live="region" aria-label="Filtrer par région" class="input w-auto">
                     <option value="">Toutes les régions</option>
                     @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
@@ -22,36 +19,33 @@
                 </select>
             </div>
             <div class="overflow-x-auto">
-                <table class="w-full text-left">
+                <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th class="p-3">Club</th><th class="p-3">Région</th><th class="p-3">Responsable</th><th class="p-3">Statut</th>
+                        <th>Club</th><th class="hidden sm:table-cell">Région</th><th class="hidden md:table-cell">Responsable</th><th class="text-right">Licenciés</th><th>Statut</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($clubs as $club)
-                            <tr wire:key="{{ $club->id }}" @class(['bg-brand-soft' => $selectedId === $club->id])>
-                                <td class="p-3">
-                                    <button type="button" wire:click="select('{{ $club->id }}')" class="flex items-center gap-3 text-left hover:underline">
+                            <tr wire:key="{{ $club->id }}" @class(['row-selected' => $selectedId === $club->id])>
+                                <td>
+                                    <button type="button" wire:click="select('{{ $club->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                         <x-club-badge :$club />
                                         <span><span class="block font-bold">{{ $club->name }}</span><span class="block text-sm text-muted">{{ $club->city }}</span></span>
                                     </button>
                                 </td>
-                                <td class="p-3">{{ $club->region->name }}</td>
-                                <td class="p-3">{{ $club->manager?->full_name ?? '—' }}<span class="block text-sm text-muted">{{ $club->manager?->phone }}</span></td>
-                                <td class="p-3"><span @class([
-                                    'rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap',
-                                    'bg-brand-soft text-brand-dark' => $club->active,
-                                    'bg-line text-muted' => ! $club->active,
-                                ])>{{ $club->active ? 'Actif' : 'Désactivé' }}</span></td>
+                                <td class="hidden sm:table-cell">{{ $club->region->name }}</td>
+                                <td class="hidden md:table-cell">{{ $club->manager?->full_name ?? '—' }}<span class="block text-sm text-muted">{{ $club->manager?->phone }}</span></td>
+                                <td class="text-right font-bold">{{ $club->current_licences_count }}</td>
+                                <td><x-badge :tone="$club->active ? 'green' : 'gray'">{{ $club->active ? 'Actif' : 'Désactivé' }}</x-badge></td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="p-6 text-center text-muted">Aucun club ne correspond.</td></tr>
+                            <tr><td colspan="5" class="p-6 text-center text-muted">Aucun club ne correspond.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
             <div class="mt-4">{{ $clubs->links() }}</div>
         </section>
-        <section class="card">
+        <x-panel :selected="$selected?->id">
             @if (! $selected)
                 <p class="text-muted">Choisissez un club pour voir sa fiche.</p>
             @else
@@ -62,9 +56,12 @@
                         <p class="text-sm text-muted">{{ $selected->city }} · {{ $selected->region->name }}</p>
                     </div>
                 </div>
+                <div class="mt-5 grid grid-cols-2 gap-3">
+                    <p class="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark"><strong class="block text-xl">{{ $selected->athletes_count }}</strong>{{ $selected->athletes_count > 1 ? 'Athlètes' : 'Athlète' }}</p>
+                    <p class="rounded-xl bg-sky p-3 text-sm text-sky-ink"><strong class="block text-xl">{{ $selected->current_licences_count }}</strong>{{ $selected->current_licences_count > 1 ? 'Licences validées' : 'Licence validée' }}</p>
+                </div>
                 <h3 class="eyebrow mt-6 mb-2">Informations</h3>
-                <dl class="divide-y divide-line border-y border-line text-sm">
-                    @foreach ([
+                <x-details class="mt-4" :rows="[
                         'Sigle' => $selected->acronym,
                         'Responsable' => $selected->manager?->full_name,
                         'Téléphone' => $selected->manager?->phone,
@@ -73,10 +70,7 @@
                         'Création' => $selected->founded_on?->format('d/m/Y'),
                         'Dojo' => $selected->dojo,
                         'Tatamis' => $selected->tatami_count,
-                    ] as $label => $value)
-                        <div class="flex justify-between gap-4 py-3"><dt class="text-muted">{{ $label }}</dt><dd class="min-w-0 text-right font-semibold break-words">{{ $value ?? '—' }}</dd></div>
-                    @endforeach
-                </dl>
+                ]" />
                 <div class="mt-6 grid gap-3">
                     <a href="{{ route('clubs.edit', $selected) }}" class="btn btn-primary">Modifier</a>
                     @if ($selected->active)
@@ -86,6 +80,6 @@
                     @endif
                 </div>
             @endif
-        </section>
+        </x-panel>
     </div>
 </div>

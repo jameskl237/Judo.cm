@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\User;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AccountService;
+use App\Services\Identity\DevMailbox;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
@@ -77,10 +78,10 @@ class Accounts extends Component
     {
         $this->authorize('manage-accounts');
         $term = '%'.addcslashes(trim($this->search), '%_\\').'%';
-        $selected = $this->selectedId ? User::with('roleAssignments')->find($this->selectedId) : null;
+        $selected = $this->selectedId ? User::with('roleAssignments.club')->find($this->selectedId) : null;
 
         return view('identity.accounts', [
-            'users' => User::with('roleAssignments')
+            'users' => User::with('roleAssignments.club')
                 ->when(trim($this->search) !== '', fn ($q) => $q->whereAny(['last_name', 'first_name', 'email', 'phone'], 'like', $term))
                 ->when(Role::tryFrom($this->role), fn ($q, $role) => $q->whereRelation('roleAssignments', 'role', $role))
                 ->when(AccountStatus::tryFrom($this->status), fn ($q, $status) => $q->where('status', $status))
@@ -89,6 +90,7 @@ class Accounts extends Component
             'total' => User::count(),
             'selected' => $selected,
             'editable' => $selected && $access->canManageAccount(Auth::user(), $selected),
+            'invitation' => $selected?->status === AccountStatus::Invited ? DevMailbox::invitation($selected) : null,
             'assignable' => $access->assignableRoles(Auth::user()),
         ]);
     }

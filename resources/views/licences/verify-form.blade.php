@@ -1,6 +1,6 @@
 <div class="max-w-2xl space-y-6">
     <div>
-        <h1 class="text-3xl font-extrabold">Vérifier une licence</h1>
+        <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl">Vérifier une licence</h1>
         <p class="mt-1 text-muted">Pesée, accréditation ou contrôle sur place. Le QR code se scanne avec l'appareil photo du téléphone.</p>
     </div>
     <form wire:submit="check" class="card flex flex-wrap items-end gap-4">

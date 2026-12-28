@@ -36,6 +36,7 @@ class CodeService
             'expires_at' => now()->addMinutes(self::TTL_MINUTES),
         ]);
 
+        DevMailbox::putCode($challenge->id, $code);
         $user->notify(new SecurityCodeNotification($challenge->id, $code, $purpose));
 
         return $challenge;

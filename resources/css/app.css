@@ -13,6 +13,11 @@
     --color-flag-yellow: #fcd116;
     --color-warm: #fff6d1;
     --color-warm-ink: #5c4500;
+    --color-rose: #fdeaec;
+    --color-rose-ink: #a50e20;
+    --color-sky: #e8efff;
+    --color-sky-ink: #2348a8;
+    --color-soft: #eceee8;
     --color-paper: #f6f6f1;
     --color-line: #e4e6e0;
     --color-ink: #14251e;
@@ -25,12 +30,15 @@
 }
 
 @layer components {
-    .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl border px-5 py-3 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50; }
+    .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition sm:text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50; }
     .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
     .btn-light { @apply border-line bg-white hover:bg-paper; }
     .btn-danger { @apply border-line bg-white text-flag-red hover:bg-red-50; }
-    .card { @apply rounded-3xl border border-line bg-white p-5 sm:p-7; }
-    .input { @apply w-full rounded-xl border border-line bg-white px-4 py-3 focus:border-brand focus:outline-2 focus:outline-brand/30 disabled:bg-paper disabled:text-muted; }
+    .card { @apply rounded-2xl border border-line bg-white p-4 shadow-xs sm:p-6; }
+    .input { @apply w-full rounded-xl border border-line bg-white px-4 py-2.5 focus:border-brand focus:outline-2 focus:outline-brand/30 disabled:bg-paper disabled:text-muted; }
+    .table-list { @apply w-full text-left; }
+    .table-list th, .table-list td { @apply px-2 py-3 first:pl-3 last:pr-3 sm:px-3; }
+    .row-selected { @apply bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]; }
     .eyebrow { @apply text-xs font-bold tracking-wider text-muted uppercase; }
     .link { @apply font-semibold text-brand hover:underline; }
 }

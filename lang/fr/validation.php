@@ -44,6 +44,7 @@ return [
         'birth_date' => 'date de naissance', 'sex' => 'sexe', 'grade_id' => 'grade', 'club_id' => 'club',
         'weight_category_id' => 'catégorie de poids', 'guardian_name' => 'nom du parent ou tuteur', 'photo' => 'photo',
         'founded_on' => 'date de création', 'dojo' => 'salle', 'tatami_count' => 'tatamis', 'logo' => 'logo',
+        'title' => 'titre', 'body' => 'message', 'audiences' => 'destinataires',
         'starts_on' => 'début', 'ends_on' => 'fin', 'fees.*.amount' => 'montant', 'fees.*.active' => 'actif',
         'rows.*.name' => 'nom', 'rows.*.code' => 'code', 'rows.*.belt' => 'ceinture', 'rows.*.min_age' => 'âge minimum',
         'rows.*.max_age' => 'âge maximum', 'rows.*.age_category_id' => "catégorie d'âge", 'rows.*.sex' => 'sexe',

@@ -1,18 +1,10 @@
 @php
-    $links = [['dashboard', 'Tableau de bord', 'dashboard'], ['account', 'Mon compte', 'account']];
-    $federation = [
-        'manage-clubs' => ['clubs', 'Clubs', 'clubs*'],
-        'manage-athletes' => ['athletes', 'Athlètes', 'athletes*'],
-        'manage-licences' => ['licences', 'Licences', 'licences*'],
-        'verify-licences' => ['licences.check', 'Vérifier une licence', 'licences.check'],
-        'manage-accounts' => ['accounts', 'Comptes et rôles', 'accounts*'],
-        'view-settings' => ['settings', 'Paramètres', 'settings'],
-    ];
-    if (auth()->user()->can('manage-licences')) {
-        unset($federation['verify-licences']);
-    }
-    array_splice($links, 1, 0, array_filter($federation, fn (string $ability) => auth()->user()->can($ability), ARRAY_FILTER_USE_KEY));
+    $account = auth()->user();
+    $groups = App\Services\Identity\Navigation::for($account);
     $season = app(App\Services\Federation\SettingsService::class)->currentSeason();
+    $unread = $account->unreadNotifications()->count();
+    // Barre du bas sur téléphone : deux raccourcis, le reste dans « Plus ».
+    $shortcuts = collect($groups)->flatten(1)->whereNotIn('route', $account->can('manage-licences') ? ['dashboard', 'licences.check'] : ['dashboard'])->take(2);
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -24,32 +16,53 @@
     @vite('resources/css/app.css')
 </head>
 <body class="min-h-screen lg:grid lg:grid-cols-[17rem_1fr]">
-    <aside class="border-b border-line bg-white p-4 lg:border-r lg:border-b-0 lg:p-6">
-        <x-logo />
-        <nav class="mt-4 flex gap-1 overflow-x-auto lg:mt-10 lg:flex-col" aria-label="Navigation principale">
-            @foreach ($links as [$route, $label, $pattern])
-                <a href="{{ route($route) }}" @if (request()->routeIs($pattern)) aria-current="page" @endif
-                    class="rounded-xl px-4 py-3 font-medium whitespace-nowrap text-muted hover:bg-paper aria-[current]:bg-brand-soft aria-[current]:font-bold aria-[current]:text-brand-dark">{{ $label }}</a>
+    <aside class="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-white p-5 lg:flex">
+        <a href="{{ route('dashboard') }}" aria-label="Judo.cm, tableau de bord"><x-logo /></a>
+        <nav class="mt-6 flex-1" aria-label="Navigation principale">
+            @foreach ($groups as $group => $links)
+                <p class="eyebrow mt-5 mb-2 px-4">{{ $group }}</p>
+                @foreach ($links as $link)
+                    <a href="{{ route($link['route']) }}" @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
+                        class="flex items-center gap-3 rounded-xl px-4 py-2.5 font-medium text-muted hover:bg-paper aria-[current]:bg-brand-soft aria-[current]:font-bold aria-[current]:text-brand-dark"><x-icon :name="$link['icon']" />{{ $link['label'] }}</a>
+                @endforeach
             @endforeach
         </nav>
-        @if ($season)
-            <div class="mt-10 hidden rounded-2xl bg-warm p-4 text-sm lg:block">
-                <p class="font-bold">Saison {{ $season->name }}</p>
-                <p class="mt-1 text-muted">Les licences expirent le {{ $season->ends_on->isoFormat('LL') }}.</p>
-            </div>
-        @endif
+        @if ($season) <x-season :$season class="mt-6" /> @endif
     </aside>
-    <div class="min-w-0">
+    <div class="min-w-0 pb-24 lg:pb-0">
         <x-flag />
-        <header class="flex items-center justify-end gap-4 border-b border-line bg-white/60 px-5 py-4 lg:px-10">
-            <span class="grid size-11 place-items-center rounded-full bg-brand-soft font-bold text-brand-dark" aria-hidden="true">{{ auth()->user()->initials }}</span>
-            <div class="min-w-0 leading-tight">
-                <p class="truncate font-bold">{{ auth()->user()->full_name }}</p>
-                <p class="truncate text-sm text-muted">{{ auth()->user()->position }}</p>
+        <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-white px-4 py-3 lg:px-8">
+            <a href="{{ route('dashboard') }}" class="lg:hidden" aria-label="Judo.cm, tableau de bord"><x-logo class="text-xl!" /></a>
+            <p class="hidden min-w-0 items-center gap-2 text-sm text-muted lg:flex">{{ $account->isFederal() ? 'Fédération' : 'Mon espace' }} <x-icon name="chevron" class="size-4!" /> <span class="truncate font-semibold text-ink">{{ $title ?? 'Tableau de bord' }}</span></p>
+            <div class="ml-auto flex items-center gap-3">
+                @can('manage-athletes')
+                    <form action="{{ route('athletes') }}" role="search" class="relative hidden md:block">
+                        <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+                        <input type="search" name="q" placeholder="Rechercher un athlète…" aria-label="Rechercher un athlète dans mes fiches" class="input w-64 pl-11">
+                    </form>
+                @endcan
+                <a href="{{ route('notifications') }}" class="relative grid size-11 place-items-center rounded-xl border border-line bg-white hover:bg-paper" aria-label="Notifications, {{ $unread }} non lues">
+                    <x-icon name="bell" />
+                    @if ($unread) <span class="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-flag-red px-1 text-xs font-bold text-white">{{ min($unread, 99) }}</span> @endif
+                </a>
+                <a href="{{ route('account') }}" class="flex items-center gap-3 rounded-xl" aria-label="Mon compte, {{ $account->full_name }}">
+                    <x-avatar :initials="$account->initials" size="size-11" />
+                    <span class="hidden max-w-48 leading-tight xl:block"><span class="block truncate font-bold">{{ $account->full_name }}</span>
+                        <span class="block truncate text-sm text-muted">{{ $account->position ?: ($account->roles()[0] ?? null)?->label() }}</span></span>
+                </a>
+                <form method="POST" action="{{ route('logout') }}" class="hidden lg:block">@csrf
+                    <button class="grid size-11 place-items-center rounded-xl border border-line bg-white text-muted hover:bg-paper" aria-label="Se déconnecter" title="Se déconnecter"><x-icon name="logout" /></button>
+                </form>
             </div>
-            <form method="POST" action="{{ route('logout') }}">@csrf<button class="link text-sm">Se déconnecter</button></form>
         </header>
-        <main class="px-5 py-8 lg:px-10">{{ $slot }}</main>
+        <main class="mx-auto max-w-[96rem] px-4 py-6 lg:px-8 lg:py-8">{{ $slot }}</main>
     </div>
+    <nav class="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-line bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden" aria-label="Navigation du téléphone">
+        @foreach ([['route' => 'dashboard', 'label' => 'Accueil', 'icon' => 'home', 'pattern' => 'dashboard'], ...$shortcuts, ['route' => 'menu', 'label' => 'Plus', 'icon' => 'grid', 'pattern' => 'menu']] as $link)
+            <a href="{{ route($link['route']) }}" @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
+                class="group flex min-w-0 flex-col items-center gap-1 text-xs text-muted aria-[current]:font-bold aria-[current]:text-brand-dark">
+                <span class="rounded-full px-5 py-1 group-aria-[current]:bg-brand-soft"><x-icon :name="$link['icon']" /></span><span class="max-w-full truncate">{{ $link['label'] }}</span></a>
+        @endforeach
+    </nav>
 </body>
 </html>
