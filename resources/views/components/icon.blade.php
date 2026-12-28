@@ -3,6 +3,7 @@
     'home' => '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
     'card' => '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5 16c.6-1.5 2-2 3.5-2s2.9.5 3.5 2M15 9.500h4M15 13.500h4"/>',
     'qr' => '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h1"/>',
+    'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     'club' => '<path d="M3 10.5 12 4l9 6.500V20H3z"/><path d="M8.5 20v-7h7v7"/>',
     'users' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.4-3.7 3-5.5 6.5-5.500s6.1 1.8 6.5 5.500M16 5a3.3 3.3 0 0 1 0 6.300M18 14.800c2 .7 3.2 2.3 3.5 4.7"/>',
     'user' => '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.5-4.3 3.5-6.5 7.5-6.500s7 2.2 7.5 6.5"/>',
@@ -24,6 +25,7 @@
     'phone' => '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.500h2"/>',
     'grid' => '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
     'logout' => '<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/>',
+    'swap' => '<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
     'chevron' => '<path d="m9 6 6 6-6 6"/>',
 ])
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {{ $attributes->class('size-5 shrink-0') }}>{!! $paths[$name] ?? $paths['bell'] !!}</svg>

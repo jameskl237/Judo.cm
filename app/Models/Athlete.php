@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-// Le club, la photo et les consentements ne passent que par AthleteService.
+// Le club, le compte, la photo et les consentements ne passent que par AthleteService.
 #[Fillable(['last_name', 'first_name', 'birth_date', 'sex', 'grade_id', 'weight_category_id'])]
 class Athlete extends Model
 {
@@ -41,6 +41,12 @@ class Athlete extends Model
     public function club(): BelongsTo
     {
         return $this->belongsTo(Club::class);
+    }
+
+    /** Le compte de l'athlète lui-même, s'il en a un. @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /** @return BelongsTo<Grade, $this> */
@@ -68,10 +74,10 @@ class Athlete extends Model
             ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today()));
     }
 
-    /** @return HasOne<Transfer, $this> */
+    /** Transfert qui attend le club d'arrivée ou la fédération. @return HasOne<Transfer, $this> */
     public function pendingTransfer(): HasOne
     {
-        return $this->hasOne(Transfer::class)->where('status', TransferStatus::Pending);
+        return $this->hasOne(Transfer::class)->whereIn('status', TransferStatus::OPEN);
     }
 
     /** Âge atteint dans l'année civile : il fixe la catégorie et le tarif. */

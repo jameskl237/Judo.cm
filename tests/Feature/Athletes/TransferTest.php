@@ -75,21 +75,61 @@ class TransferTest extends TestCase
         return $this->transfers->request($this->manager, $this->athlete, $this->to->id);
     }
 
-    public function test_the_athlete_moves_only_when_the_federation_approves(): void
+    private function accepted(): Transfer
     {
+        return $this->transfers->accept($this->newManager, $this->request());
+    }
+
+    public function test_the_athlete_moves_only_after_the_new_club_then_the_federation(): void
+    {
+        $titles = fn (User $user): array => $user->notifications()->get()->pluck('data.title')->sort()->values()->all();
         $transfer = $this->request();
-        $this->assertSame([TransferStatus::Pending, true], [$transfer->status, $transfer->requested_by_club]);
-        $this->assertSame($this->from->id, $this->athlete->refresh()->club_id);
+        $this->assertSame([TransferStatus::AwaitingClub, true], [$transfer->status, $transfer->requested_by_club]);
+        $this->assertSame([[], [], ['Arrivée à accepter']], array_map($titles, [$this->agent, $this->manager, $this->newManager]));
+        $this->assertInvalid('status', fn () => $this->transfers->approve($this->agent, $transfer));
+
+        $transfer = $this->transfers->accept($this->newManager, $transfer);
+        $this->assertSame([TransferStatus::Pending, $this->from->id], [$transfer->status, $this->athlete->refresh()->club_id]);
+        $this->assertNotNull($transfer->club_accepted_at);
+        $this->assertNull($transfer->decided_at);
+        $this->assertSame(['Transfert à valider'], $titles($this->agent));
+        $this->assertInvalid('status', fn () => $this->transfers->accept($this->newManager, $transfer));
+        $this->assertInvalid('status', fn () => $this->transfers->refuse($this->newManager, $transfer, 'Trop tard'));
 
         $transfer = $this->transfers->approve($this->agent, $transfer);
         $this->assertSame([TransferStatus::Approved, $this->to->id], [$transfer->status, $this->athlete->refresh()->club_id]);
         $this->assertNotNull($transfer->refresh()->decided_at);
-        $this->assertSame(['transfert.demande', 'transfert.validation'], AuditLog::where('subject_id', $transfer->id)->orderBy('id')->pluck('action')->all());
+        $this->assertSame(['transfert.demande', 'transfert.accord_club', 'transfert.validation'], AuditLog::where('subject_id', $transfer->id)->orderBy('id')->pluck('action')->all());
         $this->assertInvalid('status', fn () => $this->transfers->refuse($this->agent, $transfer, 'Trop tard'));
+        $this->assertSame([["Transfert accepté par le club d'arrivée", 'Transfert validé'], ['Arrivée à accepter', 'Transfert validé']], array_map($titles, [$this->manager, $this->newManager]));
+        $this->actingAs($this->agent)->get('/journal')->assertOk()->assertSee('Transfert demandé')->assertSee("Transfert accepté par le club d'arrivée")->assertSee('Ngo');
+    }
 
-        $titles = fn (User $user): array => $user->notifications->pluck('data.title')->all();
-        $this->assertSame([['Transfert à valider'], ['Transfert validé'], ['Transfert validé']], array_map($titles, [$this->agent, $this->manager, $this->newManager]));
-        $this->actingAs($this->agent)->get('/journal')->assertOk()->assertSee('Transfert demandé')->assertSee('Ngo');
+    public function test_the_refusal_of_the_new_club_cancels_everything(): void
+    {
+        $transfer = $this->request();
+        $this->assertInvalid('reason', fn () => $this->transfers->refuse($this->newManager, $transfer, ' '));
+        $transfer = $this->transfers->refuse($this->newManager, $transfer, 'Effectif complet');
+
+        $this->assertSame([TransferStatus::Refused, true, $this->from->id], [$transfer->status, $transfer->refused_by_club, $this->athlete->refresh()->club_id]);
+        $this->assertInvalid('status', fn () => $this->transfers->accept($this->newManager, $transfer));
+        $this->assertInvalid('status', fn () => $this->transfers->approve($this->agent, $transfer));
+        $this->assertSame([0, 1], [$this->agent->notifications()->count(), $this->manager->notifications()->count()]);
+        $this->assertSame(TransferStatus::AwaitingClub, $this->request()->status);
+    }
+
+    public function test_the_refusal_of_the_federation_cancels_even_after_the_agreement_of_the_new_club(): void
+    {
+        $transfer = $this->transfers->refuse($this->agent, $this->accepted(), 'Dossier incomplet');
+        $this->assertSame([TransferStatus::Refused, false, $this->from->id], [$transfer->status, $transfer->refused_by_club, $this->athlete->refresh()->club_id]);
+    }
+
+    public function test_the_federation_cannot_replace_the_agreement_of_the_new_club(): void
+    {
+        $transfer = $this->transfers->request($this->agent, $this->athlete, $this->to->id);
+        $this->assertThrows(fn () => $this->transfers->accept($this->agent, $transfer), AuthorizationException::class);
+        $this->transfers->refuse($this->newManager, $transfer, 'Non');
+        $this->assertSame(["Transfert refusé par le club d'arrivée"], $this->agent->notifications()->get()->pluck('data.title')->all());
     }
 
     public function test_the_current_licence_follows_and_the_receipt_keeps_its_payer(): void
@@ -102,7 +142,7 @@ class TransferTest extends TestCase
         $old = (new Licence)->forceFill([...$licence->fresh()->only(['club_id', 'athlete_id', 'function', 'amount']), 'season_id' => $past->id, 'status' => LicenceStatus::Validated]);
         $old->save();
 
-        $this->transfers->approve($this->agent, $this->request());
+        $this->transfers->approve($this->agent, $this->accepted());
 
         $this->assertSame([$this->to->id, LicenceStatus::Paid], [$licence->refresh()->club_id, $licence->status]);
         $this->assertSame($this->from->id, $old->refresh()->club_id);
@@ -130,7 +170,7 @@ class TransferTest extends TestCase
         foreach ([$this->from->id, 'inconnu', null] as $id) {
             $this->assertInvalid('to_club_id', fn () => $this->transfers->request($this->manager, $this->athlete, $id));
         }
-        $transfer = $this->request();
+        $transfer = $this->accepted();
         $this->to->forceFill(['active' => false])->save();
         $this->assertInvalid('status', fn () => $this->transfers->approve($this->agent, $transfer));
         $this->assertSame([$this->from->id, TransferStatus::Pending], [$this->athlete->refresh()->club_id, $transfer->refresh()->status]);
@@ -142,11 +182,17 @@ class TransferTest extends TestCase
         // Le club d'arrivée ne peut pas prendre un athlète lui-même.
         $this->assertThrows(fn () => $this->transfers->request($this->newManager, $this->athlete, $this->to->id), $refused);
         $transfer = $this->request();
-        foreach ([$this->manager, $this->newManager] as $user) {
-            $this->assertThrows(fn () => $this->transfers->approve($user, $transfer), $refused);
+        $stranger = User::factory()->role(Role::ClubManager, Club::factory()->create()->id)->create();
+        // Seul le club d'arrivée répond à la première étape, seule la fédération valide à la seconde.
+        foreach ([$this->manager, $stranger] as $user) {
+            $this->assertThrows(fn () => $this->transfers->accept($user, $transfer), $refused);
             $this->assertThrows(fn () => $this->transfers->refuse($user, $transfer, 'x'), $refused);
         }
-        $stranger = User::factory()->role(Role::ClubManager, Club::factory()->create()->id)->create();
+        $this->assertThrows(fn () => $this->transfers->accept($this->agent, $transfer), $refused);
+        $this->transfers->accept($this->newManager, $transfer);
+        foreach ([$this->manager, $this->newManager, $stranger] as $user) {
+            $this->assertThrows(fn () => $this->transfers->approve($user, $transfer), $refused);
+        }
         $this->assertSame([1, 1, 1, 0], array_map(fn (User $user) => $this->transfers->visibleTo($user)->count(), [$this->manager, $this->newManager, $this->agent, $stranger]));
 
         $this->transfers->approve($this->agent, $transfer);
@@ -165,6 +211,12 @@ class TransferTest extends TestCase
         $this->get('/athletes/transferts?transfert='.$transfer->id)->assertOk()->assertSee('Ngo')->assertDontSee('Valider le transfert');
         Livewire::test(Transfers::class)->call('select', $transfer->id)->call('approve')->assertForbidden();
 
+        $this->actingAs($this->newManager)->get('/tableau-de-bord')->assertSee('Transferts');
+        $this->get('/athletes/transferts?transfert='.$transfer->id)->assertOk()->assertSee('Arrivée')->assertSee('Accepter cet athlète')->assertDontSee('Valider le transfert');
+        $this->actingAs($this->agent)->get('/athletes/transferts?transfert='.$transfer->id)->assertSee('abord accepter')->assertDontSee('Valider le transfert');
+        $this->actingAs($this->newManager);
+        Livewire::test(Transfers::class)->call('select', $transfer->id)->call('accept')->assertHasNoErrors()->assertDontSee('Accepter cet athlète')->assertDontSee('Refuser et annuler');
+
         $this->actingAs($this->agent);
         Livewire::test(Transfers::class)->call('filter', 'pending')->call('select', $transfer->id)->assertSee('Il a fait la demande')
             ->call('refuse')->assertHasErrors('reason')->call('approve')->assertHasNoErrors()->assertDontSee('Valider le transfert');
@@ -178,6 +230,10 @@ class TransferTest extends TestCase
         $this->withToken($this->manager->createToken('t')->plainTextToken);
         $id = $this->postJson('/api/v1/transfers', $body)->assertCreated()->assertJsonPath('data.to_club.name', 'Club B')->json('data.id');
         $this->patchJson("/api/v1/transfers/$id", ['status' => 'approved'])->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($this->newManager->createToken('t')->plainTextToken);
+        $this->patchJson("/api/v1/transfers/$id", ['status' => 'accepted'])->assertOk()->assertJsonPath('data.status', 'pending');
 
         $this->app['auth']->forgetGuards();
         $this->withToken($this->agent->createToken('t')->plainTextToken);

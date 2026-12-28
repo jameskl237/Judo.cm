@@ -16,7 +16,9 @@ class AthleteResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user('sanctum');
-        $manages = $user instanceof User && app(AccessService::class)->canManageAthletes($user, $this->club_id);
+        $access = app(AccessService::class);
+        $manages = $user instanceof User
+            && ($access->canManageAthletes($user, $this->club_id) || $access->canManageOwnPhoto($user, $this->user_id));
 
         return [
             'id' => $this->id,

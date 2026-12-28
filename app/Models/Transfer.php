@@ -15,7 +15,10 @@ class Transfer extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['status' => TransferStatus::class, 'requested_by_club' => 'boolean', 'decided_at' => 'datetime'];
+        return [
+            'status' => TransferStatus::class, 'requested_by_club' => 'boolean', 'club_accepted_at' => 'datetime',
+            'refused_by_club' => 'boolean', 'decided_at' => 'datetime',
+        ];
     }
 
     /** @return BelongsTo<Athlete, $this> */

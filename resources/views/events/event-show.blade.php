@@ -1,0 +1,99 @@
+@php
+    use App\Enums\{EntryStatus, EventStatus};
+    $running = $event->status === EventStatus::Published && ! $event->isOver();
+    $editable = $federal && $event->status !== EventStatus::Cancelled && ! $event->isOver();
+@endphp
+<div class="space-y-6">
+    <x-page-header :title="$event->title" :subtitle="$event->dates.' · '.$event->place">
+        @if ($editable) <a href="{{ route('events.edit', $event) }}" class="btn btn-light">Modifier</a> @endif
+        @if ($editable && $event->status === EventStatus::Draft) <button type="button" wire:click="publish" wire:loading.attr="disabled" class="btn btn-primary"><x-icon name="check" />Publier l’événement</button> @endif
+        @if ($event->acceptsEntries()) <a href="{{ route('events.enter', $event) }}" class="btn btn-primary"><x-icon name="plus" />Engager</a> @endif
+    </x-page-header>
+    <x-status />
+    <x-form-errors name="status" />
+    <x-form-errors name="entries" />
+    <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
+        <section class="card min-w-0">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-extrabold">{{ $federal ? 'Engagements reçus' : 'Mes engagements' }}</h2>
+                @if ($federal && $running && $counts['pending'])
+                    <button type="button" wire:click="approve" wire:loading.attr="disabled" x-bind:disabled="! $wire.selected.length" class="btn btn-primary"><x-icon name="check" /><span>Valider la sélection (<span x-text="$wire.selected.length">{{ count($selected) }}</span>)</span></button>
+                @endif
+            </div>
+            <x-tabs :current="$status" :options="['' => ['Tous', $counts->sum()], ...collect(EntryStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
+            @if ($event->categories->isNotEmpty())
+                <select wire:model.live="category" aria-label="Filtrer par catégorie" class="input mb-3 w-auto max-w-full"><option value="">Toutes les catégories</option>
+                    @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
+                </select>
+            @endif
+            <ul class="divide-y divide-line">
+                @forelse ($entries as $entry)
+                    <li wire:key="{{ $entry->id }}" class="py-3">
+                        <div class="flex flex-wrap items-center gap-3">
+                            @if ($federal && $running && $entry->status === EntryStatus::Pending)
+                                <input type="checkbox" wire:model="selected" value="{{ $entry->id }}" aria-label="Sélectionner {{ $entry->person_name }}" class="size-5 accent-brand">
+                            @endif
+                            <x-avatar :initials="($entry->athlete ?? $entry->user)->initials" />
+                            <div class="min-w-40 flex-1"><p class="font-bold">{{ $entry->person_name }}</p>
+                                <p class="text-sm text-muted">{{ $entry->category?->label ?? $entry->function->label() }} · {{ $entry->club->name }}</p>
+                                @if ($entry->withdrawal_reason) <p class="text-sm text-rose-ink">Motif : {{ $entry->withdrawal_reason }}</p> @endif
+                            </div>
+                            <x-entry-status :status="$entry->status" />
+                            @if (in_array($entry->status, [EntryStatus::Pending, EntryStatus::Validated], true))
+                                @if ($federal && $running)
+                                    <button type="button" wire:click="askRefusal('{{ $entry->id }}')" class="btn btn-danger px-3! py-2! text-sm!">Refuser</button>
+                                @elseif (! $federal && $event->acceptsEntries())
+                                    <button type="button" wire:click="withdraw('{{ $entry->id }}')" wire:confirm="Retirer {{ $entry->person_name }} de cet événement ?" class="btn btn-danger px-3! py-2! text-sm!">Retirer</button>
+                                @endif
+                            @endif
+                        </div>
+                        @if ($refusing === $entry->id)
+                            <form wire:submit="refuse" class="mt-3 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                                <x-field name="reason" label="Motif du refus" maxlength="500" required /><button class="btn btn-danger">Confirmer le refus</button>
+                            </form>
+                        @endif
+                    </li>
+                @empty
+                    <li class="py-8 text-center text-muted">Aucun engagement.</li>
+                @endforelse
+            </ul>
+            <div class="mt-4">{{ $entries->links() }}</div>
+        </section>
+        <aside class="card">
+            <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-extrabold">{{ $event->type->label() }}</h2><x-event-status :$event /></div>
+            @if ($event->cancellation_reason) <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>Motif de l’annulation :</strong> {{ $event->cancellation_reason }}</p> @endif
+            <x-details class="mt-4" :rows="[
+                'Région' => $event->region->name,
+                'Date limite' => $event->entry_deadline?->format('d/m/Y') ?? 'Sans engagement',
+                'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
+                'Liste des engagés' => $event->entries_published_at ? 'Publiée le '.$event->entries_published_at->timezone('Africa/Douala')->format('d/m/Y') : 'Non publiée',
+            ]" />
+            @if ($event->description) <p class="mt-4 text-sm whitespace-pre-line">{{ $event->description }}</p> @endif
+            @if ($byCategory->isNotEmpty())
+                <h3 class="eyebrow mt-6 mb-2">Engagés par catégorie</h3>
+                <p class="mb-3 flex gap-4 text-sm text-muted"><span class="flex items-center gap-2"><i class="size-3 rounded bg-brand"></i>Validés</span><span class="flex items-center gap-2"><i class="size-3 rounded bg-flag-yellow"></i>À valider</span></p>
+                @php($max = $byCategory->max(fn ($rows) => $rows->sum('total')))
+                @foreach ($event->categories->filter(fn ($category) => $byCategory->has($category->id)) as $category)
+                    @php($rows = $byCategory[$category->id])
+                    <div class="mb-2.5"><p class="flex justify-between text-sm"><span>{{ $category->label }}</span><strong>{{ $rows->sum('total') }}</strong></p>
+                        <div class="mt-1 flex h-2 overflow-hidden rounded-full bg-soft" aria-hidden="true">
+                            <span class="bg-brand" style="width: {{ 100 * $rows->where('status', 'validated')->sum('total') / $max }}%"></span><span class="bg-flag-yellow" style="width: {{ 100 * $rows->where('status', 'pending')->sum('total') / $max }}%"></span>
+                        </div></div>
+                @endforeach
+            @endif
+            <div class="mt-6 grid gap-3">
+                @if ($federal && $running && ! $event->entries_published_at && $counts['validated'])
+                    <button type="button" wire:click="publishList" wire:confirm="Rendre publique la liste des athlètes validés ?" class="btn btn-primary">Publier la liste des engagés</button>
+                @endif
+                @if ($counts->sum()) <button type="button" wire:click="export" class="btn btn-light"><x-icon name="download" />Exporter (Excel)</button> @endif
+                @if ($event->published_at) <a href="{{ route('calendar.show', $event) }}" class="btn btn-light">Page publique</a> @endif
+                @if ($editable)
+                    <button type="button" wire:click="askCancel" class="btn btn-danger">Annuler l’événement</button>
+                    @if ($cancelling)
+                        <form wire:submit="cancel" class="grid gap-3 rounded-xl bg-paper p-4"><x-field name="reason" label="Motif, envoyé aux clubs engagés" maxlength="500" required /><button class="btn btn-danger">Confirmer l’annulation</button></form>
+                    @endif
+                @endif
+            </div>
+        </aside>
+    </div>
+</div>

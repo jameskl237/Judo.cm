@@ -71,6 +71,24 @@ class AccessService
         return $this->allows($actor, Module::Athletes, AccessLevel::Contribute, ScopeType::Club, $clubId);
     }
 
+    /** Conception, chapitre 10 : l'athlète consulte sa fiche et change sa photo, rien d'autre. */
+    public function canManageOwnPhoto(User $actor, ?string $athleteUserId): bool
+    {
+        return $this->allows($actor, Module::Athletes, AccessLevel::Contribute, ScopeType::Own, $athleteUserId);
+    }
+
+    /** EVT-01 et EVT-08 : la fédération crée les événements et valide les engagements. */
+    public function canManageEvents(User $actor): bool
+    {
+        return $this->allows($actor, Module::Events, AccessLevel::Manage);
+    }
+
+    /** EVT-03 à EVT-05 : un responsable n'engage que pour son club. */
+    public function canManageEntries(User $actor, string $clubId): bool
+    {
+        return $this->allows($actor, Module::Events, AccessLevel::Contribute, ScopeType::Club, $clubId);
+    }
+
     /** ADM-05 et ADM-06 : la fédération pour tous, un responsable pour son club. */
     public function canManageLicences(User $actor, string $clubId): bool
     {
@@ -95,7 +113,15 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Manage);
     }
 
-    /** ATH-02 : seule la fédération valide un changement de club. */
+    /** ATH-02 : l'accord du club d'arrivée ne vient que de son responsable, jamais de la fédération à sa place. */
+    public function canAcceptTransfers(User $actor, string $clubId): bool
+    {
+        return $this->canManageAthletes($actor, $clubId) && $actor->roleAssignments->contains(
+            fn ($assignment) => $assignment->role === Role::ClubManager && $assignment->scope_type === ScopeType::Club && $assignment->scope_id === $clubId
+        );
+    }
+
+    /** ATH-02 : après cet accord, seule la fédération valide un changement de club. */
     public function canDecideTransfers(User $actor): bool
     {
         return $this->allows($actor, Module::Athletes, AccessLevel::Manage);
@@ -117,6 +143,12 @@ class AccessService
     public function licenceClubIds(User $actor): ?array
     {
         return $this->clubIds($actor, Module::Admin);
+    }
+
+    /** @return list<string>|null les clubs que ce compte peut engager ; null : tous */
+    public function eventClubIds(User $actor): ?array
+    {
+        return $this->clubIds($actor, Module::Events);
     }
 
     /** @return list<string>|null */

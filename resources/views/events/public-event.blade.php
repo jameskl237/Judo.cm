@@ -1,0 +1,32 @@
+<div class="space-y-6">
+    <a href="{{ route('calendar') }}" class="link">← Calendrier</a>
+    <section class="card">
+        <x-event-status :$event />
+        <h1 class="mt-3 text-3xl font-extrabold break-words">{{ $event->title }}</h1>
+        <p class="mt-1 text-muted">{{ $event->type->label() }} · {{ $event->dates }}</p>
+        @if ($event->cancellation_reason) <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>Motif de l’annulation :</strong> {{ $event->cancellation_reason }}</p> @endif
+        <x-details class="mt-6" :rows="[
+            'Lieu' => $event->place, 'Région' => $event->region->name,
+            'Date limite d’engagement' => $event->entry_deadline?->isoFormat('LL') ?? 'Sans engagement',
+            'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
+        ]" />
+        @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
+    </section>
+    @if ($event->categories->isNotEmpty())
+        <section class="card">
+            <h2 class="text-xl font-extrabold">{{ $event->entries_published_at ? 'Engagés par catégorie' : 'Catégories ouvertes' }}</h2>
+            @if ($event->entries_published_at)
+                @foreach ($event->categories->filter(fn ($category) => $entries->has($category->id)) as $category)
+                    <h3 class="eyebrow mt-5 mb-1">{{ $category->label }} · {{ $entries[$category->id]->count() }}</h3>
+                    <ul class="divide-y divide-line">
+                        @foreach ($entries[$category->id] as $entry)
+                            <li class="flex flex-wrap justify-between gap-x-4 py-2.5"><a href="{{ route('judokas.show', $entry->athlete) }}" class="font-semibold hover:underline">{{ $entry->person_name }}</a><span class="text-muted">{{ $entry->club->name }}</span></li>
+                        @endforeach
+                    </ul>
+                @endforeach
+            @else
+                <ul class="mt-4 flex flex-wrap gap-2">@foreach ($event->categories as $category) <li class="rounded-full bg-soft px-3 py-1.5 text-sm font-semibold">{{ $category->label }}</li> @endforeach</ul>
+            @endif
+        </section>
+    @endif
+</div>

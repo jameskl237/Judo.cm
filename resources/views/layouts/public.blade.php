@@ -12,6 +12,7 @@
     <header class="border-b border-line bg-white">
         <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
             <a href="{{ route('judokas') }}" aria-label="Judo.cm, rechercher un judoka"><x-logo /></a>
+            <a href="{{ route('calendar') }}" class="link ml-auto">Calendrier</a>
             <a href="{{ route(auth()->check() ? 'dashboard' : 'login') }}" class="link">{{ auth()->check() ? 'Mon espace' : 'Se connecter' }}</a>
         </div>
     </header>

@@ -10,10 +10,13 @@ class Navigation
     private const GROUPS = [
         'Espace' => [
             ['dashboard', 'Tableau de bord', 'home', 'dashboard', null],
+            ['my-athlete', 'Ma fiche', 'user', 'my-athlete', 'own-athlete'],
             ['licences', 'Licences', 'card', ['licences', 'licences.create'], 'manage-licences'],
             ['licences.check', 'Vérifier une licence', 'qr', 'licences.check', 'verify-licences'],
             ['clubs', 'Clubs', 'club', 'clubs*', 'manage-clubs'],
-            ['athletes', 'Athlètes', 'users', 'athletes*', 'manage-athletes'],
+            ['athletes', 'Athlètes', 'users', ['athletes', 'athletes.create', 'athletes.edit'], 'manage-athletes'],
+            ['athletes.transfers', 'Transferts', 'swap', 'athletes.transfer*', 'manage-athletes'],
+            ['events', 'Événements', 'calendar', 'events*', 'manage-entries'],
             ['payments', 'Paiements', 'cash', 'payments', 'manage-licences'],
             ['announcements', 'Annonces', 'megaphone', 'announcements', 'send-announcements'],
         ],

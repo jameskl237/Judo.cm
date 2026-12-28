@@ -2,7 +2,9 @@
 
 namespace App\Services\Athletes;
 
+use App\Enums\AccountStatus;
 use App\Enums\ReferenceList;
+use App\Enums\Role;
 use App\Enums\Sex;
 use App\Models\AgeCategory;
 use App\Models\Athlete;
@@ -13,6 +15,7 @@ use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,6 +34,8 @@ use Throwable;
 class AthleteService
 {
     private const FIELDS = ['last_name', 'first_name', 'birth_date', 'sex', 'grade_id', 'weight_category_id'];
+
+    private const PHOTO_RULES = ['image', 'mimes:jpg,png,webp', 'max:2048'];
 
     /** @var Collection<int, AgeCategory>|null */
     private ?Collection $ageCategories = null;
@@ -70,6 +75,46 @@ class AthleteService
         ];
 
         return $this->save($actor, $athlete, [...$current, ...$input], $photo);
+    }
+
+    /** Le club, la fédération, ou l'athlète pour sa propre fiche. */
+    public function updatePhoto(User $actor, Athlete $athlete, ?UploadedFile $photo): Athlete
+    {
+        if (! $this->access->canManageOwnPhoto($actor, $athlete->user_id)) {
+            $this->authorize($actor, $athlete);
+        }
+
+        Validator::make(['photo' => $photo], ['photo' => ['required', ...self::PHOTO_RULES]])->validate();
+
+        return $this->withPhoto($athlete, $photo, function () use ($actor, $athlete) {
+            $athlete->save();
+            $this->audit->record('athlete.modification', $actor, $athlete, ['champs' => ['photo_path']]);
+        });
+    }
+
+    /** ADM-04 : la fédération relie un compte « Athlète » à sa fiche ; une adresse vide retire le lien. */
+    public function linkAccount(User $actor, Athlete $athlete, ?string $email): void
+    {
+        throw_unless($this->access->canManageAccounts($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les comptes.");
+        $email = Str::lower(trim((string) $email));
+        $user = $email === '' ? null : User::where('email', $email)->where('status', '!=', AccountStatus::Disabled)->first();
+
+        if ($email !== '' && ! $user?->hasRole(Role::Athlete)) {
+            throw ValidationException::withMessages(['account_email' => 'Aucun compte actif avec le rôle « Athlète » à cette adresse.']);
+        }
+
+        if ($user && Athlete::where('user_id', $user->id)->whereKeyNot($athlete->id)->exists()) {
+            throw ValidationException::withMessages(['account_email' => 'Ce compte est déjà lié à une autre fiche.']);
+        }
+
+        if ($athlete->user_id === $user?->id) {
+            return;
+        }
+
+        DB::transaction(function () use ($actor, $athlete, $user) {
+            $athlete->forceFill(['user_id' => $user?->id])->save();
+            $this->audit->record('athlete.compte', $actor, $athlete, ['compte' => $user?->id]);
+        });
     }
 
     /** Athlètes dont ce compte peut ouvrir la fiche complète. @return Builder<Athlete> */
@@ -113,34 +158,41 @@ class AthleteService
     private function save(User $actor, Athlete $athlete, array $input, ?UploadedFile $photo): Athlete
     {
         $data = $this->validate($input, $athlete, $photo);
+
+        return $this->withPhoto($athlete, $photo, function () use ($actor, $athlete, $data) {
+            $athlete->fill(collect($data)->only(self::FIELDS)->all());
+            $athlete->forceFill(['consented_at' => $athlete->consented_at ?? now()]);
+
+            if ($athlete->isMinor()) {
+                $athlete->forceFill(['guardian_name' => $data['guardian_name']]);
+
+                if ($athlete->guardian_consented_at === null || $athlete->isDirty('guardian_name')) {
+                    $athlete->forceFill(['guardian_consented_at' => now()]);
+                }
+            }
+
+            $isNew = ! $athlete->exists;
+
+            if ($changed = array_keys($athlete->getDirty())) {
+                $athlete->save();
+                // Le journal garde le nom des champs, pas les données personnelles.
+                $this->audit->record($isNew ? 'athlete.creation' : 'athlete.modification', $actor, $athlete, ['champs' => $changed]);
+            }
+        });
+    }
+
+    /** Aucun fichier orphelin : la nouvelle photo part si l'écriture échoue, l'ancienne si elle réussit. */
+    private function withPhoto(Athlete $athlete, ?UploadedFile $photo, Closure $write): Athlete
+    {
         $oldPhoto = $athlete->photo_path;
         $newPhoto = $photo?->store('athletes', 'local') ?: null;
 
+        if ($newPhoto) {
+            $athlete->forceFill(['photo_path' => $newPhoto]);
+        }
+
         try {
-            DB::transaction(function () use ($actor, $athlete, $data, $newPhoto) {
-                $athlete->fill(collect($data)->only(self::FIELDS)->all());
-                $athlete->forceFill(['consented_at' => $athlete->consented_at ?? now()]);
-
-                if ($athlete->isMinor()) {
-                    $athlete->forceFill(['guardian_name' => $data['guardian_name']]);
-
-                    if ($athlete->guardian_consented_at === null || $athlete->isDirty('guardian_name')) {
-                        $athlete->forceFill(['guardian_consented_at' => now()]);
-                    }
-                }
-
-                if ($newPhoto) {
-                    $athlete->forceFill(['photo_path' => $newPhoto]);
-                }
-
-                $isNew = ! $athlete->exists;
-
-                if ($changed = array_keys($athlete->getDirty())) {
-                    $athlete->save();
-                    // Le journal garde le nom des champs, pas les données personnelles.
-                    $this->audit->record($isNew ? 'athlete.creation' : 'athlete.modification', $actor, $athlete, ['champs' => $changed]);
-                }
-            });
+            DB::transaction($write);
         } catch (Throwable $e) {
             if ($newPhoto) {
                 Storage::disk('local')->delete($newPhoto);
@@ -190,7 +242,7 @@ class AthleteService
             'consent' => $athlete->exists ? [] : ['required', 'accepted'],
             'guardian_name' => $person->isMinor() ? ['required', 'string', 'max:200'] : [],
             'guardian_consent' => $person->isMinor() && $guardianChanged ? ['required', 'accepted'] : [],
-            'photo' => ['nullable', 'image', 'mimes:jpg,png,webp', 'max:2048'],
+            'photo' => ['nullable', ...self::PHOTO_RULES],
         ], [
             'last_name.unique' => 'Un athlète avec ce nom, ce prénom et cette date de naissance existe déjà. Contactez la fédération.',
             'weight_category_id.in' => "Cette catégorie de poids ne correspond pas à l'âge ou au sexe.",

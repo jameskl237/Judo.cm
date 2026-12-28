@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AthleteController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
+use App\Http\Controllers\Api\EntryController;
+use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\LicenceController;
 use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\TransferController;
@@ -32,6 +34,8 @@ Route::get('clubs', [ClubController::class, 'index'])->middleware('throttle:60,1
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('athletes', [AthleteController::class, 'index']);
     Route::get('athletes/{athlete}', [AthleteController::class, 'show']);
+    Route::get('events', [EventController::class, 'index']);
+    Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
@@ -39,10 +43,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('clubs/{club}', [ClubController::class, 'update']);
     Route::post('athletes', [AthleteController::class, 'store']);
     Route::patch('athletes/{athlete}', [AthleteController::class, 'update']);
+    Route::post('athletes/{athlete}/photo', [AthleteController::class, 'photo']);
 
     Route::get('transfers', [TransferController::class, 'index']);
     Route::post('transfers', [TransferController::class, 'store']);
     Route::patch('transfers/{transfer}', [TransferController::class, 'update']);
+    Route::post('events', [EventController::class, 'store']);
+    Route::patch('events/{event}', [EventController::class, 'update']);
+    Route::get('events/{event}/entries', [EntryController::class, 'index']);
+    Route::post('events/{event}/entries', [EntryController::class, 'store']);
+    Route::patch('entries/{entry}', [EntryController::class, 'update']);
+    Route::delete('entries/{entry}', [EntryController::class, 'destroy']);
+
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);
     Route::patch('licences/{licence}', [LicenceController::class, 'update']);

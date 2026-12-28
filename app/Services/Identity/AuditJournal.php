@@ -6,6 +6,8 @@ use App\Models\Announcement;
 use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\Club;
+use App\Models\Entry;
+use App\Models\Event;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\Season;
@@ -21,6 +23,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
+        'evenement' => 'Événement', 'engagement' => 'Engagement',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -32,11 +35,15 @@ class AuditJournal
         'compte.double_authentification' => 'Double authentification modifiée', 'compte.mot_de_passe_change' => 'Mot de passe changé',
         'compte.mot_de_passe_reinitialise' => 'Mot de passe réinitialisé', 'compte.roles' => 'Rôles modifiés',
         'club.creation' => 'Club créé', 'club.modification' => 'Club modifié', 'club.desactivation' => 'Club désactivé', 'club.reactivation' => 'Club réactivé',
-        'athlete.creation' => 'Athlète créé', 'athlete.modification' => 'Athlète modifié',
+        'athlete.creation' => 'Athlète créé', 'athlete.modification' => 'Athlète modifié', 'athlete.compte' => 'Compte de l\'athlète modifié',
         'licence.demande' => 'Licence demandée', 'licence.payee' => 'Licence payée', 'licence.validation' => 'Licence validée', 'licence.refus' => 'Licence refusée',
         'licence.nouvelle_presentation' => 'Licence représentée', 'licence.paiement_en_double' => 'Licence payée deux fois',
         'licence.changement_club' => 'Licence passée au nouveau club',
-        'transfert.demande' => 'Transfert demandé', 'transfert.validation' => 'Transfert validé', 'transfert.refus' => 'Transfert refusé',
+        'transfert.demande' => 'Transfert demandé', 'transfert.accord_club' => 'Transfert accepté par le club d\'arrivée', 'transfert.refus_club' => 'Transfert refusé par le club d\'arrivée',
+        'transfert.validation' => 'Transfert validé', 'transfert.refus' => 'Transfert refusé',
+        'evenement.creation' => 'Événement créé', 'evenement.modification' => 'Événement modifié', 'evenement.publication' => 'Événement publié',
+        'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
+        'engagement.demande' => 'Engagement demandé', 'engagement.validation' => 'Engagement validé', 'engagement.refus' => 'Engagement refusé', 'engagement.retrait' => 'Engagement retiré',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
         'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',
@@ -45,6 +52,7 @@ class AuditJournal
 
     private const SUBJECTS = [
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
+        'Event' => [Event::class, []], 'Entry' => [Entry::class, ['athlete', 'user', 'event']],
         'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
     ];
 
@@ -101,6 +109,8 @@ class AuditJournal
             $subject instanceof Transfer => $subject->athlete->full_name,
             $subject instanceof Licence => trim($subject->holder_name.' · '.$subject->number, ' ·'),
             $subject instanceof Payment => number_format($subject->amount, 0, ',', ' ').' FCFA · '.$subject->operator->label(),
+            $subject instanceof Entry => $subject->person_name.' · '.$subject->event->title,
+            $subject instanceof Event => $subject->title,
             $subject instanceof Announcement => $subject->title,
             default => $subject->name,
         };

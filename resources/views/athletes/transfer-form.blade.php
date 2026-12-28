@@ -7,7 +7,7 @@
             @foreach ($clubs as $club) <option value="{{ $club->id }}">{{ $club->name }} · {{ $club->city }}</option> @endforeach
         </x-select>
         <p class="text-sm text-muted">
-            La fédération valide ou refuse la demande. L'athlète reste dans son club actuel jusqu'à la décision.
+            Le nouveau club doit d'abord accepter, puis la fédération valide. Un refus de l'un ou de l'autre annule la demande. L'athlète reste dans son club actuel jusqu'à la validation finale.
             @if ($athlete->currentLicence) Sa licence {{ $athlete->currentLicence->season->name }} le suivra, sans nouveau paiement. @endif
         </p>
         <div class="flex justify-between gap-3">

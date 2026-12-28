@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Models\Athlete;
 use App\Models\Licence;
 use App\Models\User;
 use App\Services\Identity\AccessService;
@@ -36,6 +37,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
         Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
         Gate::define('manage-athletes', fn (User $user): bool => app(AccessService::class)->athleteClubIds($user) !== []);
+        Gate::define('own-athlete', fn (User $user): bool => app(AccessService::class)->canManageOwnPhoto($user, $user->id)
+            && Athlete::where('user_id', $user->id)->exists());
+        Gate::define('manage-events', fn (User $user): bool => app(AccessService::class)->canManageEvents($user));
+        Gate::define('manage-entries', fn (User $user): bool => app(AccessService::class)->eventClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);
         Gate::define('verify-licences', fn (User $user): bool => app(AccessService::class)->canVerifyLicences($user));
         Gate::define('send-announcements', fn (User $user): bool => app(AccessService::class)->canSendAnnouncements($user));

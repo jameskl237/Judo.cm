@@ -19,6 +19,8 @@ class TransferResource extends JsonResource
             'to_club' => $this->toClub->only(['id', 'name', 'city']),
             'status' => $this->status->value,
             'requested_by_club' => $this->requested_by_club,
+            'club_accepted_at' => $this->club_accepted_at?->toIso8601String(),
+            'refused_by_club' => $this->refused_by_club,
             'refusal_reason' => $this->refusal_reason,
             'created_at' => $this->created_at->toIso8601String(),
             'decided_at' => $this->decided_at?->toIso8601String(),

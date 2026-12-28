@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/** Changement de club (ATH-02) : le club d'origine demande, la fédération décide, la licence en cours suit. */
+/** Changement de club (ATH-02) : le club d'origine demande, le club d'arrivée accepte, la fédération valide, la licence en cours suit. */
 class TransferService
 {
     public function __construct(
@@ -47,19 +47,43 @@ class TransferService
 
             $transfer = (new Transfer)->forceFill([
                 'athlete_id' => $athlete->id, 'from_club_id' => $athlete->club_id, 'to_club_id' => $club->id,
-                'status' => TransferStatus::Pending, 'requested_by_club' => ! $this->access->canDecideTransfers($actor),
+                'status' => TransferStatus::AwaitingClub, 'requested_by_club' => ! $this->access->canDecideTransfers($actor),
             ]);
             $transfer->save();
             $this->audit->record('transfert.demande', $actor, $transfer);
-            $this->notifications->toFederation($this->alert($transfer, 'Transfert à valider'));
+            $this->notifications->toClub($transfer->to_club_id, $this->alert($transfer, 'Arrivée à accepter'));
 
             return $transfer;
         });
     }
 
+    /** Première étape : l'accord du club d'arrivée envoie le dossier à la fédération. */
+    public function accept(User $actor, Transfer $transfer): Transfer
+    {
+        $this->authorize($this->access->canAcceptTransfers($actor, $transfer->to_club_id));
+
+        return $this->change($transfer, function (Transfer $transfer) use ($actor) {
+            if ($transfer->status !== TransferStatus::AwaitingClub) {
+                throw ValidationException::withMessages(['status' => 'Votre club a déjà accepté ce transfert.']);
+            }
+
+            $transfer->forceFill(['status' => TransferStatus::Pending, 'club_accepted_at' => now()])->save();
+            $this->audit->record('transfert.accord_club', $actor, $transfer);
+            $this->notifications->toFederation($this->alert($transfer, 'Transfert à valider'));
+            $this->notifications->toClub($transfer->from_club_id, $this->alert($transfer, "Transfert accepté par le club d'arrivée"));
+        });
+    }
+
+    /** Seconde étape : l'athlète ne change de club qu'ici. */
     public function approve(User $actor, Transfer $transfer): Transfer
     {
-        return $this->decide($actor, $transfer, function (Transfer $transfer) use ($actor) {
+        $this->authorize($this->access->canDecideTransfers($actor));
+
+        return $this->change($transfer, function (Transfer $transfer) use ($actor) {
+            if ($transfer->status !== TransferStatus::Pending) {
+                throw ValidationException::withMessages(['status' => "Le club d'arrivée doit d'abord accepter ce transfert."]);
+            }
+
             $athlete = Athlete::lockForUpdate()->findOrFail($transfer->athlete_id);
 
             if (! $transfer->toClub->active) {
@@ -68,19 +92,36 @@ class TransferService
 
             $athlete->club()->associate($transfer->toClub)->save();
             $this->licences->followAthlete($actor, $athlete);
-            $transfer->forceFill(['status' => TransferStatus::Approved]);
+            $transfer->forceFill(['status' => TransferStatus::Approved, 'decided_at' => now()])->save();
             $this->audit->record('transfert.validation', $actor, $transfer);
+            $this->alertClubs($transfer, 'Transfert validé');
         });
     }
 
+    /** Le club d'arrivée refuse tant qu'il n'a pas accepté, la fédération jusqu'à la fin : la demande est annulée. */
     public function refuse(User $actor, Transfer $transfer, ?string $reason): Transfer
     {
         $reason = Str::squish((string) $reason);
 
-        return $this->decide($actor, $transfer, function (Transfer $transfer) use ($actor, $reason) {
+        $federation = $this->access->canDecideTransfers($actor);
+        $this->authorize($federation || $this->access->canAcceptTransfers($actor, $transfer->to_club_id));
+
+        return $this->change($transfer, function (Transfer $transfer) use ($actor, $reason, $federation) {
+            if (! $federation && $transfer->status !== TransferStatus::AwaitingClub) {
+                throw ValidationException::withMessages(['status' => 'Votre club a déjà accepté : la décision revient à la fédération.']);
+            }
+
             Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:500']])->validate();
-            $transfer->forceFill(['status' => TransferStatus::Refused, 'refusal_reason' => $reason]);
-            $this->audit->record('transfert.refus', $actor, $transfer);
+            $transfer->forceFill([
+                'status' => TransferStatus::Refused, 'refusal_reason' => $reason, 'refused_by_club' => ! $federation, 'decided_at' => now(),
+            ])->save();
+            $this->audit->record($federation ? 'transfert.refus' : 'transfert.refus_club', $actor, $transfer);
+            $this->alertClubs($transfer, $federation ? 'Transfert refusé par la fédération' : "Transfert refusé par le club d'arrivée");
+
+            // La fédération n'attend une réponse du club que pour ses propres demandes.
+            if (! $federation && ! $transfer->requested_by_club) {
+                $this->notifications->toFederation($this->alert($transfer, "Transfert refusé par le club d'arrivée"));
+            }
         });
     }
 
@@ -94,26 +135,26 @@ class TransferService
         ));
     }
 
-    private function decide(User $actor, Transfer $transfer, Closure $change): Transfer
+    private function change(Transfer $transfer, Closure $change): Transfer
     {
-        $this->authorize($this->access->canDecideTransfers($actor));
-
         return DB::transaction(function () use ($transfer, $change) {
             $locked = Transfer::lockForUpdate()->findOrFail($transfer->id);
 
-            if ($locked->status !== TransferStatus::Pending) {
+            if (! $locked->status->isOpen()) {
                 throw ValidationException::withMessages(['status' => 'Ce transfert a déjà reçu une décision.']);
             }
 
             $change($locked);
-            $locked->forceFill(['decided_at' => now()])->save();
-
-            foreach ([$locked->from_club_id, $locked->to_club_id] as $clubId) {
-                $this->notifications->toClub($clubId, $this->alert($locked, 'Transfert '.Str::lower($locked->status->label())));
-            }
 
             return $locked;
         });
+    }
+
+    private function alertClubs(Transfer $transfer, string $title): void
+    {
+        foreach ([$transfer->from_club_id, $transfer->to_club_id] as $clubId) {
+            $this->notifications->toClub($clubId, $this->alert($transfer, $title));
+        }
     }
 
     private function alert(Transfer $transfer, string $title): InAppNotification

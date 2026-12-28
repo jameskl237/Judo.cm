@@ -39,6 +39,13 @@ class Transfers extends Component
         $this->resetErrorBag();
     }
 
+    public function accept(TransferService $transfers): void
+    {
+        $this->resetErrorBag();
+        $transfers->accept(Auth::user(), $this->selected($transfers));
+        session()->flash('status', 'Transfert accepté. La fédération doit maintenant le valider.');
+    }
+
     public function approve(TransferService $transfers): void
     {
         $this->resetErrorBag();
@@ -51,7 +58,7 @@ class Transfers extends Component
         $this->resetErrorBag();
         $transfers->refuse(Auth::user(), $this->selected($transfers), $this->reason);
         $this->reset('reason');
-        session()->flash('status', 'Transfert refusé.');
+        session()->flash('status', 'Transfert refusé : la demande est annulée.');
     }
 
     public function render(TransferService $transfers, AccessService $access): View
@@ -61,14 +68,21 @@ class Transfers extends Component
         $relations = ['athlete.weightCategory', 'athlete.currentLicence.season', 'fromClub.region', 'toClub.region'];
         $status = TransferStatus::tryFrom($this->status);
 
+        $selected = $this->selectedId ? $transfers->visibleTo($actor)->with($relations)->find($this->selectedId) : null;
+        $canDecide = $access->canDecideTransfers($actor);
+        $canAccept = $selected?->status === TransferStatus::AwaitingClub && $access->canAcceptTransfers($actor, $selected->to_club_id);
+
         return view('athletes.transfers', [
             'transfers' => $transfers->visibleTo($actor)->with($relations)
                 ->when($status, fn ($query) => $query->where('status', $status))
                 ->latest()->latest('id')->paginate(20),
             'counts' => collect(TransferStatus::cases())
                 ->mapWithKeys(fn (TransferStatus $s) => [$s->value => $transfers->visibleTo($actor)->where('status', $s)->count()]),
-            'selected' => $this->selectedId ? $transfers->visibleTo($actor)->with($relations)->find($this->selectedId) : null,
-            'canDecide' => $access->canDecideTransfers($actor),
+            'selected' => $selected,
+            'clubIds' => $access->athleteClubIds($actor),
+            'canAccept' => $canAccept,
+            'canApprove' => $canDecide && $selected?->status === TransferStatus::Pending,
+            'canRefuse' => $canAccept || ($canDecide && $selected?->status->isOpen()),
         ]);
     }
 

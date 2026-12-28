@@ -20,7 +20,8 @@ class Dashboard extends Component
         if (! $user->can('manage-licences')) {
             return view('dashboard.personal', [
                 'user' => $user,
-                'licences' => Licence::with(['season', 'club', 'user'])->where('user_id', $user->id)->latest()->get(),
+                'licences' => Licence::with(['season', 'club', 'user', 'athlete'])->where(fn ($query) => $query->where('user_id', $user->id)
+                    ->orWhereRelation('athlete', 'user_id', $user->id))->latest()->get(),
                 'notifications' => $user->notifications()->limit(3)->get(),
             ]);
         }

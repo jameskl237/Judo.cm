@@ -60,6 +60,7 @@
                         'Catégorie d’âge' => $ageCategory($selected)?->name,
                         'Catégorie de poids' => $selected->weightCategory?->label,
                         'Grade' => $selected->grade->name.' · ceinture '.Str::lower($selected->grade->belt),
+                        'Compte' => $selected->user?->email,
                         'Consentement' => $selected->consented_at->format('d/m/Y'),
                         ...($selected->guardian_name ? [
                             'Parent ou tuteur' => $selected->guardian_name,
@@ -80,6 +81,16 @@
                     @endif
                     <a href="{{ route('judokas.show', $selected) }}" class="btn btn-light">Fiche publique</a>
                 </div>
+                @can('manage-accounts')
+                    <form wire:submit="linkAccount" class="mt-6 space-y-3 border-t border-line pt-5">
+                        @if ($selected->user)
+                            <button class="btn btn-light w-full" wire:confirm="Retirer à ce compte l'accès à la fiche ?">Détacher le compte</button>
+                        @else
+                            <x-field name="account_email" label="Compte de l’athlète" type="email" hint="Le compte doit avoir le rôle « Athlète ». Il pourra changer sa photo." required />
+                            <button class="btn btn-light w-full">Lier ce compte</button>
+                        @endif
+                    </form>
+                @endcan
             @endif
         </x-panel>
     </div>

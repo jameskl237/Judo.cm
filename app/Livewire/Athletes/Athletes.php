@@ -4,6 +4,7 @@ namespace App\Livewire\Athletes;
 
 use App\Enums\ReferenceList;
 use App\Enums\TransferStatus;
+use App\Models\Athlete;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
 use App\Services\Federation\SettingsService;
@@ -29,6 +30,8 @@ class Athletes extends Component
     #[Url(as: 'athlete')]
     public ?string $selectedId = null;
 
+    public string $account_email = '';
+
     public function updated(string $property): void
     {
         if (in_array($property, ['search', 'region'], true)) {
@@ -39,13 +42,23 @@ class Athletes extends Component
     public function select(string $id): void
     {
         $this->selectedId = $id;
+        $this->reset('account_email');
+        $this->resetErrorBag();
+    }
+
+    public function linkAccount(AthleteService $service): void
+    {
+        $this->resetErrorBag();
+        $service->linkAccount(Auth::user(), Athlete::findOrFail($this->selectedId), $this->account_email);
+        session()->flash('status', trim($this->account_email) === '' ? 'Compte détaché de la fiche.' : 'Compte lié à la fiche.');
+        $this->reset('account_email');
     }
 
     public function render(AthleteService $service, SettingsService $settings, AccessService $access, TransferService $transfers): View
     {
         $this->authorize('manage-athletes');
         $actor = Auth::user();
-        $relations = ['club.region', 'grade', 'weightCategory', 'currentLicence.season', 'pendingTransfer.toClub'];
+        $relations = ['club.region', 'grade', 'weightCategory', 'currentLicence.season', 'pendingTransfer.toClub', 'user'];
         $athletes = $service->managedBy($actor)->with($relations)
             ->search($this->search)
             ->when($this->region !== '', fn ($query) => $query->whereRelation('club', 'region_id', $this->region))
@@ -57,7 +70,7 @@ class Athletes extends Component
             'athletes' => $athletes,
             'selected' => $selected,
             'ageCategory' => $service->ageCategory(...),
-            'pendingTransfers' => $transfers->visibleTo($actor)->where('status', TransferStatus::Pending)->count(),
+            'pendingTransfers' => $transfers->visibleTo($actor)->whereIn('status', TransferStatus::OPEN)->count(),
             'total' => $service->managedBy($actor)->count(),
             'regions' => $access->athleteClubIds($actor) === null ? $settings->entries(ReferenceList::Regions) : null,
         ]);

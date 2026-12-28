@@ -15,6 +15,7 @@ use App\Models\Region;
 use App\Models\Season;
 use App\Models\User;
 use App\Models\WeightCategory;
+use App\Services\Events\EventService;
 use App\Services\Federation\AnnouncementService;
 use App\Services\Federation\LicenceService;
 use App\Services\Payments\PaymentService;
@@ -49,6 +50,8 @@ class DatabaseSeeder extends Seeder
         $this->accounts();
         $this->athletes();
         $this->licences(app(LicenceService::class), app(PaymentService::class), app(SimulatedGateway::class));
+
+        $this->events(app(EventService::class));
 
         app(AnnouncementService::class)->send(User::firstWhere('email', 'agent@judo.test'), [
             'audiences' => ['clubs', 'coaches', 'referees'], 'title' => 'Bienvenue sur Judo.cm',
@@ -126,6 +129,19 @@ class DatabaseSeeder extends Seeder
                 'guardian_consented_at' => $birth === $minor ? now() : null,
             ]);
         }
+    }
+
+    /** Une compétition ouverte aux engagements, et une réunion encore en brouillon. */
+    private function events(EventService $events): void
+    {
+        $agent = User::firstWhere('email', 'agent@judo.test');
+        $day = fn (int $days): string => today()->addDays($days)->toDateString();
+        $place = ['region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé'];
+        $events->publish($agent, $events->create($agent, [
+            ...$place, 'type' => 'competition', 'title' => 'Championnat national Seniors', 'venue' => 'Palais des sports',
+            'starts_on' => $day(60), 'ends_on' => $day(61), 'entry_deadline' => $day(45), 'categories' => WeightCategory::pluck('id')->all(),
+        ]));
+        $events->create($agent, [...$place, 'type' => 'meeting', 'title' => 'Assemblée générale', 'starts_on' => $day(90), 'ends_on' => $day(90)]);
     }
 
     /** Une licence dans chaque état ; Nina, Max et David n'en ont pas cette saison. */

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Livewire\Events;
+
+use App\Enums\EventType;
+use App\Enums\ReferenceList;
+use App\Models\Event;
+use App\Models\WeightCategory;
+use App\Services\Events\EventService;
+use App\Services\Federation\SettingsService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+class EventForm extends Component
+{
+    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'description', 'categories'];
+
+    #[Locked]
+    public ?string $eventId = null;
+
+    public string $type = 'competition';
+
+    public string $title = '';
+
+    public string $region_id = '';
+
+    public string $city = '';
+
+    public string $venue = '';
+
+    public string $starts_on = '';
+
+    public string $ends_on = '';
+
+    public string $entry_deadline = '';
+
+    public string $min_grade_id = '';
+
+    public string $description = '';
+
+    /** @var list<string> */
+    public array $categories = [];
+
+    public function mount(?Event $event = null): void
+    {
+        if ($event?->exists) {
+            $this->eventId = $event->id;
+            $this->fill([
+                ...array_map(strval(...), $event->only(['title', 'region_id', 'city', 'venue', 'min_grade_id', 'description'])),
+                'type' => $event->type->value, 'starts_on' => $event->starts_on->toDateString(), 'ends_on' => $event->ends_on->toDateString(),
+                'entry_deadline' => (string) $event->entry_deadline?->toDateString(),
+                'categories' => $event->categories()->pluck('weight_category_id')->all(),
+            ]);
+        }
+    }
+
+    public function submit(EventService $events): void
+    {
+        $this->resetErrorBag();
+        $input = $this->only(self::FIELDS);
+        $event = $this->eventId
+            ? $events->update(Auth::user(), Event::findOrFail($this->eventId), $input)
+            : $events->create(Auth::user(), $input);
+
+        session()->flash('status', $this->eventId ? 'Événement enregistré.' : 'Brouillon créé. Publiez-le quand il est prêt.');
+        $this->redirectRoute('events.show', $event);
+    }
+
+    public function render(SettingsService $settings): View
+    {
+        $this->authorize('manage-events');
+        $event = $this->eventId ? Event::findOrFail($this->eventId) : null;
+        $kept = $event ? $event->categories()->pluck('weight_category_id')->all() : [];
+
+        return view('events.event-form', [
+            'event' => $event,
+            'types' => EventType::cases(),
+            'regions' => $settings->entries(ReferenceList::Regions)->filter(fn ($region) => $region->active || $region->id === $event?->region_id),
+            'grades' => $settings->entries(ReferenceList::Grades)->filter(fn ($grade) => $grade->active || $grade->id === $event?->min_grade_id),
+            'weights' => WeightCategory::with('ageCategory')->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $kept))
+                ->orderBy('position')->orderBy('id')->get()->sortBy('ageCategory.position')
+                ->groupBy([fn ($weight) => $weight->ageCategory->name, fn ($weight) => $weight->sex->label()]),
+        ])->title($event ? 'Modifier un événement' : 'Nouvel événement');
+    }
+}

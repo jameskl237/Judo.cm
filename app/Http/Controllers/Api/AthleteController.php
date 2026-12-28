@@ -52,6 +52,14 @@ class AthleteController extends Controller
         return (new AthleteResource($athlete->load(self::RELATIONS)))->response()->setStatusCode(201);
     }
 
+    /** Seule modification ouverte à l'athlète lui-même. */
+    public function photo(Request $request, Athlete $athlete): AthleteResource
+    {
+        $athlete = $this->athletes->updatePhoto($request->user(), $athlete, $request->file('photo'));
+
+        return new AthleteResource($athlete->load(self::RELATIONS));
+    }
+
     public function update(Request $request, Athlete $athlete): AthleteResource
     {
         $request->validate(['club_id' => ['prohibited'], 'photo' => ['nullable', 'file']], [

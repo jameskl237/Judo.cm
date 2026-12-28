@@ -3,6 +3,7 @@
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
+use App\Livewire\Events;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
 use App\Livewire\Licences;
@@ -19,6 +20,12 @@ Route::redirect('/', '/tableau-de-bord');
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/judokas', Athletes\PublicSearch::class)->name('judokas');
     Route::get('/judokas/{athlete}', Athletes\PublicProfile::class)->name('judokas.show');
+});
+
+// Calendrier public (EVT-02) et liste des engagés (EVT-08).
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/calendrier', Events\Calendar::class)->name('calendar');
+    Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');
 });
 
 // Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.
@@ -64,6 +71,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/clubs/nouveau', Federation\ClubForm::class)->name('clubs.create');
         Route::get('/clubs/{club}/modifier', Federation\ClubForm::class)->name('clubs.edit');
     });
+    Route::get('/ma-fiche', Athletes\MyProfile::class)->middleware('can:own-athlete')->name('my-athlete');
+
     Route::middleware('can:manage-athletes')->group(function () {
         Route::get('/athletes', Athletes\Athletes::class)->name('athletes');
         Route::get('/athletes/nouveau', Athletes\AthleteForm::class)->name('athletes.create');
@@ -77,6 +86,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/licences/nouvelle', Licences\LicenceForm::class)->name('licences.create');
         Route::get('/paiements', Licences\Payments::class)->name('payments');
     });
+    Route::middleware('can:manage-events')->group(function () {
+        Route::get('/evenements/nouveau', Events\EventForm::class)->name('events.create');
+        Route::get('/evenements/{event}/modifier', Events\EventForm::class)->name('events.edit');
+    });
+    Route::middleware('can:manage-entries')->group(function () {
+        Route::get('/evenements', Events\Events::class)->name('events');
+        Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');
+        Route::get('/evenements/{event}/engager', Events\EntryForm::class)->name('events.enter');
+    });
+
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');
     Route::get('/journal', Federation\Journal::class)->middleware('can:view-audit')->name('audit');
     Route::get('/parametres/{section?}', Federation\Settings::class)->middleware('can:view-settings')->name('settings');

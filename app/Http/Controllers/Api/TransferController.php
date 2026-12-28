@@ -46,10 +46,12 @@ class TransferController extends Controller
 
     public function update(Request $request, Transfer $transfer): TransferResource
     {
-        $data = $request->validate(['status' => ['required', Rule::in(['approved', 'refused'])], 'reason' => ['nullable', 'string']]);
-        $transfer = $data['status'] === 'approved'
-            ? $this->transfers->approve($request->user(), $transfer)
-            : $this->transfers->refuse($request->user(), $transfer, $data['reason'] ?? null);
+        $data = $request->validate(['status' => ['required', Rule::in(['accepted', 'approved', 'refused'])], 'reason' => ['nullable', 'string']]);
+        $transfer = match ($data['status']) {
+            'accepted' => $this->transfers->accept($request->user(), $transfer),
+            'approved' => $this->transfers->approve($request->user(), $transfer),
+            'refused' => $this->transfers->refuse($request->user(), $transfer, $data['reason'] ?? null),
+        };
 
         return new TransferResource($transfer->load(self::RELATIONS));
     }
