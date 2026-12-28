@@ -9,6 +9,7 @@ use App\Models\Club;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\Season;
+use App\Models\Transfer;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -19,7 +20,7 @@ class AuditJournal
 {
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
-        'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence',
+        'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -34,6 +35,8 @@ class AuditJournal
         'athlete.creation' => 'Athlète créé', 'athlete.modification' => 'Athlète modifié',
         'licence.demande' => 'Licence demandée', 'licence.payee' => 'Licence payée', 'licence.validation' => 'Licence validée', 'licence.refus' => 'Licence refusée',
         'licence.nouvelle_presentation' => 'Licence représentée', 'licence.paiement_en_double' => 'Licence payée deux fois',
+        'licence.changement_club' => 'Licence passée au nouveau club',
+        'transfert.demande' => 'Transfert demandé', 'transfert.validation' => 'Transfert validé', 'transfert.refus' => 'Transfert refusé',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
         'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',
@@ -42,7 +45,7 @@ class AuditJournal
 
     private const SUBJECTS = [
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
-        'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Announcement' => [Announcement::class, []],
+        'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
     ];
 
     public static function label(AuditLog $log): string
@@ -95,6 +98,7 @@ class AuditJournal
     {
         return match (true) {
             $subject instanceof User, $subject instanceof Athlete => $subject->full_name,
+            $subject instanceof Transfer => $subject->athlete->full_name,
             $subject instanceof Licence => trim($subject->holder_name.' · '.$subject->number, ' ·'),
             $subject instanceof Payment => number_format($subject->amount, 0, ',', ' ').' FCFA · '.$subject->operator->label(),
             $subject instanceof Announcement => $subject->title,

@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
 use App\Http\Controllers\Api\LicenceController;
 use App\Http\Controllers\Api\PaymentWebhookController;
+use App\Http\Controllers\Api\TransferController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
@@ -39,6 +40,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('athletes', [AthleteController::class, 'store']);
     Route::patch('athletes/{athlete}', [AthleteController::class, 'update']);
 
+    Route::get('transfers', [TransferController::class, 'index']);
+    Route::post('transfers', [TransferController::class, 'store']);
+    Route::patch('transfers/{transfer}', [TransferController::class, 'update']);
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);
     Route::patch('licences/{licence}', [LicenceController::class, 'update']);

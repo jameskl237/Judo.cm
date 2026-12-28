@@ -39,6 +39,18 @@ class Payment extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<Club, $this> */
+    public function payerClub(): BelongsTo
+    {
+        return $this->belongsTo(Club::class);
+    }
+
+    /** @return Attribute<string, never> */
+    protected function payerName(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->payerClub->name ?? $this->payer->full_name);
+    }
+
     /** Lien signé qui expire ; à ne donner qu'à une personne autorisée. @return Attribute<string|null, never> */
     protected function receiptUrl(): Attribute
     {

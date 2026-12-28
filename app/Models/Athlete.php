@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Sex;
+use App\Enums\TransferStatus;
 use Carbon\CarbonInterface;
 use Database\Factories\AthleteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -65,6 +66,12 @@ class Athlete extends Model
     {
         return $this->hasOne(Licence::class)->whereHas('season', fn ($query) => $query
             ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today()));
+    }
+
+    /** @return HasOne<Transfer, $this> */
+    public function pendingTransfer(): HasOne
+    {
+        return $this->hasOne(Transfer::class)->where('status', TransferStatus::Pending);
     }
 
     /** Âge atteint dans l'année civile : il fixe la catégorie et le tarif. */

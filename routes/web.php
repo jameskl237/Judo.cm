@@ -67,6 +67,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('can:manage-athletes')->group(function () {
         Route::get('/athletes', Athletes\Athletes::class)->name('athletes');
         Route::get('/athletes/nouveau', Athletes\AthleteForm::class)->name('athletes.create');
+        Route::get('/athletes/transferts', Athletes\Transfers::class)->name('athletes.transfers');
+        Route::get('/athletes/{athlete}/transferer', Athletes\TransferForm::class)->name('athletes.transfer');
         Route::get('/athletes/{athlete}/modifier', Athletes\AthleteForm::class)->name('athletes.edit');
     });
     Route::get('/licences/verifier', Licences\VerifyLicence::class)->middleware('can:verify-licences')->name('licences.check');

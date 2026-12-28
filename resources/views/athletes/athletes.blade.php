@@ -1,5 +1,6 @@
 <div class="space-y-6">
     <x-page-header title="Athlètes" :subtitle="$total.($total > 1 ? ' athlètes enregistrés' : ' athlète enregistré')">
+        <a href="{{ route('athletes.transfers') }}" class="btn btn-light"><x-icon name="users" />Transferts ({{ $pendingTransfers }})</a>
         <a href="{{ route('athletes.create') }}" class="btn btn-primary"><x-icon name="plus" />Nouvel athlète</a>
     </x-page-header>
     <x-status />
@@ -71,6 +72,11 @@
                         <a href="{{ route('licences', ['licence' => $selected->currentLicence->id]) }}" class="btn btn-light">Voir la licence</a>
                     @else
                         <a href="{{ route('licences.create', ['athlete' => $selected->id]) }}" class="btn btn-light">Demander une licence</a>
+                    @endif
+                    @if ($selected->pendingTransfer)
+                        <a href="{{ route('athletes.transfers', ['transfert' => $selected->pendingTransfer->id]) }}" class="btn btn-light">Transfert en cours vers {{ $selected->pendingTransfer->toClub->name }}</a>
+                    @else
+                        <a href="{{ route('athletes.transfer', $selected) }}" class="btn btn-light">Transférer vers un autre club</a>
                     @endif
                     <a href="{{ route('judokas.show', $selected) }}" class="btn btn-light">Fiche publique</a>
                 </div>

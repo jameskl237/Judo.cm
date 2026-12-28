@@ -59,7 +59,7 @@ class Payments extends Component
     public function export(PaymentReport $report): StreamedResponse
     {
         $rows = $this->filtered($report)->lazy()->map(fn (Payment $payment): array => [
-            $payment->created_at->tz('Africa/Douala')->format('d/m/Y H:i'), $payment->receipt_number, $payment->provider_reference, $payment->payable?->payerName(),
+            $payment->created_at->tz('Africa/Douala')->format('d/m/Y H:i'), $payment->receipt_number, $payment->provider_reference, $payment->payer_name,
             $payment->payable?->paymentLabel(), $payment->operator->label(), $payment->amount, $payment->status->label(),
         ]);
 
@@ -99,6 +99,6 @@ class Payments extends Component
     /** @param Builder<Payment> $query @return Builder<Payment> */
     private function withDetails(Builder $query): Builder
     {
-        return $query->with(['payer', 'payable' => fn (MorphTo $morph) => $morph->morphWith([Licence::class => ['club', 'season', 'athlete', 'user']])]);
+        return $query->with(['payer', 'payerClub', 'payable' => fn (MorphTo $morph) => $morph->morphWith([Licence::class => ['club', 'season', 'athlete', 'user']])]);
     }
 }

@@ -165,6 +165,18 @@ class LicenceService
         });
     }
 
+    /** Après un transfert validé : la licence de la saison suit l'athlète, les anciennes restent à leur club. */
+    public function followAthlete(User $actor, Athlete $athlete): void
+    {
+        $this->authorize($this->access->canDecideLicences($actor));
+        $licence = $athlete->currentLicence()->lockForUpdate()->first();
+
+        if ($licence && $licence->club_id !== $athlete->club_id) {
+            $licence->forceFill(['club_id' => $athlete->club_id])->save();
+            $this->audit->record('licence.changement_club', $actor, $licence);
+        }
+    }
+
     /** @return Builder<Licence> */
     public function managedBy(User $actor): Builder
     {

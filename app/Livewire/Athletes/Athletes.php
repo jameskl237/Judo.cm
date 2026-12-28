@@ -3,7 +3,9 @@
 namespace App\Livewire\Athletes;
 
 use App\Enums\ReferenceList;
+use App\Enums\TransferStatus;
 use App\Services\Athletes\AthleteService;
+use App\Services\Athletes\TransferService;
 use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccessService;
 use Illuminate\Contracts\View\View;
@@ -39,11 +41,11 @@ class Athletes extends Component
         $this->selectedId = $id;
     }
 
-    public function render(AthleteService $service, SettingsService $settings, AccessService $access): View
+    public function render(AthleteService $service, SettingsService $settings, AccessService $access, TransferService $transfers): View
     {
         $this->authorize('manage-athletes');
         $actor = Auth::user();
-        $relations = ['club.region', 'grade', 'weightCategory', 'currentLicence.season'];
+        $relations = ['club.region', 'grade', 'weightCategory', 'currentLicence.season', 'pendingTransfer.toClub'];
         $athletes = $service->managedBy($actor)->with($relations)
             ->search($this->search)
             ->when($this->region !== '', fn ($query) => $query->whereRelation('club', 'region_id', $this->region))
@@ -55,6 +57,7 @@ class Athletes extends Component
             'athletes' => $athletes,
             'selected' => $selected,
             'ageCategory' => $service->ageCategory(...),
+            'pendingTransfers' => $transfers->visibleTo($actor)->where('status', TransferStatus::Pending)->count(),
             'total' => $service->managedBy($actor)->count(),
             'regions' => $access->athleteClubIds($actor) === null ? $settings->entries(ReferenceList::Regions) : null,
         ]);

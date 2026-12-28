@@ -40,7 +40,7 @@ return [
         'last_name' => 'nom', 'first_name' => 'prénom', 'email' => 'adresse e-mail', 'phone' => 'téléphone',
         'position' => 'fonction', 'roles' => 'rôles', 'code' => 'code', 'device_name' => "nom de l'appareil",
         'name' => 'nom', 'acronym' => 'sigle', 'city' => 'ville', 'region_id' => 'région', 'address' => 'adresse',
-        'function' => 'type de licence', 'athlete_id' => 'athlète', 'operator' => 'opérateur', 'reason' => 'motif', 'status' => 'statut',
+        'to_club_id' => 'nouveau club', 'function' => 'type de licence', 'athlete_id' => 'athlète', 'operator' => 'opérateur', 'reason' => 'motif', 'status' => 'statut',
         'birth_date' => 'date de naissance', 'sex' => 'sexe', 'grade_id' => 'grade', 'club_id' => 'club',
         'weight_category_id' => 'catégorie de poids', 'guardian_name' => 'nom du parent ou tuteur', 'photo' => 'photo',
         'founded_on' => 'date de création', 'dojo' => 'salle', 'tatami_count' => 'tatamis', 'logo' => 'logo',

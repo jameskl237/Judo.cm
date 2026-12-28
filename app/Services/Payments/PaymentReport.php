@@ -23,7 +23,7 @@ class PaymentReport
         $clubIds = $this->access->licenceClubIds($actor);
 
         return Payment::query()->when($clubIds !== null, fn ($query) => $query
-            ->whereHasMorph('payable', [Licence::class], fn ($query) => $query->whereIn('club_id', $clubIds)));
+            ->whereIn('payer_club_id', $clubIds));
     }
 
     /**
@@ -41,8 +41,8 @@ class PaymentReport
         if (($term = Str::squish($term)) !== '') {
             $like = '%'.addcslashes($term, '%_\\').'%';
             $query->where(fn ($query) => $query->whereAny(['receipt_number', 'provider_reference'], 'like', $like)
-                ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query
-                    ->where(fn ($query) => $query->search($term)->orWhereRelation('club', 'name', 'like', $like))));
+                ->orWhereRelation('payerClub', 'name', 'like', $like)
+                ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query->search($term)));
         }
 
         return $query;

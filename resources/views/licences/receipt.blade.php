@@ -7,7 +7,7 @@
         @endif
         <dl class="mt-6 divide-y divide-line border-y border-line">
             @foreach ([
-                'Payé par' => $payment->payable->payerName(),
+                'Payé par' => $payment->payer_name,
                 'Objet' => $payment->payable->paymentLabel(),
                 'Montant' => number_format($payment->amount, 0, ',', ' ').' FCFA',
                 'Opérateur' => $payment->operator->label(),

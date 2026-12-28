@@ -11,5 +11,6 @@ interface Payable
 
     public function paymentLabel(): string;
 
-    public function payerName(): string;
+    /** Le club qui paie, ou null pour un particulier. */
+    public function payerClubId(): ?string;
 }

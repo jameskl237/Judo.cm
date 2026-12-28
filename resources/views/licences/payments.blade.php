@@ -30,7 +30,7 @@
                     <tbody class="divide-y divide-line">
                         @forelse ($payments as $payment)
                             <tr wire:key="{{ $payment->id }}" @class(['row-selected' => $selectedId === $payment->id])>
-                                <td><button type="button" wire:click="select('{{ $payment->id }}')" class="text-left hover:underline"><span class="block font-bold">{{ $payment->payable?->payerName() ?? '—' }}</span><span class="block text-sm text-muted">{{ $payment->payable?->holder_name }}</span></button></td>
+                                <td><button type="button" wire:click="select('{{ $payment->id }}')" class="text-left hover:underline"><span class="block font-bold">{{ $payment->payer_name }}</span><span class="block text-sm text-muted">{{ $payment->payable?->holder_name }}</span></button></td>
                                 <td class="hidden sm:table-cell">{{ $payment->operator->label() }}</td>
                                 <td class="text-right font-bold whitespace-nowrap">{{ $money($payment->amount) }}</td>
                                 <td><x-payment-status :status="$payment->status" /></td>
@@ -50,7 +50,7 @@
             @else
                 <div class="mb-4 flex items-start justify-between gap-3"><h2 class="text-lg font-extrabold">{{ $selected->receipt_number ? 'Reçu '.$selected->receipt_number : 'Paiement sans reçu' }}</h2><x-payment-status :status="$selected->status" /></div>
                 <x-details :rows="[
-                    'Payeur' => $selected->payable?->payerName(),
+                    'Payeur' => $selected->payer_name,
                     'Objet' => $selected->payable?->paymentLabel(),
                     'Montant' => $money($selected->amount).' FCFA',
                     'Opérateur' => $selected->operator->label(),

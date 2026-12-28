@@ -95,6 +95,12 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Manage);
     }
 
+    /** ATH-02 : seule la fédération valide un changement de club. */
+    public function canDecideTransfers(User $actor): bool
+    {
+        return $this->allows($actor, Module::Athletes, AccessLevel::Manage);
+    }
+
     /** Contrôle sur place : fédération, staff technique et responsables de club. */
     public function canVerifyLicences(User $actor): bool
     {

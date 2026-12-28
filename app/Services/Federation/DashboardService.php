@@ -7,11 +7,11 @@ use App\Enums\PaymentStatus;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Licence;
-use App\Models\Payment;
 use App\Models\Region;
 use App\Models\Season;
 use App\Models\User;
 use App\Services\Athletes\AthleteService;
+use App\Services\Payments\PaymentReport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -22,6 +22,7 @@ class DashboardService
         private SettingsService $settings,
         private AthleteService $athletes,
         private LicenceService $licences,
+        private PaymentReport $payments,
     ) {}
 
     /** @return array<string, mixed> chiffres limités aux clubs de ce compte */
@@ -30,8 +31,9 @@ class DashboardService
         $season = $this->settings->currentSeason();
         $licences = fn (): Builder => $this->licences->managedBy($actor)->where('season_id', $season?->id);
         $byStatus = $licences()->toBase()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-        $revenue = Payment::where('status', PaymentStatus::Confirmed)
-            ->whereHasMorph('payable', [Licence::class], fn ($query) => $query->whereIn('licences.id', $licences()->select('id')));
+        // Les paiements du club, même si l'athlète et sa licence sont partis ailleurs.
+        $revenue = $this->payments->visibleTo($actor)->where('status', PaymentStatus::Confirmed)
+            ->whereHasMorph('payable', [Licence::class], fn ($query) => $query->where('season_id', $season?->id));
 
         return [
             'season' => $season,

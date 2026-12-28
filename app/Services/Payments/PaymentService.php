@@ -74,7 +74,7 @@ class PaymentService
             $payment = new Payment(['amount' => $locked->paymentAmount(), 'operator' => $data['operator']]);
             $payment->payable()->associate($locked);
             $payment->forceFill([
-                'payer_id' => $payer->id, 'idempotency_key' => $idempotencyKey,
+                'payer_id' => $payer->id, 'payer_club_id' => $locked->payerClubId(), 'idempotency_key' => $idempotencyKey,
                 'provider' => $this->gateway()->name(), 'status' => PaymentStatus::Pending,
             ])->save();
             $this->audit->record('paiement.demande', $payer, $payment, ['montant' => $payment->amount]);
