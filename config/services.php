@@ -14,6 +14,11 @@ return [
     |
     */
 
+    // Agrégateur Mobile Money : « simulated » tant que la fédération ne l'a pas choisi.
+    'payments' => [
+        'gateway' => env('PAYMENT_GATEWAY', 'simulated'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

@@ -21,7 +21,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-left">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th class="p-3">Athlète</th><th class="p-3">Âge</th><th class="p-3">Poids</th><th class="p-3">Grade</th>
+                        <th class="p-3">Athlète</th><th class="p-3">Âge</th><th class="p-3">Poids</th><th class="p-3">Grade</th><th class="p-3">Licence</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($athletes as $athlete)
@@ -35,9 +35,10 @@
                                 <td class="p-3">{{ $ageCategory($athlete)?->name ?? '—' }}</td>
                                 <td class="p-3 whitespace-nowrap">{{ $athlete->sex === App\Enums\Sex::Male ? 'H' : 'F' }} · {{ $athlete->weightCategory?->label ?? '—' }}</td>
                                 <td class="p-3">{{ $athlete->grade->name }}</td>
+                                <td class="p-3">@if ($athlete->currentLicence) <x-licence-status :status="$athlete->currentLicence->currentStatus()" /> @else — @endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="4" class="p-6 text-center text-muted">Aucun athlète ne correspond.</td></tr>
+                            <tr><td colspan="5" class="p-6 text-center text-muted">Aucun athlète ne correspond.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -74,6 +75,11 @@
                 </dl>
                 <div class="mt-6 grid gap-3">
                     <a href="{{ route('athletes.edit', $selected) }}" class="btn btn-primary">Modifier</a>
+                    @if ($selected->currentLicence)
+                        <a href="{{ route('licences', ['licence' => $selected->currentLicence->id]) }}" class="btn btn-light">Voir la licence</a>
+                    @else
+                        <a href="{{ route('licences.create', ['athlete' => $selected->id]) }}" class="btn btn-light">Demander une licence</a>
+                    @endif
                     <a href="{{ route('judokas.show', $selected) }}" class="btn btn-light">Fiche publique</a>
                 </div>
             @endif

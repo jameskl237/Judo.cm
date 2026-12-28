@@ -71,15 +71,39 @@ class AccessService
         return $this->allows($actor, Module::Athletes, AccessLevel::Contribute, ScopeType::Club, $clubId);
     }
 
+    /** ADM-05 et ADM-06 : la fédération pour tous, un responsable pour son club. */
+    public function canManageLicences(User $actor, string $clubId): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Contribute, ScopeType::Club, $clubId);
+    }
+
+    /** ADM-07 : seule la fédération valide ou refuse. */
+    public function canDecideLicences(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Manage);
+    }
+
     /** @return list<string>|null les clubs dont ce compte gère les athlètes ; null : tous */
     public function athleteClubIds(User $actor): ?array
     {
-        if ($this->allows($actor, Module::Athletes, AccessLevel::Manage)) {
+        return $this->clubIds($actor, Module::Athletes);
+    }
+
+    /** @return list<string>|null les clubs dont ce compte gère les licences ; null : tous */
+    public function licenceClubIds(User $actor): ?array
+    {
+        return $this->clubIds($actor, Module::Admin);
+    }
+
+    /** @return list<string>|null */
+    private function clubIds(User $actor, Module $module): ?array
+    {
+        if ($this->allows($actor, $module, AccessLevel::Manage)) {
             return null;
         }
 
         return array_values($actor->roleAssignments->where('scope_type', ScopeType::Club)->pluck('scope_id')
-            ->filter(fn (?string $id): bool => $id !== null && $this->canManageAthletes($actor, $id))
+            ->filter(fn (?string $id): bool => $id !== null && $this->allows($actor, $module, AccessLevel::Contribute, ScopeType::Club, $id))
             ->unique()->all());
     }
 

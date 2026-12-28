@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PaymentOperator;
+use App\Enums\PaymentStatus;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\URL;
+
+// L'état d'un paiement ne passe que par PaymentService.
+#[Fillable(['amount', 'operator'])]
+class Payment extends Model
+{
+    use HasUlids;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'amount' => 'integer', 'operator' => PaymentOperator::class,
+            'status' => PaymentStatus::class, 'confirmed_at' => 'datetime',
+        ];
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function payable(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function payer(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** Lien signé qui expire ; à ne donner qu'à une personne autorisée. @return Attribute<string|null, never> */
+    protected function receiptUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->status === PaymentStatus::Confirmed
+            ? URL::temporarySignedRoute('receipts.show', now()->addMinutes(30), ['payment' => $this->id]) : null);
+    }
+}

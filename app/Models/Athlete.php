@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Sex;
+use Carbon\CarbonInterface;
 use Database\Factories\AthleteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -49,6 +52,25 @@ class Athlete extends Model
     public function weightCategory(): BelongsTo
     {
         return $this->belongsTo(WeightCategory::class);
+    }
+
+    /** @return HasMany<Licence, $this> */
+    public function licences(): HasMany
+    {
+        return $this->hasMany(Licence::class);
+    }
+
+    /** Licence ou demande de la saison en cours. @return HasOne<Licence, $this> */
+    public function currentLicence(): HasOne
+    {
+        return $this->hasOne(Licence::class)->whereHas('season', fn ($query) => $query
+            ->whereDate('starts_on', '<=', today())->whereDate('ends_on', '>=', today()));
+    }
+
+    /** Âge atteint dans l'année civile : il fixe la catégorie et le tarif. */
+    public static function sportingAge(CarbonInterface $birthDate): int
+    {
+        return today()->year - $birthDate->year;
     }
 
     public function isMinor(): bool

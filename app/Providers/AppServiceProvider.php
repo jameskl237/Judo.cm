@@ -2,20 +2,41 @@
 
 namespace App\Providers;
 
+use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Models\Licence;
 use App\Models\User;
 use App\Services\Identity\AccessService;
+use App\Services\Payments\SimulatedGateway;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Le paiement simulé ne quitte jamais le poste de développement.
+        $this->app->bind(PaymentGateway::class, function (): PaymentGateway {
+            abort_unless(
+                config('services.payments.gateway') === 'simulated' && $this->app->environment('local', 'testing'),
+                503, "Le paiement en ligne n'est pas encore disponible.",
+            );
+
+            return new SimulatedGateway;
+        });
+    }
+
     public function boot(): void
     {
+        // Nom stable en base, indépendant du nom de la classe.
+        Relation::morphMap(['licence' => Licence::class]);
+
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
         Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
         Gate::define('manage-athletes', fn (User $user): bool => app(AccessService::class)->athleteClubIds($user) !== []);
+        Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);
         Gate::define('view-settings', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
         Gate::define('manage-settings', fn (User $user): bool => app(AccessService::class)->canConfigure($user));
 

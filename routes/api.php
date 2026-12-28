@@ -3,6 +3,8 @@
 use App\Http\Controllers\Api\AthleteController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
+use App\Http\Controllers\Api\LicenceController;
+use App\Http\Controllers\Api\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
@@ -36,4 +38,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::patch('clubs/{club}', [ClubController::class, 'update']);
     Route::post('athletes', [AthleteController::class, 'store']);
     Route::patch('athletes/{athlete}', [AthleteController::class, 'update']);
+
+    Route::get('licences', [LicenceController::class, 'index']);
+    Route::post('licences', [LicenceController::class, 'store']);
+    Route::patch('licences/{licence}', [LicenceController::class, 'update']);
+    Route::post('licences/{licence}/payment', [LicenceController::class, 'pay'])->middleware('throttle:20,1');
 });
+
+// Appelé par l'agrégateur : la signature du message remplace la connexion.
+Route::post('payments/webhook', PaymentWebhookController::class)->middleware('throttle:300,1');

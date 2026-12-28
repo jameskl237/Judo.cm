@@ -7,9 +7,13 @@ use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Fee;
 use App\Models\Grade;
+use App\Models\Licence;
 use App\Models\Region;
 use App\Models\User;
 use App\Models\WeightCategory;
+use App\Services\Federation\LicenceService;
+use App\Services\Payments\PaymentService;
+use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -72,5 +76,26 @@ class DatabaseSeeder extends Seeder
         User::firstWhere('email', 'club-manager@example.com')?->roleAssignments()
             ->where('role', Role::ClubManager)->whereNull('scope_id')
             ->update(['scope_id' => Club::firstWhere('name', 'Club A')->id]);
+
+        if (Licence::doesntExist()) {
+            $this->seedLicences(app(LicenceService::class), app(PaymentService::class), app(SimulatedGateway::class));
+        }
+    }
+
+    /** Une licence validée, une payée, une en attente de paiement ; les autres athlètes n'en ont pas. */
+    private function seedLicences(LicenceService $licences, PaymentService $payments, SimulatedGateway $gateway): void
+    {
+        $agent = User::firstWhere('email', 'federation-agent@example.com');
+        $request = fn (string $lastName): Licence => $licences->request($agent, [
+            'function' => 'athlete', 'athlete_id' => Athlete::firstWhere(['first_name' => 'Athlète', 'last_name' => $lastName])->id,
+        ]);
+        $pay = fn (Licence $licence) => $payments->handleCallback(
+            $gateway->callback($licences->pay($agent, $licence, ['operator' => 'mtn', 'phone' => '670000000']), true)
+        );
+
+        $pay($validated = $request('A'));
+        $licences->approve($agent, $validated);
+        $pay($request('B'));
+        $request('L');
     }
 }

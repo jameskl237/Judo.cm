@@ -3,6 +3,7 @@
     $federation = [
         'manage-clubs' => ['clubs', 'Clubs', 'clubs*'],
         'manage-athletes' => ['athletes', 'Athlètes', 'athletes*'],
+        'manage-licences' => ['licences', 'Licences', 'licences*'],
         'manage-accounts' => ['accounts', 'Comptes et rôles', 'accounts*'],
         'view-settings' => ['settings', 'Paramètres', 'settings'],
     ];

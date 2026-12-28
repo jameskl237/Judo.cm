@@ -43,7 +43,7 @@ class Athletes extends Component
     {
         $this->authorize('manage-athletes');
         $actor = Auth::user();
-        $relations = ['club.region', 'grade', 'weightCategory'];
+        $relations = ['club.region', 'grade', 'weightCategory', 'currentLicence.season'];
         $athletes = $service->managedBy($actor)->with($relations)
             ->search($this->search)
             ->when($this->region !== '', fn ($query) => $query->whereRelation('club', 'region_id', $this->region))

@@ -1,8 +1,11 @@
 <?php
 
+use App\Enums\PaymentStatus;
 use App\Livewire\Athletes;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
+use App\Livewire\Licences;
+use App\Models\Payment;
 use App\Services\Identity\AccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +19,13 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/judokas', Athletes\PublicSearch::class)->name('judokas');
     Route::get('/judokas/{athlete}', Athletes\PublicProfile::class)->name('judokas.show');
 });
+
+// Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.
+Route::get('/recus/{payment}', function (Payment $payment) {
+    abort_unless($payment->status === PaymentStatus::Confirmed, 404);
+
+    return view('licences.receipt', ['payment' => $payment]);
+})->middleware('signed')->name('receipts.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/connexion', Identity\Login::class)->name('login');
@@ -51,6 +61,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/athletes', Athletes\Athletes::class)->name('athletes');
         Route::get('/athletes/nouveau', Athletes\AthleteForm::class)->name('athletes.create');
         Route::get('/athletes/{athlete}/modifier', Athletes\AthleteForm::class)->name('athletes.edit');
+    });
+    Route::middleware('can:manage-licences')->group(function () {
+        Route::get('/licences', Licences\Licences::class)->name('licences');
+        Route::get('/licences/nouvelle', Licences\LicenceForm::class)->name('licences.create');
     });
     Route::get('/parametres/{section?}', Federation\Settings::class)->middleware('can:view-settings')->name('settings');
 

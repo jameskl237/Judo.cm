@@ -84,7 +84,7 @@ class AthleteService
     public function ageCategory(Athlete $athlete): ?AgeCategory
     {
         $this->ageCategories ??= $this->settings->entries(ReferenceList::AgeCategories, onlyActive: true);
-        $age = $this->sportingAge($athlete->birth_date);
+        $age = Athlete::sportingAge($athlete->birth_date);
 
         return $this->ageCategories->first(fn (AgeCategory $category): bool => $this->accepts($category, $age));
     }
@@ -96,17 +96,12 @@ class AthleteService
      */
     public function weightCategories(CarbonInterface $birthDate, Sex $sex): Collection
     {
-        $age = $this->sportingAge($birthDate);
+        $age = Athlete::sportingAge($birthDate);
 
         return WeightCategory::with('ageCategory')->where('active', true)->where('sex', $sex)
             ->orderBy('position')->orderBy('id')->get()
             ->filter(fn (WeightCategory $weight): bool => $weight->ageCategory->active && $this->accepts($weight->ageCategory, $age))
             ->values();
-    }
-
-    private function sportingAge(CarbonInterface $birthDate): int
-    {
-        return today()->year - $birthDate->year;
     }
 
     private function accepts(AgeCategory $category, int $age): bool
