@@ -9,7 +9,10 @@
             <h1 class="text-3xl font-extrabold">Licences</h1>
             <p class="mt-1 text-muted">{{ $counts['paid'] }} {{ $counts['paid'] > 1 ? 'demandes attendent' : 'demande attend' }} la validation de la fédération</p>
         </div>
-        <a href="{{ route('licences.create') }}" class="btn btn-primary">+ Nouvelle licence</a>
+        <div class="flex flex-wrap gap-3">
+            <a href="{{ route('licences.check') }}" class="btn btn-light">Vérifier une licence</a>
+            <a href="{{ route('licences.create') }}" class="btn btn-primary">+ Nouvelle licence</a>
+        </div>
     </div>
     <x-status />
     <div class="grid items-start gap-6 xl:grid-cols-[1fr_24rem]">
@@ -122,6 +125,7 @@
                         <button type="button" wire:click="resubmit" class="btn btn-primary">Représenter la demande</button>
                         <p class="text-sm text-muted">Corrigez d'abord le dossier. Il n'y a rien à repayer.</p>
                     @endif
+                    @if ($selected->card_url) <a href="{{ $selected->card_url }}" target="_blank" class="btn btn-primary">Licence numérique</a> @endif
                     @if ($payment?->receipt_url) <a href="{{ $payment->receipt_url }}" target="_blank" class="btn btn-light">Reçu de paiement</a> @endif
                 </div>
             @endif

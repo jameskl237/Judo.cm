@@ -4,9 +4,13 @@
         'manage-clubs' => ['clubs', 'Clubs', 'clubs*'],
         'manage-athletes' => ['athletes', 'Athlètes', 'athletes*'],
         'manage-licences' => ['licences', 'Licences', 'licences*'],
+        'verify-licences' => ['licences.check', 'Vérifier une licence', 'licences.check'],
         'manage-accounts' => ['accounts', 'Comptes et rôles', 'accounts*'],
         'view-settings' => ['settings', 'Paramètres', 'settings'],
     ];
+    if (auth()->user()->can('manage-licences')) {
+        unset($federation['verify-licences']);
+    }
     array_splice($links, 1, 0, array_filter($federation, fn (string $ability) => auth()->user()->can($ability), ARRAY_FILTER_USE_KEY));
     $season = app(App\Services\Federation\SettingsService::class)->currentSeason();
 @endphp

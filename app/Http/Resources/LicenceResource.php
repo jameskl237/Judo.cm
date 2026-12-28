@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Licence;
+use App\Services\Federation\LicenceCard;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,9 @@ class LicenceResource extends JsonResource
             'refusal_reason' => $this->refusal_reason,
             'amount' => $this->amount,
             'payment' => $this->payment ? new PaymentResource($this->payment) : null,
+            'card_url' => $this->card_url,
+            // Contenu du QR code, à dessiner par l'application mobile.
+            'verification_url' => $this->number ? app(LicenceCard::class)->verificationUrl($this->resource) : null,
             'created_at' => $this->created_at->toIso8601String(),
             'validated_at' => $this->validated_at?->toIso8601String(),
         ];

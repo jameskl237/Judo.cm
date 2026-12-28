@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 // Aucun champ en affectation de masse : tout passe par LicenceService.
@@ -92,6 +93,13 @@ class Licence extends Model implements Payable
     protected function holderName(): Attribute
     {
         return Attribute::get(fn (): string => ($this->athlete ?? $this->user)->full_name);
+    }
+
+    /** Lien signé qui expire vers la licence numérique ; à ne donner qu'à une personne autorisée. @return Attribute<string|null, never> */
+    protected function cardUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->number
+            ? URL::temporarySignedRoute('licences.card', now()->addMinutes(30), ['licence' => $this->id]) : null);
     }
 
     public function awaitsPayment(): bool

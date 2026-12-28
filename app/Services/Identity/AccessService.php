@@ -83,6 +83,12 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Manage);
     }
 
+    /** Contrôle sur place : fédération, staff technique et responsables de club. */
+    public function canVerifyLicences(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::View);
+    }
+
     /** @return list<string>|null les clubs dont ce compte gère les athlètes ; null : tous */
     public function athleteClubIds(User $actor): ?array
     {

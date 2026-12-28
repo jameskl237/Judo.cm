@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PaymentStatus;
+use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
@@ -26,6 +27,10 @@ Route::get('/recus/{payment}', function (Payment $payment) {
 
     return view('licences.receipt', ['payment' => $payment]);
 })->middleware('signed')->name('receipts.show');
+
+// ADM-08 : la carte s'ouvre par un lien temporaire, la vérification par le QR code.
+Route::get('/licences/{licence}/carte', [LicenceCardController::class, 'show'])->middleware('signed')->name('licences.card');
+Route::get('/licences/verifier/{licence}', [LicenceCardController::class, 'verify'])->middleware('throttle:60,1')->name('licences.verify');
 
 Route::middleware('guest')->group(function () {
     Route::get('/connexion', Identity\Login::class)->name('login');
@@ -62,6 +67,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/athletes/nouveau', Athletes\AthleteForm::class)->name('athletes.create');
         Route::get('/athletes/{athlete}/modifier', Athletes\AthleteForm::class)->name('athletes.edit');
     });
+    Route::get('/licences/verifier', Licences\VerifyLicence::class)->middleware('can:verify-licences')->name('licences.check');
     Route::middleware('can:manage-licences')->group(function () {
         Route::get('/licences', Licences\Licences::class)->name('licences');
         Route::get('/licences/nouvelle', Licences\LicenceForm::class)->name('licences.create');
