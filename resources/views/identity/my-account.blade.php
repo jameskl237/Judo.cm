@@ -2,6 +2,7 @@
     <x-page-header title="Mon compte" subtitle="Profil et sécurité" />
     <x-status />
     <div class="grid items-start gap-6 xl:grid-cols-2">
+        <div class="space-y-6">
         <form wire:submit="saveProfile" class="card space-y-5">
             <h2 class="text-xl font-extrabold">Informations</h2>
             <div class="grid gap-5 sm:grid-cols-2">
@@ -13,6 +14,12 @@
             <p class="text-sm text-muted">Adresse e-mail de connexion : <strong class="text-ink">{{ $user->email }}</strong></p>
             <button class="btn btn-primary">Enregistrer</button>
         </form>
+        <form wire:submit="savePhoto" class="card space-y-5">
+            <div class="flex items-center gap-4"><x-athlete-photo :athlete="$user" size="size-16 text-xl" /><div><h2 class="text-xl font-extrabold">Ma photo</h2><p class="text-sm text-muted">Elle figure sur vos badges d’événement.</p></div></div>
+            <x-field name="photo" label="Nouvelle photo" type="file" accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP, 2 Mo au plus." required />
+            <button class="btn btn-light" wire:loading.attr="disabled">Enregistrer la photo</button>
+        </form>
+        </div>
         <section class="card space-y-6">
             <h2 class="text-xl font-extrabold">Sécurité</h2>
             <form wire:submit="changePassword" class="space-y-4">

@@ -14,6 +14,7 @@ use App\Models\WeightCategory;
 use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
+use App\Services\Identity\PhotoStorage;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -22,20 +23,16 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /** Fiches des athlètes (ATH-01, ATH-03). Le changement de club (transfert, ATH-02) ne passe pas par ici. */
 #[Scoped]
 class AthleteService
 {
     private const FIELDS = ['last_name', 'first_name', 'birth_date', 'sex', 'grade_id', 'weight_category_id'];
-
-    private const PHOTO_RULES = ['image', 'mimes:jpg,png,webp', 'max:2048'];
 
     /** @var Collection<int, AgeCategory>|null */
     private ?Collection $ageCategories = null;
@@ -44,6 +41,7 @@ class AthleteService
         private AccessService $access,
         private SettingsService $settings,
         private AuditLogger $audit,
+        private PhotoStorage $photos,
     ) {}
 
     /** @param array<string, mixed> $input */
@@ -84,7 +82,7 @@ class AthleteService
             $this->authorize($actor, $athlete);
         }
 
-        Validator::make(['photo' => $photo], ['photo' => ['required', ...self::PHOTO_RULES]])->validate();
+        Validator::make(['photo' => $photo], ['photo' => ['required', ...PhotoStorage::RULES]])->validate();
 
         return $this->withPhoto($athlete, $photo, function () use ($actor, $athlete) {
             $athlete->save();
@@ -181,29 +179,9 @@ class AthleteService
         });
     }
 
-    /** Aucun fichier orphelin : la nouvelle photo part si l'écriture échoue, l'ancienne si elle réussit. */
     private function withPhoto(Athlete $athlete, ?UploadedFile $photo, Closure $write): Athlete
     {
-        $oldPhoto = $athlete->photo_path;
-        $newPhoto = $photo?->store('athletes', 'local') ?: null;
-
-        if ($newPhoto) {
-            $athlete->forceFill(['photo_path' => $newPhoto]);
-        }
-
-        try {
-            DB::transaction($write);
-        } catch (Throwable $e) {
-            if ($newPhoto) {
-                Storage::disk('local')->delete($newPhoto);
-            }
-
-            throw $e;
-        }
-
-        if ($newPhoto && $oldPhoto) {
-            Storage::disk('local')->delete($oldPhoto);
-        }
+        $this->photos->replace($athlete, $photo, 'athletes', $write);
 
         return $athlete->refresh();
     }
@@ -242,7 +220,7 @@ class AthleteService
             'consent' => $athlete->exists ? [] : ['required', 'accepted'],
             'guardian_name' => $person->isMinor() ? ['required', 'string', 'max:200'] : [],
             'guardian_consent' => $person->isMinor() && $guardianChanged ? ['required', 'accepted'] : [],
-            'photo' => ['nullable', ...self::PHOTO_RULES],
+            'photo' => ['nullable', ...PhotoStorage::RULES],
         ], [
             'last_name.unique' => 'Un athlète avec ce nom, ce prénom et cette date de naissance existe déjà. Contactez la fédération.',
             'weight_category_id.in' => "Cette catégorie de poids ne correspond pas à l'âge ou au sexe.",

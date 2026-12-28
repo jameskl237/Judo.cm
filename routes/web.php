@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PaymentStatus;
+use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
 use App\Livewire\Events;
@@ -40,6 +41,9 @@ Route::get('/recus/{payment}', function (Payment $payment) {
 // ADM-08 : la carte s'ouvre par un lien temporaire, la vérification par le QR code.
 Route::get('/licences/{licence}/carte', [LicenceCardController::class, 'show'])->middleware('signed')->name('licences.card');
 Route::get('/licences/verifier/{licence}', [LicenceCardController::class, 'verify'])->middleware('throttle:60,1')->name('licences.verify');
+
+// EVT-11 : ouverte en scannant le QR code d'un badge.
+Route::get('/accreditations/verifier/{badge}', [AccreditationController::class, 'verify'])->middleware('throttle:300,1')->name('accreditations.verify');
 
 Route::middleware('guest')->group(function () {
     Route::get('/connexion', Identity\Login::class)->name('login');
@@ -91,6 +95,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('can:manage-events')->group(function () {
         Route::get('/evenements/nouveau', Events\EventForm::class)->name('events.create');
         Route::get('/evenements/{event}/designations', Events\EventStaff::class)->name('events.staff');
+        Route::get('/evenements/{event}/accreditations', Events\Accreditations::class)->name('events.badges');
+        Route::post('/evenements/{event}/accreditations/impression', [AccreditationController::class, 'print'])->name('events.badges.print');
         Route::get('/evenements/{event}/modifier', Events\EventForm::class)->name('events.edit');
     });
     Route::middleware('can:manage-entries')->group(function () {

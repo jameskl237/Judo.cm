@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -62,6 +63,19 @@ class User extends Authenticatable
         return Attribute::get(fn (): string => Str::upper(
             Str::substr($this->first_name, 0, 1).Str::substr($this->last_name, 0, 1)
         ));
+    }
+
+    /** La photo est privée : ce lien signé expire. @return Attribute<string|null, never> */
+    protected function photoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->photo_path
+            ? Storage::disk('local')->temporaryUrl($this->photo_path, now()->addMinutes(30)) : null);
+    }
+
+    /** Montrée à celui qui scanne le badge, comme sur le badge lui-même. @return Attribute<string|null, never> */
+    protected function publicPhotoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->photo_url);
     }
 
     /** @return list<Role> */

@@ -23,7 +23,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -33,7 +33,7 @@ class AuditJournal
         'compte.administrateur_console' => 'Administrateur créé par la console', 'compte.acces_reinitialise' => 'Accès réinitialisé',
         'compte.club_rattache' => 'Responsable rattaché au club', 'compte.desactivation' => 'Compte désactivé', 'compte.reactivation' => 'Compte réactivé',
         'compte.double_authentification' => 'Double authentification modifiée', 'compte.mot_de_passe_change' => 'Mot de passe changé',
-        'compte.mot_de_passe_reinitialise' => 'Mot de passe réinitialisé', 'compte.roles' => 'Rôles modifiés',
+        'compte.mot_de_passe_reinitialise' => 'Mot de passe réinitialisé', 'compte.roles' => 'Rôles modifiés', 'compte.photo' => 'Photo du compte modifiée',
         'club.creation' => 'Club créé', 'club.modification' => 'Club modifié', 'club.desactivation' => 'Club désactivé', 'club.reactivation' => 'Club réactivé',
         'athlete.creation' => 'Athlète créé', 'athlete.modification' => 'Athlète modifié', 'athlete.compte' => 'Compte de l\'athlète modifié',
         'licence.demande' => 'Licence demandée', 'licence.payee' => 'Licence payée', 'licence.validation' => 'Licence validée', 'licence.refus' => 'Licence refusée',
@@ -45,6 +45,7 @@ class AuditJournal
         'evenement.surclassement' => 'Surclassement : décision du président', 'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
         'engagement.demande' => 'Engagement demandé', 'engagement.validation' => 'Engagement validé', 'engagement.refus' => 'Engagement refusé', 'engagement.retrait' => 'Engagement retiré',
         'engagement.paye' => 'Engagement payé', 'engagement.paiement_a_rembourser' => 'Frais d\'engagement à rembourser',
+        'accreditation.impression' => 'Badges imprimés', 'accreditation.relance' => 'Photos de badge demandées',
         'designation.ajout' => 'Désignation ajoutée', 'designation.retrait' => 'Désignation retirée',
         'pesee.compliant' => 'Pesée conforme', 'pesee.moved_up' => 'Pesée : surclassement', 'pesee.moved_down' => 'Pesée : sous-classement',
         'pesee.refused' => 'Pesée : refusé, hors catégorie', 'pesee.frais_payes' => 'Frais de surclassement payés', 'pesee.paiement_a_rembourser' => 'Frais de surclassement à rembourser',

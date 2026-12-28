@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Models\WeighIn;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
+use App\Services\Events\AccreditationService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\DesignationService;
 use App\Services\Events\EntryFeeService;
@@ -93,6 +94,7 @@ class RightsMatrixTest extends TestCase
         $entry = $this->entry($event, $athlete);
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
+        $badges = app(AccreditationService::class);
         [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
@@ -145,6 +147,8 @@ class RightsMatrixTest extends TestCase
             'EVT-08 publier la liste' => [self::FEDERATION, fn ($u) => $entries->publishList($u, $event)],
             'EVT-09 désigner' => [['administrator', 'president'], fn ($u) => $designations->designate($u, $event, [])],
             'EVT-09 retirer une désignation' => [['administrator', 'president'], fn ($u) => $designations->remove($u, $event, $designated->id)],
+            'EVT-11 imprimer les badges' => [self::FEDERATION, fn ($u) => $badges->print($u, $event, [])],
+            'EVT-11 demander les photos' => [self::FEDERATION, fn ($u) => $badges->remind($u, $event)],
             'Surclassement : accepter et fixer les frais' => [['administrator', 'president'], fn ($u) => $changes->configure($u, $event, [])],
             'Surclassement : payer les frais' => [self::WITH_CLUB, fn ($u) => $changes->pay($u, $this->weighIn($entry), [])],
             'Surclassement : payer pour un autre club' => [self::FEDERATION, fn ($u) => $changes->pay($u, $this->weighIn($foreignEntry), [])],
@@ -173,7 +177,7 @@ class RightsMatrixTest extends TestCase
         $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
         $screens = [
             '/evenements' => self::WITH_CLUB, "/evenements/{$event->id}" => self::WITH_CLUB, "/evenements/{$event->id}/engager" => self::WITH_CLUB,
-            "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
+            "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/accreditations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
             "/evenements/{$this->event()->id}/pesee" => self::FEDERATION, '/mes-designations' => ['technical_staff'], '/recherche' => array_keys($this->users),
             '/evenements/nouveau' => self::FEDERATION, "/evenements/{$event->id}/modifier" => self::FEDERATION,
             '/calendrier' => array_keys($this->users), "/calendrier/{$event->id}" => array_keys($this->users),

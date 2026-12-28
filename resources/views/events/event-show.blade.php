@@ -127,6 +127,7 @@
                 @foreach ($receipts as $receipt) @if ($receipt->payment?->receipt_url) <a href="{{ $receipt->payment->receipt_url }}" target="_blank" class="btn btn-light">Reçu {{ $receipt->payment->receipt_number }}</a> @endif @endforeach
                 @if ($counts->sum()) <button type="button" wire:click="export" class="btn btn-light"><x-icon name="download" />Exporter (Excel)</button> @endif
                 @if ($federal) <a href="{{ route('events.staff', $event) }}" class="btn btn-light"><x-icon name="users" />Désignations ({{ $event->designations_count }})</a> @endif
+                @if ($federal && $event->published_at) <a href="{{ route('events.badges', $event) }}" class="btn btn-light"><x-icon name="card" />Accréditations</a> @endif
                 @if ($federal && $weighIn) <a href="{{ route('events.weigh-ins', $event) }}" class="btn btn-light">Pesée</a> @endif
                 @if ($event->published_at) <a href="{{ route('calendar.show', $event) }}" class="btn btn-light">Page publique</a> @endif
                 @if ($editable)

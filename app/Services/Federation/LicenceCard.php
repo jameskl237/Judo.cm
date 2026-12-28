@@ -3,11 +3,7 @@
 namespace App\Services\Federation;
 
 use App\Models\Licence;
-use BaconQrCode\Common\ErrorCorrectionLevel;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
+use App\Services\Identity\QrCode;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
@@ -30,10 +26,6 @@ class LicenceCard
 
     public function qrCode(Licence $licence): string
     {
-        $svg = (new Writer(new ImageRenderer(new RendererStyle(240, 4), new SvgImageBackEnd)))
-            ->writeString($this->verificationUrl($licence), ecLevel: ErrorCorrectionLevel::M());
-
-        // Sans l'en-tête XML, pour l'insérer dans la page.
-        return substr($svg, (int) strpos($svg, '<svg'));
+        return QrCode::svg($this->verificationUrl($licence));
     }
 }

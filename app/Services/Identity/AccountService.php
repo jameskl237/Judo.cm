@@ -8,6 +8,7 @@ use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\InvitationNotification;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Validator;
@@ -25,6 +26,7 @@ class AccountService
         private PasswordService $passwords,
         private SessionService $sessions,
         private AuditLogger $audit,
+        private PhotoStorage $photos,
     ) {}
 
     /**
@@ -242,6 +244,16 @@ class AccountService
         $user->fill(collect($data)->except('email')->all())->save();
     }
 
+    /** Chacun change sa propre photo ; elle figure sur ses badges (EVT-11). */
+    public function updatePhoto(User $user, ?UploadedFile $photo): void
+    {
+        Validator::make(['photo' => $photo], ['photo' => ['required', ...PhotoStorage::RULES]])->validate();
+        $this->photos->replace($user, $photo, 'users', function () use ($user) {
+            $user->save();
+            $this->audit->record('compte.photo', $user, $user);
+        });
+    }
+
     public function setTwoFactor(User $user, bool $enabled): void
     {
         if (! $enabled && $user->isFederal()) {
@@ -264,6 +276,7 @@ class AccountService
                 'id', 'last_name', 'first_name', 'email', 'phone', 'position', 'locale',
                 'consented_at', 'last_login_at', 'created_at',
             ]),
+            'photo' => $user->photo_path !== null,
             'roles' => $user->roleAssignments->map->only(['role', 'scope_type', 'scope_id', 'created_at'])->all(),
         ];
     }
