@@ -12,6 +12,7 @@ use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
 use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Foundation\DevCommands;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -52,6 +53,9 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('view-audit', fn (User $user): bool => app(AccessService::class)->canViewAudit($user));
         Gate::define('view-settings', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
         Gate::define('manage-settings', fn (User $user): bool => app(AccessService::class)->canConfigure($user));
+
+        // « composer run dev » lance aussi le planificateur, comme en production.
+        DevCommands::artisan('schedule:work', 'scheduler');
 
         // Un compte désactivé est aussi bloqué pendant les actions Livewire.
         Livewire::addPersistentMiddleware([EnsureAccountIsActive::class]);
