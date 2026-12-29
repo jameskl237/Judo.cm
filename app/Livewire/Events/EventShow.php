@@ -85,7 +85,7 @@ class EventShow extends Component
 
     public function publish(EventService $events): void
     {
-        $this->run(fn () => $events->publish(Auth::user(), $this->event()), 'Événement publié dans le calendrier.');
+        $this->run(fn () => $events->publish(Auth::user(), $this->event()), __('Événement publié dans le calendrier.'));
     }
 
     public function askCancel(): void
@@ -96,13 +96,13 @@ class EventShow extends Component
 
     public function cancel(EventService $events): void
     {
-        $this->run(fn () => $events->cancel(Auth::user(), $this->event(), $this->reason), 'Événement annulé.');
+        $this->run(fn () => $events->cancel(Auth::user(), $this->event(), $this->reason), __('Événement annulé.'));
         $this->reset('cancelling', 'reason');
     }
 
     public function approve(EntryService $entries): void
     {
-        $this->run(fn () => $entries->approve(Auth::user(), $this->event(), $this->selected), 'Engagements validés.');
+        $this->run(fn () => $entries->approve(Auth::user(), $this->event(), $this->selected), __('Engagements validés.'));
         $this->reset('selected');
     }
 
@@ -114,23 +114,23 @@ class EventShow extends Component
 
     public function refuse(EntryService $entries): void
     {
-        $this->run(fn () => $entries->refuse(Auth::user(), $this->visible($entries)->findOrFail($this->refusing), $this->reason), 'Engagement refusé.');
+        $this->run(fn () => $entries->refuse(Auth::user(), $this->visible($entries)->findOrFail($this->refusing), $this->reason), __('Engagement refusé.'));
         $this->reset('refusing', 'reason', 'selected');
     }
 
     public function withdraw(string $id, EntryService $entries): void
     {
-        $this->run(fn () => $entries->withdraw(Auth::user(), $this->visible($entries)->findOrFail($id)), 'Engagement retiré.');
+        $this->run(fn () => $entries->withdraw(Auth::user(), $this->visible($entries)->findOrFail($id)), __('Engagement retiré.'));
     }
 
     public function publishList(EntryService $entries): void
     {
-        $this->run(fn () => $entries->publishList(Auth::user(), $this->event()), 'Liste des engagés publiée.');
+        $this->run(fn () => $entries->publishList(Auth::user(), $this->event()), __('Liste des engagés publiée.'));
     }
 
     public function saveCategoryChange(CategoryChangeService $changes): void
     {
-        $this->run(fn () => $changes->configure(Auth::user(), $this->event(), ['accepted' => $this->change_accepted, 'fee' => $this->change_fee]), 'Décision enregistrée.');
+        $this->run(fn () => $changes->configure(Auth::user(), $this->event(), ['accepted' => $this->change_accepted, 'fee' => $this->change_fee]), __('Décision enregistrée.'));
         $this->change_fee = $this->change_accepted ? $this->change_fee : '';
     }
 
@@ -170,10 +170,10 @@ class EventShow extends Component
     {
         $this->authorize('manage-entries');
         $rows = $this->filtered($entries)->get()->map(fn ($entry): array => [
-            $entry->person_name, $entry->function->label(), $entry->category?->label, $entry->club->name, $entry->status->label(), $entry->fee_amount, $entry->paid_at?->format('d/m/Y'), $entry->created_at->format('d/m/Y'),
+            $entry->person_name, $entry->function->label(), $entry->category?->label, $entry->club->name, $entry->status->label(), $entry->fee_amount, $entry->paid_at?->format(__('d/m/Y')), $entry->created_at->format(__('d/m/Y')),
         ]);
 
-        return CsvExport::download('engagements', ['Nom', 'Fonction', 'Catégorie', 'Club', 'Statut', 'Frais FCFA', 'Payé le', 'Engagé le'], $rows);
+        return CsvExport::download('engagements', [__('Nom'), __('Fonction'), __('Catégorie'), __('Club'), __('Statut'), __('Frais FCFA'), __('Payé le'), __('Engagé le')], $rows);
     }
 
     public function render(EntryService $entries, EntryFeeService $fees): View

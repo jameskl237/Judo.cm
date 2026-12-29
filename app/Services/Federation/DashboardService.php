@@ -68,7 +68,7 @@ class DashboardService
         return Licence::where(['season_id' => $season?->id, 'licences.status' => LicenceStatus::Validated])
             ->join('athletes', 'athletes.id', '=', 'licences.athlete_id')->toBase()
             ->selectRaw('athletes.birth_date, count(*) as total')->groupBy('athletes.birth_date')->get()
-            ->groupBy(fn (object $row) => $this->athletes->ageCategory(new Athlete(['birth_date' => $row->birth_date]))->name ?? 'Hors catégorie')
+            ->groupBy(fn (object $row) => $this->athletes->ageCategory(new Athlete(['birth_date' => $row->birth_date]))->name ?? __('Hors catégorie'))
             ->map(fn (Collection $rows) => (int) $rows->sum('total'))->sortDesc();
     }
 }

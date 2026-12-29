@@ -4,6 +4,7 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DrawPrintController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
 use App\Livewire\Competition;
@@ -20,6 +21,9 @@ use Illuminate\Support\Facades\Route;
 
 // Le portail public remplacera cette redirection.
 Route::redirect('/', '/tableau-de-bord');
+
+// Choix de la langue, depuis chaque page.
+Route::post('/langue', LanguageController::class)->middleware('throttle:60,1')->name('language');
 
 // Portail public : recherche et fiche d'un judoka (ATH-03, ATH-10).
 Route::middleware('throttle:60,1')->group(function () {
@@ -143,3 +147,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         return redirect()->route('login');
     })->name('logout');
 });
+
+// Une adresse inconnue passe aussi par ici : la page d'erreur suit la langue choisie.
+Route::fallback(fn () => abort(404))->where('fallbackPlaceholder', '(?!api(/|$)).*');

@@ -1,6 +1,6 @@
 <div class="max-w-3xl space-y-6">
-    <x-page-header title="Ma fiche" :subtitle="$athlete->club->name.' · '.$athlete->club->region->name">
-        <a href="{{ route('judokas.show', $athlete) }}" class="btn btn-light">Fiche publique</a>
+    <x-page-header :title="__('Ma fiche')" :subtitle="$athlete->club->name.' · '.$athlete->club->region->name">
+        <a href="{{ route('judokas.show', $athlete) }}" class="btn btn-light">{{ __('Fiche publique') }}</a>
     </x-page-header>
     <x-status />
     <section class="card">
@@ -9,17 +9,17 @@
             <h2 class="text-xl font-extrabold">{{ $athlete->full_name }}</h2>
         </div>
         <x-details class="mt-6" :rows="[
-            'Naissance' => $athlete->birth_date->format('d/m/Y'),
-            'Sexe' => $athlete->sex->personLabel(),
-            'Catégorie d’âge' => $ageCategory?->name,
-            'Catégorie de poids' => $athlete->weightCategory?->label,
-            'Grade' => $athlete->grade->name.' · ceinture '.Str::lower($athlete->grade->belt),
+            __('Naissance') => $athlete->birth_date->format(__('d/m/Y')),
+            __('Sexe') => $athlete->sex->personLabel(),
+            __('Catégorie d’âge') => __($ageCategory?->name),
+            __('Catégorie de poids') => $athlete->weightCategory?->label,
+            __('Grade') => __(':grade · ceinture :lower', ['grade' => __($athlete->grade->name), 'lower' => Str::lower(__($athlete->grade->belt))]),
         ]" />
-        <p class="mt-3 text-sm text-muted">Une erreur dans ces informations ? Demandez la correction à votre club.</p>
+        <p class="mt-3 text-sm text-muted">{{ __('Une erreur dans ces informations ? Demandez la correction à votre club.') }}</p>
     </section>
     <form wire:submit="save" class="card space-y-5">
-        <h2 class="text-lg font-extrabold">Changer ma photo</h2>
-        <x-field name="photo" label="Nouvelle photo" type="file" accept="image/jpeg,image/png,image/webp" hint="JPG, PNG ou WebP, 2 Mo au plus." required />
-        <button class="btn btn-primary" wire:loading.attr="disabled">Enregistrer la photo</button>
+        <h2 class="text-lg font-extrabold">{{ __('Changer ma photo') }}</h2>
+        <x-field name="photo" :label="__('Nouvelle photo')" type="file" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" required />
+        <button class="btn btn-primary" wire:loading.attr="disabled">{{ __('Enregistrer la photo') }}</button>
     </form>
 </div>

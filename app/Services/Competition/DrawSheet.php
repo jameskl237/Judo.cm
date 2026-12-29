@@ -39,7 +39,7 @@ class DrawSheet
         if ($draw->format === DrawFormat::Walkover) {
             $this->box(20, 60, 154, 20, '#fff');
             $this->name($draw->contests->first()->white, 26, 72, 142, 5);
-            $this->text(97, 95, 'Seul athlète pesé : vainqueur sans combat', 4, anchor: 'middle');
+            $this->text(97, 95, __('Seul athlète pesé : vainqueur sans combat'), 4, anchor: 'middle');
             $pages[] = $this->flush();
         } elseif ($draw->rounds()->isNotEmpty()) {
             array_push($pages, ...$this->bracketPages($draw));
@@ -99,7 +99,7 @@ class DrawSheet
                 if ($until > 0 && $from < $lines) {
                     [$y, $h] = [$top + max(0, $from) * $step + $gap, (min($lines, $until) - max(0, $from)) * $step - 2 * $gap];
                     $this->svg .= sprintf('<path d="M8 %1$.2fv%2$.2fh-4q-4 -%3$.2f 0 -%2$.2fz" fill="%4$s" stroke="#222" stroke-width=".4"/>', $y, $h, $h / 2, self::POOLS[$pool]);
-                    $this->svg .= sprintf('<text transform="translate(6.6 %.2f) rotate(-90)" text-anchor="middle" font-size="4" font-weight="700">Poule %s</text>', $y + $h / 2, $pool);
+                    $this->svg .= sprintf('<text transform="translate(6.6 %.2f) rotate(-90)" text-anchor="middle" font-size="4" font-weight="700">%s</text>', $y + $h / 2, e(__('Poule :pool', ['pool' => $pool])));
                 }
             }
         }
@@ -145,7 +145,7 @@ class DrawSheet
         $this->line(0, $top - 5, 130, $top - 5, .5);
         $this->svg .= sprintf('<path d="M8 %1$.2fv54h-4q-4 -27 0 -54z" fill="#eee" stroke="#222" stroke-width=".4"/>', $top);
         $hasRepechage = $draw->contests->contains('phase', ContestPhase::Repechage);
-        $this->svg .= sprintf('<text transform="translate(6.6 %.2f) rotate(-90)" text-anchor="middle" font-size="4" font-weight="700">%s</text>', $top + 27, $hasRepechage ? 'Repêchage' : 'Bronze');
+        $this->svg .= sprintf('<text transform="translate(6.6 %.2f) rotate(-90)" text-anchor="middle" font-size="4" font-weight="700">%s</text>', $top + 27, $hasRepechage ? __('Repêchage') : __('Bronze'));
 
         foreach ([1, 2] as $half) {
             $y = $top + ($half - 1) * 28;
@@ -163,7 +163,7 @@ class DrawSheet
             }
 
             if ($bronze?->isBye()) {
-                $this->text(93, $y + 10.5, 'Bronze sans combat', 2.8);
+                $this->text(93, $y + 10.5, __('Bronze sans combat'), 2.8);
             } elseif ($bronze) {
                 $this->entrance($bronze->blue, $bronze->blue_from, 53, $y + 20, 38);
                 $this->line(91.8, $y + 9.5, 91.8, $y + 20, .9, '#777');
@@ -191,7 +191,7 @@ class DrawSheet
         }, 0, $count);
         $this->box(137, $top + 5, 55, 53, '#fff');
         $this->svg .= sprintf('<path d="M145 %.2fh39v9h-39z" fill="#eee" stroke="#222" stroke-width=".4"/>', $top);
-        $this->text(164.5, $top + 6.2, 'Résultats', 5, 700, 'middle');
+        $this->text(164.5, $top + 6.2, __('Résultats'), 5, 700, 'middle');
         foreach ($places as $i => $place) {
             $y = $top + 15.5 + $i * 5.4;
             $this->text(141, $y, "{$place}.", 3, 700);
@@ -218,7 +218,7 @@ class DrawSheet
             }
 
             $color = array_values(self::POOLS)[(ord($pool) - 65) % 4];
-            $this->text(0, $y + 6, $draw->format === DrawFormat::Pool ? 'Poule unique' : "Poule {$pool}", 5, 700);
+            $this->text(0, $y + 6, $draw->format === DrawFormat::Pool ? __('Poule unique') : __('Poule :pool', ['pool' => $pool]), 5, 700);
             $this->poolTable($people, $contests, $y + 10, $row, $color);
             $top = $y + 10 + ($people->count() + 1) * $row + 6;
             $spacing = min(6, (self::HEIGHT - $top) / $perColumn);
@@ -248,7 +248,7 @@ class DrawSheet
         $name = max(62, self::WIDTH - 8 - 3 * 13 - $count * 16);
         $cell = (self::WIDTH - 8 - $name - 3 * 13) / $count;
         $columns = [8, $name, ...array_fill(0, $count, $cell), 13, 13, 13];
-        $heads = ['N°', 'Judoka', ...range(1, $count), 'Vict.', 'Points', 'Place'];
+        $heads = ['N°', __('Judoka'), ...range(1, $count), __('Vict.'), __('Points'), __('Place')];
         $middle = $row / 2 + 1.1;
         $this->svg .= sprintf('<rect x="0" y="%.2f" width="%d" height="%.2f" fill="%s"/>', $top, self::WIDTH, $row, $color);
 
@@ -299,7 +299,7 @@ class DrawSheet
         $this->text($x + $width, $y, $club, $size * .8, color: '#555', anchor: 'end', width: $clubWidth);
         if ($seed) {
             $this->svg .= sprintf('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx=".4" fill="#ce1126"/>', $x + $width - $clubWidth - $tag, $y - $size * .85, $tag - .6, $size * 1.1);
-            $this->text($x + $width - $clubWidth - $tag / 2 - .3, $y - $size * .05, "TS{$seed}", $size * .75, 700, 'middle', '#fff');
+            $this->text($x + $width - $clubWidth - $tag / 2 - .3, $y - $size * .05, __('TS:seed', ['seed' => $seed]), $size * .75, 700, 'middle', '#fff');
         }
     }
 
@@ -331,6 +331,8 @@ class DrawSheet
     private function measure(string $text, float $size): float
     {
         return array_sum(array_map(fn (string $char): float => match (true) {
+            // Un caractère japonais occupe un carré entier.
+            mb_strwidth($char) === 2 => 1.0,
             str_contains(' .,-\'iljtfI', $char) => .36,
             Str::upper($char) === $char => .74,
             default => .6,

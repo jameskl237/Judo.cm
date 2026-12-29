@@ -1,18 +1,18 @@
 <div class="space-y-6">
-    <h1 class="text-3xl font-extrabold">Calendrier</h1>
+    <h1 class="text-3xl font-extrabold">{{ __('Calendrier') }}</h1>
     <div class="flex flex-wrap gap-3">
-        <select wire:model.live="type" aria-label="Filtrer par type" class="input w-auto"><option value="">Tous les types</option>
+        <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input w-auto"><option value="">{{ __('Tous les types') }}</option>
             @foreach ($types as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
         </select>
-        <select wire:model.live="region" aria-label="Filtrer par région" class="input w-auto"><option value="">Toutes les régions</option>
+        <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input w-auto"><option value="">{{ __('Toutes les régions') }}</option>
             @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
         </select>
-        <select wire:model.live="category" aria-label="Filtrer par catégorie" class="input w-auto"><option value="">Toutes les catégories</option>
-            @foreach ($categories as $option) <option value="{{ $option }}">{{ $option }}</option> @endforeach
+        <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input w-auto"><option value="">{{ __('Toutes les catégories') }}</option>
+            @foreach ($categories as $value => $option) <option value="{{ $value }}">{{ $option }}</option> @endforeach
         </select>
     </div>
-    <x-tabs :current="$period" :options="['' => ['À venir', null], 'passes' => ['Terminés', null]]" label="Filtrer par période" />
-    @forelse ($events->groupBy(fn ($event) => $event->starts_on->isoFormat('MMMM YYYY')) as $month => $group)
+    <x-tabs :current="$period" :options="['' => [__('À venir'), null], 'passes' => [__('Terminés'), null]]" :label="__('Filtrer par période')" />
+    @forelse ($events->groupBy(fn ($event) => $event->starts_on->isoFormat(__('MMMM YYYY'))) as $month => $group)
         <section wire:key="{{ $month }}"><h2 class="eyebrow mb-2">{{ $month }}</h2>
             <ul class="card divide-y divide-line py-1!">
                 @foreach ($group as $event)
@@ -23,7 +23,7 @@
                 @endforeach
             </ul></section>
     @empty
-        <p class="card text-center text-muted">Aucun événement ne correspond.</p>
+        <p class="card text-center text-muted">{{ __('Aucun événement ne correspond.') }}</p>
     @endforelse
     {{ $events->links() }}
 </div>

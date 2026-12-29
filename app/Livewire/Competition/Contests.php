@@ -65,14 +65,14 @@ class Contests extends Component
             ...array_map($empty, $this->settings), 'categories' => array_map(fn (array $row): array => array_map($empty, $row), $this->rows),
         ]);
         $this->fillSettings($event, $schedule);
-        session()->flash('status', 'Réglages enregistrés.');
+        session()->flash('status', __('Réglages enregistrés.'));
     }
 
     public function plan(ScheduleService $schedule): void
     {
         $this->resetErrorBag();
         $schedule->plan(Auth::user(), $this->event());
-        session()->flash('status', 'Combats répartis. Vous pouvez encore ajuster l\'ordre.');
+        session()->flash('status', __('Combats répartis. Vous pouvez encore ajuster l\'ordre.'));
     }
 
     /** @param string $to up, down, ou un numéro de tatami */
@@ -81,7 +81,7 @@ class Contests extends Component
         $this->resetErrorBag();
         $contest = $schedule->contests($this->event())->findOrFail($contestId);
         $schedule->move(Auth::user(), $contest, in_array($to, ['up', 'down'], true) ? ['move' => $to] : ['tatami' => $to]);
-        session()->flash('status', "Combat {$contest->number} · {$contest->draw->category->label} déplacé. Les heures sont recalculées.");
+        session()->flash('status', __('Combat :number · :category déplacé. Les heures sont recalculées.', ['number' => $contest->number, 'category' => $contest->draw->category->label]));
     }
 
     public function callContest(string $contestId, ScheduleService $schedule, CallService $calls): void
@@ -89,7 +89,7 @@ class Contests extends Component
         $this->resetErrorBag();
         $contest = $schedule->contests($this->event())->findOrFail($contestId);
         $calls->call(Auth::user(), $contest);
-        session()->flash('status', "Combat {$contest->number} · {$contest->draw->category->label} appelé sur le tatami {$contest->tatami}.");
+        session()->flash('status', __('Combat :number · :category appelé sur le tatami :tatami.', ['number' => $contest->number, 'category' => $contest->draw->category->label, 'tatami' => $contest->tatami]));
     }
 
     public function cancelCall(string $contestId, ScheduleService $schedule, CallService $calls): void
@@ -97,15 +97,15 @@ class Contests extends Component
         $this->resetErrorBag();
         $contest = $schedule->contests($this->event())->findOrFail($contestId);
         $calls->cancel(Auth::user(), $contest);
-        session()->flash('status', "Appel du combat {$contest->number} annulé.");
+        session()->flash('status', __('Appel du combat :number annulé.', ['number' => $contest->number]));
     }
 
     public function completeReferees(RefereeService $referees, bool $restart = false): void
     {
         $this->resetErrorBag();
         $empty = $referees->complete(Auth::user(), $this->event(), $restart);
-        session()->flash('status', $empty === 0 ? 'Tous les combats ont leurs arbitres.'
-            : "Arbitres affectés. {$empty} ".($empty > 1 ? 'places restent vides' : 'place reste vide').' : aucun arbitre libre, hors du club des combattants.');
+        session()->flash('status', $empty === 0 ? __('Tous les combats ont leurs arbitres.')
+            : __('Arbitres affectés. :empty :choice : aucun arbitre libre, hors du club des combattants.', ['empty' => $empty, 'choice' => $empty > 1 ? __('places restent vides') : __('place reste vide')]));
     }
 
     public function askReferees(string $contestId): void
@@ -119,7 +119,7 @@ class Contests extends Component
         $this->resetErrorBag();
         $contest = $schedule->contests($this->event())->findOrFail($this->refereeing);
         $referees->assign(Auth::user(), $contest, ['position' => $position, 'user_id' => $userId === '' ? null : $userId]);
-        session()->flash('status', "Arbitres du combat {$contest->number} · {$contest->draw->category->label} enregistrés.");
+        session()->flash('status', __('Arbitres du combat :number · :category enregistrés.', ['number' => $contest->number, 'category' => $contest->draw->category->label]));
     }
 
     public function render(ScheduleService $schedule, RefereeService $referees, CallService $calls, AccessService $access): View

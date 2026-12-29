@@ -11,9 +11,9 @@ enum LicenceFunction: string
     public function label(): string
     {
         return match ($this) {
-            self::Athlete => 'Athlète',
-            self::Coach => 'Coach',
-            self::Referee => 'Arbitre',
+            self::Athlete => __('Athlète'),
+            self::Coach => __('Coach'),
+            self::Referee => __('Arbitre'),
         };
     }
 }

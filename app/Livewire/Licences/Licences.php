@@ -93,7 +93,7 @@ class Licences extends Component
     {
         $this->resetErrorBag();
         $licence = $licences->approve(Auth::user(), $this->selected($licences));
-        session()->flash('status', "Licence {$licence->number} validée.");
+        session()->flash('status', __('Licence :number validée.', ['number' => $licence->number]));
     }
 
     public function refuse(LicenceService $licences): void
@@ -101,24 +101,24 @@ class Licences extends Component
         $this->resetErrorBag();
         $licences->refuse(Auth::user(), $this->selected($licences), $this->reason);
         $this->reset('reason');
-        session()->flash('status', 'Licence refusée.');
+        session()->flash('status', __('Licence refusée.'));
     }
 
     public function resubmit(LicenceService $licences): void
     {
         $this->resetErrorBag();
         $licences->resubmit(Auth::user(), $this->selected($licences));
-        session()->flash('status', 'Demande représentée à la fédération.');
+        session()->flash('status', __('Demande représentée à la fédération.'));
     }
 
     public function export(LicenceService $licences): StreamedResponse
     {
         $rows = $this->filtered($licences)->with(self::RELATIONS)->lazy()->map(fn (Licence $licence): array => [
             $licence->number, $licence->holder_name, $licence->function->label(), $licence->club->name, $licence->club->region->name,
-            $licence->season->name, $licence->amount, $licence->payment?->status->label(), $licence->currentStatus()->label(), $licence->created_at->format('d/m/Y'),
+            $licence->season->name, $licence->amount, $licence->payment?->status->label(), $licence->currentStatus()->label(), $licence->created_at->format(__('d/m/Y')),
         ]);
 
-        return CsvExport::download('licences', ['N°', 'Titulaire', 'Type', 'Club', 'Région', 'Saison', 'Montant FCFA', 'Paiement', 'Statut', 'Demande'], $rows);
+        return CsvExport::download('licences', ['N°', __('Titulaire'), __('Type'), __('Club'), __('Région'), __('Saison'), __('Montant FCFA'), __('Paiement'), __('Statut'), __('Demande')], $rows);
     }
 
     public function render(LicenceService $licences, AccessService $access, SettingsService $settings): View

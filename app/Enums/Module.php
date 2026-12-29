@@ -16,13 +16,13 @@ enum Module: string
     public function label(): string
     {
         return match ($this) {
-            self::Admin => 'Administration',
-            self::Athletes => 'Athlètes',
-            self::Events => 'Événements',
-            self::Competition => 'Compétition',
-            self::Video => 'Vidéo',
-            self::Academy => 'Académie',
-            self::Shop => 'Boutique',
+            self::Admin => __('Administration'),
+            self::Athletes => __('Athlètes'),
+            self::Events => __('Événements'),
+            self::Competition => __('Compétition'),
+            self::Video => __('Vidéo'),
+            self::Academy => __('Académie'),
+            self::Shop => __('Boutique'),
         };
     }
 }

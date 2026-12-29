@@ -55,6 +55,6 @@ class Scoreboard extends Component
             'contest' => $contest,
             'board' => $contest ? $desk->watch($contest) : null,
             'next' => $next,
-        ])->title("Tatami {$this->tatami} · {$event->title}");
+        ])->title(__('Tatami :tatami · :title', ['tatami' => $this->tatami, 'title' => $event->title]));
     }
 }

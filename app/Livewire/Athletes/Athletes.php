@@ -50,7 +50,7 @@ class Athletes extends Component
     {
         $this->resetErrorBag();
         $service->linkAccount(Auth::user(), Athlete::findOrFail($this->selectedId), $this->account_email);
-        session()->flash('status', trim($this->account_email) === '' ? 'Compte détaché de la fiche.' : 'Compte lié à la fiche.');
+        session()->flash('status', trim($this->account_email) === '' ? __('Compte détaché de la fiche.') : __('Compte lié à la fiche.'));
         $this->reset('account_email');
     }
 

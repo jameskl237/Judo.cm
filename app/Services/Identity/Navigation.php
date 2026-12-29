@@ -36,7 +36,7 @@ class Navigation
         foreach (self::GROUPS as $group => $items) {
             foreach ($items as [$route, $label, $icon, $pattern, $ability]) {
                 if ($ability === null || $user->can($ability)) {
-                    $groups[$group][] = compact('route', 'label', 'icon', 'pattern');
+                    $groups[__($group)][] = ['route' => $route, 'label' => __($label), 'icon' => $icon, 'pattern' => $pattern];
                 }
             }
         }

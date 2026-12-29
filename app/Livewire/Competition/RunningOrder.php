@@ -60,7 +60,7 @@ class RunningOrder extends Component
             ...$board, 'shown' => $board['day'], 'event' => $event, 'clubs' => $clubs, 'mine' => $mine, 'today' => $board['day'] === Event::today(),
             // Combats à passer avant, sur le même tatami.
             'before' => collect($board['tatamis'])->flatMap(fn (array $row) => $row['next']->pluck('id')->flip())->all(),
-        ])->title("Ordre de passage · {$event->title}");
+        ])->title(__('Ordre de passage · :title', ['title' => $event->title]));
     }
 
     /** @return list<string> */

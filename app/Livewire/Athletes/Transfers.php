@@ -43,14 +43,14 @@ class Transfers extends Component
     {
         $this->resetErrorBag();
         $transfers->accept(Auth::user(), $this->selected($transfers));
-        session()->flash('status', 'Transfert accepté. La fédération doit maintenant le valider.');
+        session()->flash('status', __('Transfert accepté. La fédération doit maintenant le valider.'));
     }
 
     public function approve(TransferService $transfers): void
     {
         $this->resetErrorBag();
         $transfers->approve(Auth::user(), $this->selected($transfers));
-        session()->flash('status', "Transfert validé : l'athlète et sa licence en cours ont changé de club.");
+        session()->flash('status', __('Transfert validé : l\'athlète et sa licence en cours ont changé de club.'));
     }
 
     public function refuse(TransferService $transfers): void
@@ -58,7 +58,7 @@ class Transfers extends Component
         $this->resetErrorBag();
         $transfers->refuse(Auth::user(), $this->selected($transfers), $this->reason);
         $this->reset('reason');
-        session()->flash('status', 'Transfert refusé : la demande est annulée.');
+        session()->flash('status', __('Transfert refusé : la demande est annulée.'));
     }
 
     public function render(TransferService $transfers, AccessService $access): View

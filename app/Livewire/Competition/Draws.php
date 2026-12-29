@@ -67,7 +67,7 @@ class Draws extends Component
         $this->resetErrorBag();
         $input = array_map(fn (mixed $value): mixed => $value === '' ? null : $value, $this->settings);
         $this->settings = $draws->settings($draws->configure(Auth::user(), $this->event(), $input));
-        session()->flash('status', 'Critères enregistrés. Ils s\'appliquent aux prochains tirages.');
+        session()->flash('status', __('Critères enregistrés. Ils s\'appliquent aux prochains tirages.'));
     }
 
     public function generate(DrawService $draws): void
@@ -77,13 +77,13 @@ class Draws extends Component
         asort($ranks);
 
         if (array_values($ranks) !== array_keys(array_fill(1, count($ranks), 0))) {
-            $this->addError('seeds', 'Numérotez les têtes de série de 1 en 1, sans doublon ni trou.');
+            $this->addError('seeds', __('Numérotez les têtes de série de 1 en 1, sans doublon ni trou.'));
 
             return;
         }
 
         $draws->generate(Auth::user(), $this->event(), $this->category, ['format' => $this->format ?: null, 'seeds' => array_keys($ranks)]);
-        session()->flash('status', 'Tirage effectué. Vérifiez-le, puis publiez-le ou relancez-le.');
+        session()->flash('status', __('Tirage effectué. Vérifiez-le, puis publiez-le ou relancez-le.'));
     }
 
     public function generateMissing(DrawService $draws): void
@@ -91,7 +91,7 @@ class Draws extends Component
         $this->resetErrorBag();
         $count = $draws->generateMissing(Auth::user(), $this->event());
         $this->select($this->category);
-        session()->flash('status', $count > 1 ? "$count tirages effectués, à vérifier." : 'Un tirage effectué, à vérifier.');
+        session()->flash('status', $count > 1 ? __(':count tirages effectués, à vérifier.', ['count' => $count]) : __('Un tirage effectué, à vérifier.'));
     }
 
     /** Le tirage affiché, pas un autre relancé entre-temps par un collègue. */
@@ -101,13 +101,13 @@ class Draws extends Component
         $draw = Draw::where('event_id', $this->eventId)->find($drawId);
 
         if (! $draw) {
-            $this->addError('draw', 'Ce brouillon a été relancé depuis. Vérifiez le nouveau tirage.');
+            $this->addError('draw', __('Ce brouillon a été relancé depuis. Vérifiez le nouveau tirage.'));
 
             return;
         }
 
         $draws->publish(Auth::user(), $draw);
-        session()->flash('status', 'Tirage publié. Les clubs sont prévenus.');
+        session()->flash('status', __('Tirage publié. Les clubs sont prévenus.'));
     }
 
     public function withdraw(string $drawId, DrawService $draws): void
@@ -116,7 +116,7 @@ class Draws extends Component
         $draws->withdraw(Auth::user(), Draw::where('event_id', $this->eventId)->findOrFail($drawId), $this->reason);
         $this->printed = array_values(array_diff($this->printed, [$this->category]));
         $this->select($this->category);
-        session()->flash('status', 'Tirage retiré. Vous pouvez le refaire.');
+        session()->flash('status', __('Tirage retiré. Vous pouvez le refaire.'));
     }
 
     public function render(DrawService $draws): View

@@ -15,6 +15,7 @@ use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\AnnouncementNotification;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -112,9 +113,9 @@ class ReminderService
     {
         $entries = $event->activeEntries()->get(['club_id', 'status'])->groupBy('club_id');
         $deadline = match ($this->daysLeft($event, $today)) {
-            0 => "aujourd'hui",
-            1 => 'demain',
-            default => $event->entry_deadline->isoFormat('dddd D MMMM'),
+            0 => Phrase::of('aujourd\'hui'),
+            1 => Phrase::of('demain'),
+            default => $event->entry_deadline,
         };
         $url = route('events.show', $event, absolute: false);
         $count = 0;
@@ -124,10 +125,10 @@ class ReminderService
             $unpaid = $entries->get($clubId, collect())->where('status', EntryStatus::Unpaid)->count();
 
             [$title, $body] = match (true) {
-                ! $entries->has($clubId) => ['Engagements bientôt fermés', "{$event->title} · {$club->name} n'a engagé personne. Dernier jour : {$deadline}."],
+                ! $entries->has($clubId) => [Phrase::of('Engagements bientôt fermés'), Phrase::of(':title · :club n\'a engagé personne. Dernier jour : :deadline.', ['title' => $event->title, 'club' => $club->name, 'deadline' => $deadline])],
                 $unpaid > 0 => [
-                    $unpaid > 1 ? "{$unpaid} engagements à payer" : 'Engagement à payer',
-                    "{$event->title} · {$club->name}. Dernier jour pour payer : {$deadline}.",
+                    $unpaid > 1 ? Phrase::of(':unpaid engagements à payer', ['unpaid' => $unpaid]) : Phrase::of('Engagement à payer'),
+                    Phrase::of(':title · :club. Dernier jour pour payer : :deadline.', ['title' => $event->title, 'club' => $club->name, 'deadline' => $deadline]),
                 ],
                 default => [null, null],
             };
@@ -149,19 +150,20 @@ class ReminderService
 
         foreach ($this->managersByClub()->intersectByKeys($byClub) as $clubId => $managers) {
             $people = $byClub[$clubId]->count();
-            $count += $this->notify($managers->pluck('user'), "Aujourd'hui : {$event->title}",
-                "{$event->place} · {$managers->first()->club->name} : ".($people > 1 ? "{$people} personnes attendues." : '1 personne attendue.'),
+            $count += $this->notify($managers->pluck('user'), Phrase::of('Aujourd\'hui : :title', ['title' => $event->title]),
+                Phrase::of(':place · :club : :people', ['place' => $event->place, 'club' => $managers->first()->club->name,
+                    'people' => $people > 1 ? Phrase::of(':people personnes attendues.', ['people' => $people]) : Phrase::of('1 personne attendue.')]),
                 route('events.show', $event, absolute: false));
         }
 
         // Une personne proposée par son club puis désignée ne reçoit qu'un message.
-        $roles = $entries->toBase()->map(fn (Entry $entry): array => [$entry->user_id ?? $entry->athlete?->user_id, $entry->function->label()])
-            ->concat($event->designations()->get()->toBase()->map(fn (RoleAssignment $designation): array => [$designation->user_id, $designation->role->label()]))
-            ->whereNotNull(0)->groupBy(0)->map(fn (Collection $rows): string => $rows->pluck(1)->unique()->join(', '));
+        $roles = $entries->toBase()->map(fn (Entry $entry): array => [$entry->user_id ?? $entry->athlete?->user_id, Phrase::label($entry->function)])
+            ->concat($event->designations()->get()->toBase()->map(fn (RoleAssignment $designation): array => [$designation->user_id, Phrase::label($designation->role)]))
+            ->whereNotNull(0)->groupBy(0)->map(fn (Collection $rows): array => $rows->pluck(1)->unique(fn (Phrase $role): string => (string) $role)->values()->all());
         $users = User::where('status', AccountStatus::Active)->findMany($roles->keys());
 
         foreach ($users as $user) {
-            $count += $this->notify(collect([$user]), "Aujourd'hui : {$event->title}", "{$event->place} · Votre rôle : {$roles[$user->id]}.",
+            $count += $this->notify(collect([$user]), Phrase::of('Aujourd\'hui : :title', ['title' => $event->title]), Phrase::of(':place · Votre rôle : :roles.', ['place' => $event->place, 'roles' => $roles[$user->id]]),
                 route('calendar.show', $event, absolute: false));
         }
 
@@ -179,7 +181,7 @@ class ReminderService
     }
 
     /** Alerte dans l'application, avec copie par e-mail : on ne l'ouvre pas forcément à temps. @param Collection<int, User> $users */
-    private function notify(Collection $users, string $title, string $body, string $url): int
+    private function notify(Collection $users, string|Phrase $title, string|Phrase $body, string $url): int
     {
         Notification::send($users, new InAppNotification($title, $body, 'calendar', $url));
         Notification::send($users, new AnnouncementNotification($title, $body));

@@ -12,10 +12,20 @@ enum BadgeKind: string
     public function label(): string
     {
         return match ($this) {
-            self::Athlete => 'Athlète',
-            self::Coach => 'Coach',
-            self::Referee => 'Arbitre',
-            self::Official => 'Officiel',
+            self::Athlete => __('Athlète'),
+            self::Coach => __('Coach'),
+            self::Referee => __('Arbitre'),
+            self::Official => __('Officiel'),
+        };
+    }
+
+    public function plural(): string
+    {
+        return match ($this) {
+            self::Athlete => __('Athlètes'),
+            self::Coach => __('Coachs'),
+            self::Referee => __('Arbitres'),
+            self::Official => __('Officiels'),
         };
     }
 

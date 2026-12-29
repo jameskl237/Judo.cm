@@ -37,7 +37,7 @@ class AccountService
     public function register(#[SensitiveParameter] array $input, string $ip): User
     {
         if (RateLimiter::tooManyAttempts("inscription:{$ip}", 20)) {
-            throw ValidationException::withMessages(['email' => "Trop d'inscriptions. Réessayez plus tard."])->status(429);
+            throw ValidationException::withMessages(['email' => __('Trop d\'inscriptions. Réessayez plus tard.')])->status(429);
         }
 
         $data = $this->validate($input, [
@@ -126,7 +126,7 @@ class AccountService
     public function assignClubManager(User $actor, User $target, string $clubId): void
     {
         if (! $this->access->canManageAccount($actor, $target) || $target->status === AccountStatus::Disabled) {
-            throw ValidationException::withMessages(['email' => 'Vous ne pouvez pas rattacher ce compte à un club.']);
+            throw ValidationException::withMessages(['email' => __('Vous ne pouvez pas rattacher ce compte à un club.')]);
         }
 
         DB::transaction(function () use ($actor, $target, $clubId) {
@@ -138,7 +138,7 @@ class AccountService
             }
 
             if ($assignments->whereNotNull('scope_id')->isNotEmpty()) {
-                throw ValidationException::withMessages(['email' => 'Ce compte est déjà responsable d\'un autre club.']);
+                throw ValidationException::withMessages(['email' => __('Ce compte est déjà responsable d\'un autre club.')]);
             }
 
             // L'ancien responsable garde son compte et son rôle, sans club rattaché.
@@ -219,7 +219,7 @@ class AccountService
         return DB::transaction(function () use ($userId, $token, $password) {
             User::whereKey($userId)->lockForUpdate()->first();
             $user = $this->findInvitation($userId, $token)
-                ?? throw ValidationException::withMessages(['password' => "Ce lien d'activation n'est plus valable."]);
+                ?? throw ValidationException::withMessages(['password' => __('Ce lien d\'activation n\'est plus valable.')]);
 
             $user->forceFill([
                 'status' => AccountStatus::Active,
@@ -257,7 +257,7 @@ class AccountService
     public function setTwoFactor(User $user, bool $enabled): void
     {
         if (! $enabled && $user->isFederal()) {
-            throw ValidationException::withMessages(['two_factor' => 'Obligatoire pour les comptes fédéraux.']);
+            throw ValidationException::withMessages(['two_factor' => __('Obligatoire pour les comptes fédéraux.')]);
         }
 
         $user->forceFill(['two_factor_email' => $enabled])->save();
@@ -361,6 +361,6 @@ class AccountService
 
     private function authorize(bool $allowed): void
     {
-        throw_unless($allowed, AuthorizationException::class, "Vous n'avez pas le droit de faire cette action.");
+        throw_unless($allowed, AuthorizationException::class, __('Vous n\'avez pas le droit de faire cette action.'));
     }
 }

@@ -53,25 +53,25 @@ class Accounts extends Component
     {
         $this->resetErrorBag();
         $accounts->updateRoles(Auth::user(), $this->selected(), $this->roles);
-        session()->flash('status', 'Rôles enregistrés.');
+        session()->flash('status', __('Rôles enregistrés.'));
     }
 
     public function disable(AccountService $accounts): void
     {
         $accounts->disable(Auth::user(), $this->selected());
-        session()->flash('status', 'Compte désactivé.');
+        session()->flash('status', __('Compte désactivé.'));
     }
 
     public function enable(AccountService $accounts): void
     {
         $accounts->enable(Auth::user(), $this->selected());
-        session()->flash('status', 'Compte réactivé.');
+        session()->flash('status', __('Compte réactivé.'));
     }
 
     public function resetAccess(AccountService $accounts): void
     {
         $accounts->resetAccess(Auth::user(), $this->selected());
-        session()->flash('status', "Un lien d'activation a été envoyé.");
+        session()->flash('status', __('Un lien d\'activation a été envoyé.'));
     }
 
     public function render(AccessService $access): View

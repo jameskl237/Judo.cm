@@ -42,7 +42,7 @@ class LicenceForm extends Component
     {
         $this->resetErrorBag();
         $licence = $licences->request(Auth::user(), $this->only(['function', 'club_id', 'athlete_id', 'email']));
-        session()->flash('status', 'Demande enregistrée.');
+        session()->flash('status', __('Demande enregistrée.'));
         $this->redirectRoute('licences', ['licence' => $licence->id]);
     }
 

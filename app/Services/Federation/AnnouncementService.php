@@ -39,7 +39,7 @@ class AnnouncementService
             'title' => ['required', 'string', 'max:120'],
             'body' => ['required', 'string', 'max:'.self::MAX_BODY],
             'by_email' => ['boolean'],
-        ], ['audiences.required' => 'Choisissez au moins un groupe.'])->validate();
+        ], ['audiences.required' => __('Choisissez au moins un groupe.')])->validate();
         $audiences = array_map(Audience::from(...), array_values($data['audiences']));
 
         return DB::transaction(function () use ($actor, $data, $audiences) {
@@ -47,7 +47,7 @@ class AnnouncementService
             $count = $recipients->count();
 
             if ($count === 0) {
-                throw ValidationException::withMessages(['audiences' => 'Aucun compte actif ne correspond à ce choix.']);
+                throw ValidationException::withMessages(['audiences' => __('Aucun compte actif ne correspond à ce choix.')]);
             }
 
             $announcement = (new Announcement)->forceFill([

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ?? 'Judo.cm' }} · Judo.cm</title>
+    <title>{{ __($title ?? 'Judo.cm') }} · Judo.cm</title>
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

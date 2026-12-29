@@ -1,27 +1,27 @@
 <div class="space-y-6">
-    <x-page-header title="Clubs" :subtitle="$activeCount.($activeCount > 1 ? ' clubs actifs' : ' club actif')">
-        <button type="button" wire:click="export" wire:loading.attr="disabled" class="btn btn-light"><x-icon name="download" />Exporter</button>
-        <a href="{{ route('clubs.create') }}" class="btn btn-primary"><x-icon name="plus" />Nouveau club</a>
+    <x-page-header :title="__('Clubs')" :subtitle="$activeCount.($activeCount > 1 ? ' '.__('clubs actifs') : ' '.__('club actif'))">
+        <button type="button" wire:click="export" wire:loading.attr="disabled" class="btn btn-light"><x-icon name="download" />{{ __('Exporter') }}</button>
+        <a href="{{ route('clubs.create') }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Nouveau club') }}</a>
     </x-page-header>
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <div class="mb-5 flex flex-wrap gap-3">
-                <x-search placeholder="Nom du club, ville…" label="Rechercher un club" />
-                <select wire:model.live="region" aria-label="Filtrer par région" class="input w-auto">
-                    <option value="">Toutes les régions</option>
+                <x-search placeholder="{{ __('Nom du club, ville…') }}" label="{{ __('Rechercher un club') }}" />
+                <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input w-auto">
+                    <option value="">{{ __('Toutes les régions') }}</option>
                     @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
                 </select>
-                <select wire:model.live="status" aria-label="Filtrer par statut" class="input w-auto">
-                    <option value="">Tous les statuts</option>
-                    <option value="actif">Actif</option>
-                    <option value="desactive">Désactivé</option>
+                <select wire:model.live="status" aria-label="{{ __('Filtrer par statut') }}" class="input w-auto">
+                    <option value="">{{ __('Tous les statuts') }}</option>
+                    <option value="actif">{{ __('Actif') }}</option>
+                    <option value="desactive">{{ __('Désactivé') }}</option>
                 </select>
             </div>
             <div class="overflow-x-auto">
                 <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th>Club</th><th class="hidden sm:table-cell">Région</th><th class="hidden md:table-cell">Responsable</th><th class="text-right">Licenciés</th><th>Statut</th>
+                        <th>{{ __('Club') }}</th><th class="hidden sm:table-cell">{{ __('Région') }}</th><th class="hidden md:table-cell">{{ __('Responsable') }}</th><th class="text-right">{{ __('Licenciés') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($clubs as $club)
@@ -35,10 +35,10 @@
                                 <td class="hidden sm:table-cell">{{ $club->region->name }}</td>
                                 <td class="hidden md:table-cell">{{ $club->manager?->full_name ?? '—' }}<span class="block text-sm text-muted">{{ $club->manager?->phone }}</span></td>
                                 <td class="text-right font-bold">{{ $club->current_licences_count }}</td>
-                                <td><x-badge :tone="$club->active ? 'green' : 'gray'">{{ $club->active ? 'Actif' : 'Désactivé' }}</x-badge></td>
+                                <td><x-badge :tone="$club->active ? 'green' : 'gray'">{{ $club->active ? __('Actif') : __('Désactivé') }}</x-badge></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="p-6 text-center text-muted">Aucun club ne correspond.</td></tr>
+                            <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun club ne correspond.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -47,7 +47,7 @@
         </section>
         <x-panel :selected="$selected?->id">
             @if (! $selected)
-                <p class="text-muted">Choisissez un club pour voir sa fiche.</p>
+                <p class="text-muted">{{ __('Choisissez un club pour voir sa fiche.') }}</p>
             @else
                 <div class="flex items-center gap-4">
                     <x-club-badge :club="$selected" size="size-16 text-xl" />
@@ -57,26 +57,26 @@
                     </div>
                 </div>
                 <div class="mt-5 grid grid-cols-2 gap-3">
-                    <p class="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark"><strong class="block text-xl">{{ $selected->athletes_count }}</strong>{{ $selected->athletes_count > 1 ? 'Athlètes' : 'Athlète' }}</p>
-                    <p class="rounded-xl bg-sky p-3 text-sm text-sky-ink"><strong class="block text-xl">{{ $selected->current_licences_count }}</strong>{{ $selected->current_licences_count > 1 ? 'Licences validées' : 'Licence validée' }}</p>
+                    <p class="rounded-xl bg-brand-soft p-3 text-sm text-brand-dark"><strong class="block text-xl">{{ $selected->athletes_count }}</strong>{{ $selected->athletes_count > 1 ? __('Athlètes') : __('Athlète') }}</p>
+                    <p class="rounded-xl bg-sky p-3 text-sm text-sky-ink"><strong class="block text-xl">{{ $selected->current_licences_count }}</strong>{{ $selected->current_licences_count > 1 ? __('Licences validées') : __('Licence validée') }}</p>
                 </div>
-                <h3 class="eyebrow mt-6 mb-2">Informations</h3>
+                <h3 class="eyebrow mt-6 mb-2">{{ __('Informations') }}</h3>
                 <x-details class="mt-4" :rows="[
-                        'Sigle' => $selected->acronym,
-                        'Responsable' => $selected->manager?->full_name,
-                        'Téléphone' => $selected->manager?->phone,
-                        'E-mail' => $selected->manager?->email,
-                        'Adresse' => $selected->address,
-                        'Création' => $selected->founded_on?->format('d/m/Y'),
-                        'Dojo' => $selected->dojo,
-                        'Tatamis' => $selected->tatami_count,
+                        __('Sigle') => $selected->acronym,
+                        __('Responsable') => $selected->manager?->full_name,
+                        __('Téléphone') => $selected->manager?->phone,
+                        __('E-mail') => $selected->manager?->email,
+                        __('Adresse') => $selected->address,
+                        __('Création') => $selected->founded_on?->format(__('d/m/Y')),
+                        __('Dojo') => $selected->dojo,
+                        __('Tatamis') => $selected->tatami_count,
                 ]" />
                 <div class="mt-6 grid gap-3">
-                    <a href="{{ route('clubs.edit', $selected) }}" class="btn btn-primary">Modifier</a>
+                    <a href="{{ route('clubs.edit', $selected) }}" class="btn btn-primary">{{ __('Modifier') }}</a>
                     @if ($selected->active)
-                        <button type="button" wire:click="setActive(false)" wire:confirm="Désactiver ce club ? Il n'apparaîtra plus dans la liste publique." class="btn btn-danger">Désactiver</button>
+                        <button type="button" wire:click="setActive(false)" wire:confirm="{{ __('Désactiver ce club ? Il n\'apparaîtra plus dans la liste publique.') }}" class="btn btn-danger">{{ __('Désactiver') }}</button>
                     @else
-                        <button type="button" wire:click="setActive(true)" class="btn btn-light">Réactiver</button>
+                        <button type="button" wire:click="setActive(true)" class="btn btn-light">{{ __('Réactiver') }}</button>
                     @endif
                 </div>
             @endif

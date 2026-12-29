@@ -45,19 +45,19 @@ enum ContestActionType: string
     public function label(): string
     {
         return match ($this) {
-            self::Hajime => 'Hajime',
-            self::Matte => 'Matte',
-            self::SonoMama => 'Sono-mama',
-            self::Yoshi => 'Yoshi',
-            self::Osaekomi => 'Osaekomi',
-            self::Toketa => 'Toketa',
-            self::Ippon => 'Ippon',
-            self::WazaAri => 'Waza-ari',
-            self::Yuko => 'Yuko',
-            self::Shido => 'Shido',
-            self::HansokuMake => 'Hansoku-make',
-            self::Forfeit => 'Forfait',
-            self::Undo => 'Annulation',
+            self::Hajime => __('Hajime'),
+            self::Matte => __('Matte'),
+            self::SonoMama => __('Sono-mama'),
+            self::Yoshi => __('Yoshi'),
+            self::Osaekomi => __('Osaekomi'),
+            self::Toketa => __('Toketa'),
+            self::Ippon => __('Ippon'),
+            self::WazaAri => __('Waza-ari'),
+            self::Yuko => __('Yuko'),
+            self::Shido => __('Shido'),
+            self::HansokuMake => __('Hansoku-make'),
+            self::Forfeit => __('Forfait'),
+            self::Undo => __('Annulation'),
         };
     }
 }

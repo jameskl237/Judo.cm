@@ -14,6 +14,7 @@ use App\Models\Payment;
 use App\Models\Season;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -59,8 +60,8 @@ class LicenceService
             'club_id' => ['nullable', 'required_unless:function,athlete', 'string', 'exists:clubs,id'],
             'email' => ['nullable', 'required_unless:function,athlete', 'email'],
         ], [
-            'required_if' => 'Choisissez un athlète.',
-            'required_unless' => 'Le champ :attribute est obligatoire.',
+            'required_if' => __('Choisissez un athlète.'),
+            'required_unless' => __('Le champ :attribute est obligatoire.'),
         ])->validate();
         $function = LicenceFunction::from($data['function']);
         $athlete = $function === LicenceFunction::Athlete ? Athlete::findOrFail($data['athlete_id']) : null;
@@ -73,13 +74,13 @@ class LicenceService
         $field = $athlete ? 'athlete_id' : 'email';
 
         if (! $club->active) {
-            throw ValidationException::withMessages([$field => 'Ce club est désactivé.']);
+            throw ValidationException::withMessages([$field => __('Ce club est désactivé.')]);
         }
 
         $season = $this->settings->currentSeason()
-            ?? throw ValidationException::withMessages(['function' => "Aucune saison n'est ouverte."]);
+            ?? throw ValidationException::withMessages(['function' => __('Aucune saison n\'est ouverte.')]);
         $amount = $this->amount($season, $function, $athlete);
-        $duplicate = fn () => ValidationException::withMessages([$field => "Cette personne a déjà une licence ou une demande pour la saison {$season->name}."]);
+        $duplicate = fn () => ValidationException::withMessages([$field => __('Cette personne a déjà une licence ou une demande pour la saison :season.', ['season' => $season->name])]);
         throw_if(Licence::where('season_id', $season->id)->where($holder)->exists(), $duplicate);
 
         try {
@@ -122,7 +123,7 @@ class LicenceService
 
             $licence->forceFill(['status' => LicenceStatus::Paid])->save();
             $this->audit->record('licence.payee', null, $licence);
-            $this->notifications->toFederation($this->alert($licence, 'Licence à valider', "{$licence->holder_name} · {$licence->club->name}"));
+            $this->notifications->toFederation($this->alert($licence, Phrase::of('Licence à valider'), "{$licence->holder_name} · {$licence->club->name}"));
         });
     }
 
@@ -136,7 +137,7 @@ class LicenceService
                 'number' => $this->nextNumber($licence->season),
             ])->save();
             $this->audit->record('licence.validation', $actor, $licence, ['numero' => $licence->number]);
-            $this->notifications->toClub($licence->club_id, $this->alert($licence, 'Licence validée', "{$licence->holder_name} · {$licence->number}"));
+            $this->notifications->toClub($licence->club_id, $this->alert($licence, Phrase::of('Licence validée'), "{$licence->holder_name} · {$licence->number}"));
         });
     }
 
@@ -149,7 +150,7 @@ class LicenceService
         return $this->transition($licence, LicenceStatus::Paid, function (Licence $licence) use ($actor, $reason) {
             $licence->forceFill(['status' => LicenceStatus::Refused, 'refusal_reason' => $reason])->save();
             $this->audit->record('licence.refus', $actor, $licence);
-            $this->notifications->toClub($licence->club_id, $this->alert($licence, 'Licence refusée', "{$licence->holder_name} · {$reason}"));
+            $this->notifications->toClub($licence->club_id, $this->alert($licence, Phrase::of('Licence refusée'), "{$licence->holder_name} · {$reason}"));
         });
     }
 
@@ -161,7 +162,7 @@ class LicenceService
         return $this->transition($licence, LicenceStatus::Refused, function (Licence $licence) use ($actor) {
             $licence->forceFill(['status' => LicenceStatus::Paid])->save();
             $this->audit->record('licence.nouvelle_presentation', $actor, $licence);
-            $this->notifications->toFederation($this->alert($licence, 'Licence représentée', "{$licence->holder_name} · {$licence->club->name}"));
+            $this->notifications->toFederation($this->alert($licence, Phrase::of('Licence représentée'), "{$licence->holder_name} · {$licence->club->name}"));
         });
     }
 
@@ -185,7 +186,7 @@ class LicenceService
         return Licence::query()->when($clubIds !== null, fn ($query) => $query->whereIn('club_id', $clubIds));
     }
 
-    private function alert(Licence $licence, string $title, string $body): InAppNotification
+    private function alert(Licence $licence, string|Phrase $title, string|Phrase $body): InAppNotification
     {
         return new InAppNotification($title, $body, 'card', route('licences', ['licence' => $licence->id], absolute: false));
     }
@@ -196,7 +197,7 @@ class LicenceService
             $locked = Licence::lockForUpdate()->findOrFail($licence->id);
 
             if ($locked->status !== $from || $locked->season->isOver()) {
-                throw ValidationException::withMessages(['status' => "Cette licence est « {$locked->currentStatus()->label()} » : l'action n'est plus possible."]);
+                throw ValidationException::withMessages(['status' => __('Cette licence est « :current_status » : l\'action n\'est plus possible.', ['current_status' => $locked->currentStatus()->label()])]);
             }
 
             $change($locked);
@@ -214,7 +215,7 @@ class LicenceService
         // Un coach rattaché à un autre club n'est pas « de ce club » ; un arbitre n'a pas de club.
         if (! $assignment || ($role === Role::Coach && $assignment->scope_id !== null && $assignment->scope_id !== $club->id)) {
             throw ValidationException::withMessages([
-                'email' => "Aucun compte « {$role->label()} » disponible avec cette adresse. La fédération crée ces comptes.",
+                'email' => __('Aucun compte « :role » disponible avec cette adresse. La fédération crée ces comptes.', ['role' => $role->label()]),
             ]);
         }
 
@@ -230,7 +231,7 @@ class LicenceService
         };
 
         return $season->fees()->where(['type' => $type, 'active' => true])->value('amount')
-            ?? throw ValidationException::withMessages(['function' => "Le tarif « {$type->label()} » n'est pas encore ouvert pour cette saison."]);
+            ?? throw ValidationException::withMessages(['function' => __('Le tarif « :type » n\'est pas encore ouvert pour cette saison.', ['type' => $type->label()])]);
     }
 
     /** CMR-26-00001 : année de début de saison, puis un compteur protégé par le verrou de la saison. */
@@ -245,6 +246,6 @@ class LicenceService
 
     private function authorize(bool $allowed): void
     {
-        throw_unless($allowed, AuthorizationException::class, "Vous n'avez pas le droit de faire cette action sur cette licence.");
+        throw_unless($allowed, AuthorizationException::class, __('Vous n\'avez pas le droit de faire cette action sur cette licence.'));
     }
 }

@@ -12,10 +12,10 @@ enum ScopeType: string
     public function label(): string
     {
         return match ($this) {
-            self::Federation => 'Fédération',
-            self::Club => 'Club',
-            self::Event => 'Événements désignés',
-            self::Own => 'Son profil',
+            self::Federation => __('Fédération'),
+            self::Club => __('Club'),
+            self::Event => __('Événements désignés'),
+            self::Own => __('Son profil'),
         };
     }
 }

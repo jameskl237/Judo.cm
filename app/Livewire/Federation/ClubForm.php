@@ -64,7 +64,7 @@ class ClubForm extends Component
             ? $clubs->update(Auth::user(), Club::findOrFail($this->clubId), $input, $manager, $this->logo)
             : $clubs->create(Auth::user(), $input, $manager, $this->logo);
 
-        session()->flash('status', $this->clubId ? 'Club enregistré.' : "Club « {$club->name} » créé.");
+        session()->flash('status', $this->clubId ? __('Club enregistré.') : __('Club « :club » créé.', ['club' => $club->name]));
         $this->redirectRoute('clubs', ['club' => $club->id]);
     }
 
@@ -77,6 +77,6 @@ class ClubForm extends Component
             'club' => $club,
             'regions' => $settings->entries(ReferenceList::Regions)
                 ->filter(fn ($region) => $region->active || $region->id === $club?->region_id),
-        ])->title($club ? 'Modifier le club' : 'Nouveau club');
+        ])->title($club ? __('Modifier le club') : __('Nouveau club'));
     }
 }

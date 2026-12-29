@@ -13,7 +13,7 @@ class EnsureAccountIsActive
     {
         if ($request->user() && ! $request->user()->isActive()) {
             if ($request->is('api/*')) {
-                abort(403, "Ce compte n'est pas actif.");
+                abort(403, __('Ce compte n\'est pas actif.'));
             }
 
             Auth::guard('web')->logout();

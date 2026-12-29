@@ -1,4 +1,4 @@
-@props(['options', 'current', 'action' => 'filter', 'label' => 'Filtrer par statut'])
+@props(['options', 'current', 'action' => 'filter', 'label' => __('Filtrer par statut')])
 {{-- options : valeur => [libellé, nombre ou null] --}}
 <div class="mb-4 overflow-x-auto"><div class="inline-flex gap-1 rounded-2xl bg-soft p-1" role="group" aria-label="{{ $label }}">
     @foreach ($options as $value => [$text, $count])

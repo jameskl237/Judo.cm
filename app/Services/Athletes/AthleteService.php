@@ -52,7 +52,7 @@ class AthleteService
         $this->authorize($actor, $athlete);
 
         if (! $club->active) {
-            throw ValidationException::withMessages(['club_id' => 'Ce club est désactivé.']);
+            throw ValidationException::withMessages(['club_id' => __('Ce club est désactivé.')]);
         }
 
         return $this->save($actor, $athlete, $input, $photo);
@@ -93,16 +93,16 @@ class AthleteService
     /** ADM-04 : la fédération relie un compte « Athlète » à sa fiche ; une adresse vide retire le lien. */
     public function linkAccount(User $actor, Athlete $athlete, ?string $email): void
     {
-        throw_unless($this->access->canManageAccounts($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les comptes.");
+        throw_unless($this->access->canManageAccounts($actor), AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les comptes.'));
         $email = Str::lower(trim((string) $email));
         $user = $email === '' ? null : User::where('email', $email)->where('status', '!=', AccountStatus::Disabled)->first();
 
         if ($email !== '' && ! $user?->hasRole(Role::Athlete)) {
-            throw ValidationException::withMessages(['account_email' => 'Aucun compte actif avec le rôle « Athlète » à cette adresse.']);
+            throw ValidationException::withMessages(['account_email' => __('Aucun compte actif avec le rôle « Athlète » à cette adresse.')]);
         }
 
         if ($user && Athlete::where('user_id', $user->id)->whereKeyNot($athlete->id)->exists()) {
-            throw ValidationException::withMessages(['account_email' => 'Ce compte est déjà lié à une autre fiche.']);
+            throw ValidationException::withMessages(['account_email' => __('Ce compte est déjà lié à une autre fiche.')]);
         }
 
         if ($athlete->user_id === $user?->id) {
@@ -222,10 +222,10 @@ class AthleteService
             'guardian_consent' => $person->isMinor() && $guardianChanged ? ['required', 'accepted'] : [],
             'photo' => ['nullable', ...PhotoStorage::RULES],
         ], [
-            'last_name.unique' => 'Un athlète avec ce nom, ce prénom et cette date de naissance existe déjà. Contactez la fédération.',
-            'weight_category_id.in' => "Cette catégorie de poids ne correspond pas à l'âge ou au sexe.",
-            'consent.*' => "Le consentement de l'athlète est obligatoire.",
-            'guardian_consent.*' => "L'accord du parent ou tuteur est obligatoire pour un mineur.",
+            'last_name.unique' => __('Un athlète avec ce nom, ce prénom et cette date de naissance existe déjà. Contactez la fédération.'),
+            'weight_category_id.in' => __('Cette catégorie de poids ne correspond pas à l\'âge ou au sexe.'),
+            'consent.*' => __('Le consentement de l\'athlète est obligatoire.'),
+            'guardian_consent.*' => __('L\'accord du parent ou tuteur est obligatoire pour un mineur.'),
         ])->validate()];
     }
 
@@ -233,7 +233,7 @@ class AthleteService
     {
         throw_unless(
             $this->access->canManageAthletes($actor, $athlete->club_id),
-            AuthorizationException::class, "Vous n'avez pas le droit de gérer les athlètes de ce club.",
+            AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les athlètes de ce club.'),
         );
     }
 }

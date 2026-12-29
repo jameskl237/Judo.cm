@@ -13,7 +13,7 @@ const RETRIES = [300, 800, 1500, 3000, 5000];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('desk', ({ urls, channel, state }) => ({
+    window.Alpine.data('desk', ({ urls, channel, state, texts }) => ({
         ...victory(),
         state,
         error: '',
@@ -127,7 +127,7 @@ document.addEventListener('alpine:init', () => {
                 this.offline = !response || response.status >= 500;
                 if (this.offline) {
                     if (delay === null) {
-                        if (body) this.error = 'Action non enregistrée : le serveur ne répond pas. Vérifiez le réseau, puis recommencez.';
+                        if (body) this.error = texts.offline;
                         return;
                     }
                     await wait(delay);
@@ -135,9 +135,9 @@ document.addEventListener('alpine:init', () => {
                 }
                 const answer = await response.json().catch(() => ({}));
                 if (response.ok) return this.receive(answer.data);
-                if ([401, 419].includes(response.status)) this.error = 'Votre session a expiré : rechargez la page et reconnectez-vous. Le combat reprendra où il en est.';
+                if ([401, 419].includes(response.status)) this.error = texts.expired;
                 else if (body) {
-                    this.error = Object.values(answer.errors ?? {})[0]?.[0] ?? answer.message ?? 'Action refusée.';
+                    this.error = Object.values(answer.errors ?? {})[0]?.[0] ?? answer.message ?? texts.refused;
                     await this.request(urls.state);
                 }
                 return;

@@ -40,6 +40,6 @@ class CallScreen extends Component
 
         return view('competition.call-screen', [
             ...$board, 'event' => $event, 'tatamis' => $only ? array_intersect_key($board['tatamis'], array_flip($only)) : $board['tatamis'],
-        ])->title("Écran d'appel · {$event->title}");
+        ])->title(__('Écran d\'appel · :title', ['title' => $event->title]));
     }
 }

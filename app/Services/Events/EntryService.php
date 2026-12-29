@@ -15,6 +15,7 @@ use App\Models\EventCategory;
 use App\Models\Licence;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Competition\DrawService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
@@ -54,10 +55,10 @@ class EntryService
             'entries.*.user_id' => ['nullable', 'required_unless:entries.*.function,athlete', 'string'],
             'video_consent' => ['required', 'accepted'],
         ], [
-            'entries.required' => 'Choisissez au moins une personne.',
-            'entries.*.athlete_id.required_if' => 'Choisissez un athlète.',
-            'entries.*.user_id.required_unless' => 'Choisissez un coach ou un arbitre.',
-            'video_consent.*' => 'La clause de captation vidéo doit être acceptée.',
+            'entries.required' => __('Choisissez au moins une personne.'),
+            'entries.*.athlete_id.required_if' => __('Choisissez un athlète.'),
+            'entries.*.user_id.required_unless' => __('Choisissez un coach ou un arbitre.'),
+            'video_consent.*' => __('La clause de captation vidéo doit être acceptée.'),
         ])->validate();
 
         return DB::transaction(function () use ($actor, $event, $data) {
@@ -78,7 +79,7 @@ class EntryService
             }
 
             if (Club::whereKey($entries->pluck('club_id')->unique())->where('active', false)->exists()) {
-                $problems[] = 'Ce club est désactivé.';
+                $problems[] = __('Ce club est désactivé.');
             }
 
             if ($problems) {
@@ -96,7 +97,7 @@ class EntryService
 
             // Un engagement à payer n'arrive à la fédération qu'après le paiement.
             if ($count = $entries->where('status', EntryStatus::Pending)->count()) {
-                $this->notifications->toFederation($this->alert($event, $count > 1 ? "$count engagements à valider" : 'Engagement à valider', $event->title));
+                $this->notifications->toFederation($this->alert($event, $count > 1 ? Phrase::of(':count engagements à valider', ['count' => $count]) : Phrase::of('Engagement à valider'), $event->title));
             }
 
             return $entries;
@@ -134,7 +135,7 @@ class EntryService
                 ->where('status', EntryStatus::Pending)->lockForUpdate()->get();
 
             if ($entries->isEmpty()) {
-                throw ValidationException::withMessages(['entries' => 'Choisissez au moins un engagement à valider.']);
+                throw ValidationException::withMessages(['entries' => __('Choisissez au moins un engagement à valider.')]);
             }
 
             $problems = $entries->map(fn (Entry $entry): ?string => ($problem = $this->problem($event, $entry)) ? "{$entry->person_name} : $problem" : null)->filter()->values()->all();
@@ -150,7 +151,7 @@ class EntryService
 
             foreach ($entries->groupBy('club_id') as $clubId => $group) {
                 $this->notifications->toClub((string) $clubId, $this->alert(
-                    $event, $group->count() > 1 ? "{$group->count()} engagements validés" : 'Engagement validé', $event->title,
+                    $event, $group->count() > 1 ? Phrase::of(':count engagements validés', ['count' => $group->count()]) : Phrase::of('Engagement validé'), $event->title,
                 ));
             }
 
@@ -171,7 +172,7 @@ class EntryService
             $this->assertNotDrawn($entry);
             $entry->forceFill(['status' => EntryStatus::Withdrawn, 'withdrawal_reason' => $reason, 'decided_at' => now()])->save();
             $this->audit->record('engagement.refus', $actor, $entry);
-            $this->notifications->toClub($entry->club_id, $this->alert($event, 'Engagement refusé', "{$entry->person_name} · {$reason}"));
+            $this->notifications->toClub($entry->club_id, $this->alert($event, Phrase::of('Engagement refusé'), "{$entry->person_name} · {$reason}"));
         });
     }
 
@@ -189,7 +190,7 @@ class EntryService
             }
 
             if (! $event->entries()->where(['status' => EntryStatus::Validated, 'function' => LicenceFunction::Athlete])->exists()) {
-                throw ValidationException::withMessages(['entries' => "Validez d'abord au moins un athlète."]);
+                throw ValidationException::withMessages(['entries' => __('Validez d\'abord au moins un athlète.')]);
             }
 
             $event->forceFill(['entries_published_at' => now()])->save();
@@ -257,19 +258,19 @@ class EntryService
         $this->authorize($athlete !== null && $this->access->canManageEntries($actor, $athlete->club_id));
 
         if (! $event->type->acceptsAthletes()) {
-            return "{$athlete->full_name} : cet événement ne reçoit que des coachs et des arbitres.";
+            return __(':full_name : cet événement ne reçoit que des coachs et des arbitres.', ['full_name' => $athlete->full_name]);
         }
 
         $entry = $this->entryFor($event, ['athlete_id' => $athlete->id], $entries);
 
         if (! $entry) {
-            return "{$athlete->full_name} : déjà engagé.";
+            return __(':full_name : déjà engagé.', ['full_name' => $athlete->full_name]);
         }
 
         $category = $event->type === EventType::Competition ? $event->categories()->find($row['event_category_id'] ?? null) : null;
 
         if (! $category && $event->type === EventType::Competition) {
-            return "{$athlete->full_name} : choisissez une catégorie.";
+            return __(':full_name : choisissez une catégorie.', ['full_name' => $athlete->full_name]);
         }
 
         $entry->forceFill(['club_id' => $athlete->club_id, 'function' => LicenceFunction::Athlete]);
@@ -290,13 +291,13 @@ class EntryService
 
         // La même réponse pour un inconnu et pour une personne d'un autre club.
         if (! $licence) {
-            return "Aucune licence {$function->label()} valide dans ce club pour cette personne.";
+            return __('Aucune licence :function valide dans ce club pour cette personne.', ['function' => $function->label()]);
         }
 
         $entry = $this->entryFor($event, ['user_id' => $userId, 'function' => $function], $entries);
 
         if (! $entry) {
-            return "{$licence->user->full_name} : déjà engagé.";
+            return __(':full_name : déjà engagé.', ['full_name' => $licence->user->full_name]);
         }
 
         $entry->forceFill(['club_id' => $licence->club_id, 'event_category_id' => null]);
@@ -328,15 +329,15 @@ class EntryService
 
         return $entry->athlete
             ? $this->athleteProblem($event, $entry->athlete, $licensed, $event->type !== EventType::Competition || $entry->category?->accepts($entry->athlete, $event))
-            : ($licensed ? null : "pas de licence valide le jour de l'événement");
+            : ($licensed ? null : __('pas de licence valide le jour de l\'événement'));
     }
 
     private function athleteProblem(Event $event, Athlete $athlete, bool $licensed, bool $categoryFits): ?string
     {
         return match (true) {
-            ! $licensed => "pas de licence valide le jour de l'événement",
-            $event->minGrade && $athlete->grade->position < $event->minGrade->position => "grade minimum : {$event->minGrade->name}",
-            ! $categoryFits => 'aucune catégorie ouverte pour son âge et son sexe, ou catégorie incompatible',
+            ! $licensed => __('pas de licence valide le jour de l\'événement'),
+            $event->minGrade && $athlete->grade->position < $event->minGrade->position => __('grade minimum : :min_grade', ['min_grade' => $event->minGrade->name]),
+            ! $categoryFits => __('aucune catégorie ouverte pour son âge et son sexe, ou catégorie incompatible'),
             default => null,
         };
     }
@@ -353,7 +354,7 @@ class EntryService
         $entry = Entry::lockForUpdate()->findOrFail($entry->id);
 
         if (! in_array($entry->status, $from, true)) {
-            throw ValidationException::withMessages(['entries' => "Cet engagement est « {$entry->status->label()} » : l'action n'est plus possible."]);
+            throw ValidationException::withMessages(['entries' => __('Cet engagement est « :status » : l\'action n\'est plus possible.', ['status' => $entry->status->label()])]);
         }
 
         return $entry;
@@ -370,24 +371,24 @@ class EntryService
     private function assertOpen(Event $event): void
     {
         if (! $event->acceptsEntries()) {
-            throw ValidationException::withMessages(['entries' => 'Les engagements de cet événement sont fermés.']);
+            throw ValidationException::withMessages(['entries' => __('Les engagements de cet événement sont fermés.')]);
         }
     }
 
     private function assertRunning(Event $event): void
     {
         if ($event->status !== EventStatus::Published || $event->isOver()) {
-            throw ValidationException::withMessages(['entries' => "L'événement n'est pas publié, ou il est annulé ou terminé."]);
+            throw ValidationException::withMessages(['entries' => __('L\'événement n\'est pas publié, ou il est annulé ou terminé.')]);
         }
     }
 
-    private function alert(Event $event, string $title, string $body): InAppNotification
+    private function alert(Event $event, string|Phrase $title, string|Phrase $body): InAppNotification
     {
         return new InAppNotification($title, $body, 'calendar', route('events.show', $event, absolute: false));
     }
 
     private function authorize(bool $allowed): void
     {
-        throw_unless($allowed, AuthorizationException::class, "Vous n'avez pas le droit de faire cette action sur cet engagement.");
+        throw_unless($allowed, AuthorizationException::class, __('Vous n\'avez pas le droit de faire cette action sur cet engagement.'));
     }
 }

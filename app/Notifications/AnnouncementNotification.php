@@ -12,7 +12,7 @@ class AnnouncementNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public string $title, public string $body)
+    public function __construct(public string|Phrase $title, public string|Phrase $body)
     {
         $this->afterCommit();
     }
@@ -26,10 +26,16 @@ class AnnouncementNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject($this->title)
-            ->greeting("Bonjour {$notifiable->full_name},")
-            ->lines(preg_split('/\R+/', $this->body))
-            ->action('Ouvrir Judo.cm', route('notifications'))
-            ->salutation('La fédération camerounaise de judo');
+            ->subject($this->text($this->title))
+            ->greeting(__('Bonjour :full_name,', ['full_name' => $notifiable->full_name]))
+            ->lines(preg_split('/\R+/', $this->text($this->body)))
+            ->action(__('Ouvrir Judo.cm'), route('notifications'))
+            ->salutation(__('La fédération camerounaise de judo'));
+    }
+
+    /** Un rappel suit la langue du compte ; une annonce reste telle qu'elle est écrite. */
+    private function text(string|Phrase $text): string
+    {
+        return $text instanceof Phrase ? $text->translated() : $text;
     }
 }

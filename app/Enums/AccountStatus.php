@@ -11,9 +11,9 @@ enum AccountStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Invited => 'Invitation envoyée',
-            self::Active => 'Actif',
-            self::Disabled => 'Désactivé',
+            self::Invited => __('Invitation envoyée'),
+            self::Active => __('Actif'),
+            self::Disabled => __('Désactivé'),
         };
     }
 }

@@ -18,7 +18,7 @@ class VerifyLicence extends Component
 
     public function check(): void
     {
-        $this->validate(['number' => ['required', 'string', 'max:20']], attributes: ['number' => 'numéro de licence']);
+        $this->validate(['number' => ['required', 'string', 'max:20']], attributes: ['number' => __('numéro de licence')]);
         $this->checked = Str::upper(trim($this->number));
     }
 

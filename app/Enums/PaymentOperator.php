@@ -9,6 +9,6 @@ enum PaymentOperator: string
 
     public function label(): string
     {
-        return $this === self::Mtn ? 'MTN Mobile Money' : 'Orange Money';
+        return $this === self::Mtn ? __('MTN Mobile Money') : __('Orange Money');
     }
 }

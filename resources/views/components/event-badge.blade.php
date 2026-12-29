@@ -16,7 +16,7 @@
         <div class="w-full"><p class="line-clamp-2 text-2xl leading-tight font-extrabold break-words">{{ $badge->person->full_name }}</p>
             <p class="truncate text-sm text-muted">{{ $badge->structure }}</p>
             @if ($badge->detail) <p class="truncate font-bold">{{ $badge->detail }}</p> @endif</div>
-        <div role="img" aria-label="QR code de vérification du badge" class="[&>svg]:size-[34mm]">{!! $qrCode !!}</div>
+        <div role="img" aria-label="{{ __('QR code de vérification du badge') }}" class="[&>svg]:size-[34mm]">{!! $qrCode !!}</div>
     </div>
     <footer class="{{ $badge->kind->color() }} py-[3mm] text-xl font-extrabold tracking-[.2em] uppercase">{{ $badge->kind->label() }}</footer>
 </article>

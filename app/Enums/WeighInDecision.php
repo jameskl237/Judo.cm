@@ -14,10 +14,10 @@ enum WeighInDecision: string
     public function label(): string
     {
         return match ($this) {
-            self::Compliant => 'Conforme',
-            self::MovedUp => 'Surclassement',
-            self::MovedDown => 'Sous-classement',
-            self::Refused => 'Refusé : hors catégorie',
+            self::Compliant => __('Conforme'),
+            self::MovedUp => __('Surclassement'),
+            self::MovedDown => __('Sous-classement'),
+            self::Refused => __('Refusé : hors catégorie'),
         };
     }
 }

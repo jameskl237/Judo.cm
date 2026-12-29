@@ -63,21 +63,21 @@ class Settings extends Component
     {
         $season = $settings->prepareNextSeason(Auth::user());
         $this->selectSeason($season->id);
-        session()->flash('status', "Saison {$season->name} préparée avec les tarifs de la précédente.");
+        session()->flash('status', __('Saison :season préparée avec les tarifs de la précédente.', ['season' => $season->name]));
     }
 
     public function saveSeason(SettingsService $settings): void
     {
         $this->resetErrorBag();
         $settings->updateSeason(Auth::user(), Season::findOrFail($this->seasonId), $this->only(['starts_on', 'ends_on']));
-        session()->flash('status', 'Dates de la saison enregistrées.');
+        session()->flash('status', __('Dates de la saison enregistrées.'));
     }
 
     public function saveFees(SettingsService $settings): void
     {
         $this->resetErrorBag();
         $settings->updateFees(Auth::user(), Season::findOrFail($this->seasonId), $this->fees);
-        session()->flash('status', 'Tarifs enregistrés.');
+        session()->flash('status', __('Tarifs enregistrés.'));
     }
 
     public function addRow(): void
@@ -106,7 +106,7 @@ class Settings extends Component
         $list = ReferenceList::from($this->section);
         $settings->saveEntries(Auth::user(), $list, $this->rows);
         $this->loadRows($settings, $list);
-        session()->flash('status', $list->label().' : changements enregistrés.');
+        session()->flash('status', __(':list : changements enregistrés.', ['list' => $list->label()]));
     }
 
     public function render(SettingsService $settings): View

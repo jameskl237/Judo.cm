@@ -18,6 +18,7 @@ use App\Models\EventCategory;
 use App\Models\Region;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -56,7 +57,7 @@ class DrawService
             'seeds' => ['required', Rule::in([0, 4, 8])],
             'separate_clubs' => ['required', 'boolean'],
             'separate_regions' => ['required', 'boolean'],
-        ], ['groups_max.gt' => 'Ce nombre doit dépasser celui de la poule unique.'])->validate();
+        ], ['groups_max.gt' => __('Ce nombre doit dépasser celui de la poule unique.')])->validate();
 
         return DB::transaction(function () use ($actor, $event, $data) {
             $event = $this->lock($event);
@@ -92,11 +93,11 @@ class DrawService
 
         return DB::transaction(function () use ($actor, $event, $categoryId, $input) {
             $event = $this->lock($event);
-            $category = $event->categories()->find($categoryId) ?? throw ValidationException::withMessages(['draw' => 'Choisissez une catégorie de cette compétition.']);
+            $category = $event->categories()->find($categoryId) ?? throw ValidationException::withMessages(['draw' => __('Choisissez une catégorie de cette compétition.')]);
             $current = $this->current($category);
 
             if ($current?->status === DrawStatus::Published) {
-                throw ValidationException::withMessages(['draw' => 'Ce tirage est publié. Retirez-le avec un motif avant de le refaire.']);
+                throw ValidationException::withMessages(['draw' => __('Ce tirage est publié. Retirez-le avec un motif avant de le refaire.')]);
             }
 
             $entries = $this->eligible($event)->where('event_category_id', $category->id)->with('club')->orderBy('id')->get();
@@ -124,7 +125,7 @@ class DrawService
                 $contest->save();
             }
 
-            $this->audit->record('tirage.generation', $actor, $draw, ['categorie' => $category->label, 'engages' => count($entrants), 'graine' => $seed]);
+            $this->audit->record('tirage.generation', $actor, $draw, ['categorie' => Phrase::french(fn (): string => $category->label), 'engages' => count($entrants), 'graine' => $seed]);
 
             return $draw;
         });
@@ -141,7 +142,7 @@ class DrawService
                 ->diff(Draw::current()->where('event_id', $event->id)->pluck('event_category_id'));
 
             if ($missing->isEmpty()) {
-                throw ValidationException::withMessages(['draw' => 'Aucune catégorie avec des athlètes pesés n\'attend un tirage.']);
+                throw ValidationException::withMessages(['draw' => __('Aucune catégorie avec des athlètes pesés n\'attend un tirage.')]);
             }
 
             $missing->each(fn (string $categoryId) => $this->generate($actor, $event, $categoryId));
@@ -160,17 +161,17 @@ class DrawService
             $draw = Draw::with(['category', 'contests'])->lockForUpdate()->find($draw->id);
 
             if ($draw?->status !== DrawStatus::Draft) {
-                throw ValidationException::withMessages(['draw' => 'Seul le dernier brouillon se publie. Rechargez la page.']);
+                throw ValidationException::withMessages(['draw' => __('Seul le dernier brouillon se publie. Rechargez la page.')]);
             }
 
             if ($this->isOutdated($draw)) {
-                throw ValidationException::withMessages(['draw' => 'La liste des athlètes pesés a changé depuis ce tirage : relancez-le.']);
+                throw ValidationException::withMessages(['draw' => __('La liste des athlètes pesés a changé depuis ce tirage : relancez-le.')]);
             }
 
             $draw->forceFill(['status' => DrawStatus::Published, 'published_by_id' => $actor->id, 'published_at' => now(), 'fingerprint' => $this->fingerprint($draw)])->save();
             $event->forceFill(['contests_planned_at' => null])->save();
-            $this->audit->record('tirage.publication', $actor, $draw, ['categorie' => $draw->category->label, 'graine' => $draw->seed, 'empreinte' => $draw->fingerprint]);
-            $this->notify($event, $draw, 'Tirage publié', "{$draw->category->label} · {$event->title}");
+            $this->audit->record('tirage.publication', $actor, $draw, ['categorie' => Phrase::french(fn (): string => $draw->category->label), 'graine' => $draw->seed, 'empreinte' => $draw->fingerprint]);
+            $this->notify($event, $draw, Phrase::of('Tirage publié'), $draw->category->phrase(' · '.$event->title));
 
             return $draw;
         });
@@ -188,17 +189,17 @@ class DrawService
             $draw = Draw::with('category')->lockForUpdate()->find($draw->id);
 
             if ($draw?->status !== DrawStatus::Published) {
-                throw ValidationException::withMessages(['reason' => 'Ce tirage n\'est pas publié.']);
+                throw ValidationException::withMessages(['reason' => __('Ce tirage n\'est pas publié.')]);
             }
 
             if ($draw->contests()->whereNotNull('called_at')->exists()) {
-                throw ValidationException::withMessages(['reason' => 'Des combats de cette catégorie sont déjà appelés : son tirage ne se retire plus.']);
+                throw ValidationException::withMessages(['reason' => __('Des combats de cette catégorie sont déjà appelés : son tirage ne se retire plus.')]);
             }
 
             $draw->forceFill(['status' => DrawStatus::Withdrawn, 'withdrawn_by_id' => $actor->id, 'withdrawn_at' => now(), 'withdrawal_reason' => $reason])->save();
             $event->forceFill(['contests_planned_at' => null])->save();
-            $this->audit->record('tirage.retrait', $actor, $draw, ['categorie' => $draw->category->label, 'motif' => $reason]);
-            $this->notify($event, $draw, 'Tirage retiré', "{$draw->category->label} · {$reason}");
+            $this->audit->record('tirage.retrait', $actor, $draw, ['categorie' => Phrase::french(fn (): string => $draw->category->label), 'motif' => $reason]);
+            $this->notify($event, $draw, Phrase::of('Tirage retiré'), $draw->category->phrase(' · '.$reason));
         });
     }
 
@@ -248,7 +249,7 @@ class DrawService
         $draw = Draw::published()->with('category')->whereIn('event_category_id', array_filter($categoryIds))->first();
 
         if ($draw) {
-            throw ValidationException::withMessages([$field => "Le tirage {$draw->category->label} est publié : la fédération doit d'abord le retirer, avec un motif."]);
+            throw ValidationException::withMessages([$field => __('Le tirage :category est publié : la fédération doit d\'abord le retirer, avec un motif.', ['category' => $draw->category->label])]);
         }
     }
 
@@ -262,8 +263,8 @@ class DrawService
         $count = count($entryIds);
 
         if ($count === 0 || $count > DrawEngine::MAX_ENTRANTS) {
-            throw ValidationException::withMessages(['draw' => $count === 0 ? 'Aucun athlète validé et pesé dans cette catégorie.'
-                : 'Un tirage reçoit '.DrawEngine::MAX_ENTRANTS.' athlètes au plus.']);
+            throw ValidationException::withMessages(['draw' => $count === 0 ? __('Aucun athlète validé et pesé dans cette catégorie.')
+                : __('Un tirage reçoit :max_entrants athlètes au plus.', ['max_entrants' => DrawEngine::MAX_ENTRANTS])]);
         }
 
         $data = Validator::make($input, [
@@ -271,14 +272,14 @@ class DrawService
             'seeds' => ['nullable', 'array', 'list', "max:$maxSeeds"],
             'seeds.*' => ['string', 'distinct', Rule::in($entryIds)],
         ], [
-            'seeds.max' => $maxSeeds ? "Cette compétition a $maxSeeds têtes de série au plus." : 'Cette compétition n\'a pas de tête de série.',
-            'seeds.*.in' => 'Une tête de série n\'est plus dans cette catégorie, ou n\'est pas pesée.', 'seeds.*.distinct' => 'Un athlète est deux fois tête de série.',
+            'seeds.max' => $maxSeeds ? __('Cette compétition a :max_seeds têtes de série au plus.', ['max_seeds' => $maxSeeds]) : __('Cette compétition n\'a pas de tête de série.'),
+            'seeds.*.in' => __('Une tête de série n\'est plus dans cette catégorie, ou n\'est pas pesée.'), 'seeds.*.distinct' => __('Un athlète est deux fois tête de série.'),
         ])->validate();
         $format = DrawFormat::tryFrom($data['format'] ?? '');
 
         if ($format && ($count < $format->minimum() || ($format === DrawFormat::Pool && $count > self::POOL_LIMIT))) {
-            throw ValidationException::withMessages(['format' => $count < $format->minimum() ? "« {$format->label()} » demande au moins {$format->minimum()} athlètes."
-                : 'Une poule unique reçoit '.self::POOL_LIMIT.' athlètes au plus.']);
+            throw ValidationException::withMessages(['format' => $count < $format->minimum() ? __('« :format » demande au moins :minimum athlètes.', ['format' => $format->label(), 'minimum' => $format->minimum()])
+                : __('Une poule unique reçoit :pool_limit athlètes au plus.', ['pool_limit' => self::POOL_LIMIT])]);
         }
 
         return [$format?->value, array_map(fn (int $rank): int => $rank + 1, array_flip($data['seeds'] ?? []))];
@@ -290,11 +291,11 @@ class DrawService
         $names = ['club' => Club::findMany(array_column($clashes, 'id'))->pluck('name', 'id'), 'region' => Region::findMany(array_column($clashes, 'id'))->pluck('name', 'id')];
 
         return array_map(function (array $clash) use ($names): string {
-            $who = $clash['type'] === 'club' ? $names['club'][$clash['id']] : "Région {$names['region'][$clash['id']]}";
-            $when = $clash['round'] === null ? 'sont dans la même poule'
-                : 'peuvent se rencontrer dès les '.Str::lcfirst(Contest::roundName($clash['round']));
+            $who = $clash['type'] === 'club' ? $names['club'][$clash['id']] : __('Région :region', ['region' => $names['region'][$clash['id']]]);
+            $when = $clash['round'] === null ? __('sont dans la même poule')
+                : __('peuvent se rencontrer dès les :lcfirst', ['lcfirst' => Str::lcfirst(Contest::roundName($clash['round']))]);
 
-            return "{$who} ({$clash['count']} engagés) : deux athlètes {$when}.";
+            return __(':who (:count engagés) : deux athlètes :when.', ['who' => $who, 'count' => $clash['count'], 'when' => $when]);
         }, $clashes);
     }
 
@@ -325,7 +326,7 @@ class DrawService
         return $rows;
     }
 
-    private function notify(Event $event, Draw $draw, string $title, string $body): void
+    private function notify(Event $event, Draw $draw, string|Phrase $title, string|Phrase $body): void
     {
         $url = route('calendar.draws', ['event' => $event, 'categorie' => $draw->event_category_id], absolute: false);
 
@@ -339,7 +340,7 @@ class DrawService
         $event = Event::lockForUpdate()->findOrFail($event->id);
 
         if (! self::isOpen($event)) {
-            throw ValidationException::withMessages(['draw' => 'Les tirages concernent une compétition publiée, ni annulée ni terminée.']);
+            throw ValidationException::withMessages(['draw' => __('Les tirages concernent une compétition publiée, ni annulée ni terminée.')]);
         }
 
         return $event;
@@ -347,6 +348,6 @@ class DrawService
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canManageDraws($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les tirages.");
+        throw_unless($this->access->canManageDraws($actor), AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les tirages.'));
     }
 }

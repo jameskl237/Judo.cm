@@ -59,7 +59,7 @@ class EntryFee extends Model implements Payable
 
     public function paymentLabel(): string
     {
-        return "Engagement · {$this->event->title} · {$this->holder_name}";
+        return __('Engagement · :title · :holder_name', ['title' => $this->event->title, 'holder_name' => $this->holder_name]);
     }
 
     public function payerClubId(): ?string

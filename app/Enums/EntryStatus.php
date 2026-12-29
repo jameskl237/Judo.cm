@@ -18,12 +18,12 @@ enum EntryStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Unpaid => 'Paiement attendu',
-            self::Pending => 'À valider',
-            self::Validated => 'Validé',
-            self::Withdrawn => 'Retiré',
-            self::AwaitingPayment => 'Supplément à payer',
-            self::Disqualified => 'Disqualifié',
+            self::Unpaid => __('Paiement attendu'),
+            self::Pending => __('À valider'),
+            self::Validated => __('Validé'),
+            self::Withdrawn => __('Retiré'),
+            self::AwaitingPayment => __('Supplément à payer'),
+            self::Disqualified => __('Disqualifié'),
         };
     }
 }

@@ -9,11 +9,11 @@ enum Sex: string
 
     public function label(): string
     {
-        return $this === self::Male ? 'Hommes' : 'Femmes';
+        return $this === self::Male ? __('Hommes') : __('Femmes');
     }
 
     public function personLabel(): string
     {
-        return $this === self::Male ? 'Homme' : 'Femme';
+        return $this === self::Male ? __('Homme') : __('Femme');
     }
 }

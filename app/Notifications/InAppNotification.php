@@ -9,8 +9,8 @@ class InAppNotification extends Notification
 {
     /** @param string|null $url adresse interne, sans le domaine */
     public function __construct(
-        public string $title,
-        public string $body,
+        public string|Phrase $title,
+        public string|Phrase $body,
         public string $icon = 'bell',
         public ?string $url = null,
         public ?string $announcementId = null,
@@ -22,12 +22,13 @@ class InAppNotification extends Notification
         return ['database'];
     }
 
-    /** @return array<string, string|null> */
+    /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => $this->title, 'body' => $this->body, 'icon' => $this->icon,
+            'title' => (string) $this->title, 'body' => (string) $this->body, 'icon' => $this->icon,
             'url' => $this->url, 'announcement_id' => $this->announcementId,
+            'phrases' => array_map(fn (Phrase $text): array => $text->toArray(), array_filter(['title' => $this->title, 'body' => $this->body], fn (string|Phrase $text): bool => $text instanceof Phrase)),
         ];
     }
 }

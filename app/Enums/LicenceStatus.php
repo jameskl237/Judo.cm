@@ -14,11 +14,11 @@ enum LicenceStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Requested => 'Paiement attendu',
-            self::Paid => 'À valider',
-            self::Validated => 'Validée',
-            self::Refused => 'Refusée',
-            self::Expired => 'Expirée',
+            self::Requested => __('Paiement attendu'),
+            self::Paid => __('À valider'),
+            self::Validated => __('Validée'),
+            self::Refused => __('Refusée'),
+            self::Expired => __('Expirée'),
         };
     }
 }

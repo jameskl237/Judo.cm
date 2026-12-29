@@ -51,21 +51,21 @@ class PaymentService
 
             if ($idempotencyKey !== null && $same = Payment::firstWhere(['payer_id' => $payer->id, 'idempotency_key' => $idempotencyKey])) {
                 if (! $same->payable()->is($locked)) {
-                    throw ValidationException::withMessages(['idempotency_key' => 'Cette clé a déjà servi pour un autre paiement.']);
+                    throw ValidationException::withMessages(['idempotency_key' => __('Cette clé a déjà servi pour un autre paiement.')]);
                 }
 
                 return [$same, false];
             }
 
             if (! $locked->awaitsPayment()) {
-                throw ValidationException::withMessages(['payment' => "Aucun paiement n'est attendu."]);
+                throw ValidationException::withMessages(['payment' => __('Aucun paiement n\'est attendu.')]);
             }
 
             $pending = Payment::whereMorphedTo('payable', $locked)->where('status', PaymentStatus::Pending)->get()
                 ->contains(fn (Payment $payment): bool => $payment->isWaiting());
 
             if ($pending) {
-                throw ValidationException::withMessages(['payment' => 'Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.']);
+                throw ValidationException::withMessages(['payment' => __('Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.')]);
             }
 
             $payment = new Payment(['amount' => $locked->paymentAmount(), 'operator' => $data['operator']]);
@@ -90,7 +90,7 @@ class PaymentService
             report($e);
             $payment->forceFill(['status' => PaymentStatus::Failed])->save();
 
-            throw ValidationException::withMessages(['payment' => "L'opérateur ne répond pas. Réessayez dans quelques minutes."]);
+            throw ValidationException::withMessages(['payment' => __('L\'opérateur ne répond pas. Réessayez dans quelques minutes.')]);
         }
 
         return $payment;
@@ -100,7 +100,7 @@ class PaymentService
     public function handleCallback(Request $request): void
     {
         $notification = $this->gateway()->verify($request)
-            ?? throw new AuthorizationException('Signature invalide.');
+            ?? throw new AuthorizationException(__('Signature invalide.'));
 
         // Un seul numéro de reçu à la fois.
         Cache::lock('payment-receipts', 10)->block(5, fn () => DB::transaction(function () use ($notification) {

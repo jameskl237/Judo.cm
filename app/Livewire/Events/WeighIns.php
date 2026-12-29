@@ -98,7 +98,7 @@ class WeighIns extends Component
             throw $e;
         }
 
-        session()->flash('status', "{$entry->person_name} : {$weighIn->decision->label()}".($weighIn->fee_amount ? ', en attente du paiement des frais.' : '.'));
+        session()->flash('status', "{$entry->person_name} : {$weighIn->decision->label()}".($weighIn->fee_amount ? __(', en attente du paiement des frais.') : '.'));
         $this->reset('selectedId', 'weight', 'deciding');
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Sex;
+use App\Notifications\Phrase;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -43,21 +44,30 @@ class EventCategory extends Model
     public function range(): string
     {
         return match (true) {
-            $this->is_over => "plus de {$this->limit_kg} kg",
-            $this->over_kg === null => "jusqu'à {$this->limit_kg} kg",
-            default => "plus de {$this->over_kg} à {$this->limit_kg} kg",
+            $this->is_over => __('plus de :limit_kg kg', ['limit_kg' => $this->limit_kg]),
+            $this->over_kg === null => __('jusqu\'à :limit_kg kg', ['limit_kg' => $this->limit_kg]),
+            default => __('plus de :over_kg à :limit_kg kg', ['over_kg' => $this->over_kg, 'limit_kg' => $this->limit_kg]),
         };
     }
 
     /** « Hommes −73 kg », pour les écrans de salle. */
     public function weightLabel(): string
     {
-        return ($this->sex === Sex::Male ? 'Hommes' : 'Femmes').' '.($this->is_over ? '+' : '−').$this->limit_kg.' kg';
+        return ($this->sex === Sex::Male ? __('Hommes') : __('Femmes')).' '.($this->is_over ? '+' : '−').$this->limit_kg.' kg';
+    }
+
+    /** Pour une alerte : chacun lit la catégorie dans sa langue. */
+    public function phrase(string $suffix = ''): Phrase
+    {
+        return Phrase::of(':age · :sex :weight kg:suffix', [
+            'age' => Phrase::of($this->age_name), 'sex' => Phrase::of($this->sex === Sex::Male ? 'H' : 'F'),
+            'weight' => ($this->is_over ? '+' : '−').$this->limit_kg, 'suffix' => $suffix,
+        ]);
     }
 
     /** « Seniors · H −73 kg » @return Attribute<string, never> */
     protected function label(): Attribute
     {
-        return Attribute::get(fn (): string => $this->age_name.' · '.($this->sex === Sex::Male ? 'H' : 'F').' '.($this->is_over ? '+' : '−').$this->limit_kg.' kg');
+        return Attribute::get(fn (): string => __($this->age_name).' · '.($this->sex === Sex::Male ? __('H') : __('F')).' '.($this->is_over ? '+' : '−').$this->limit_kg.' kg');
     }
 }

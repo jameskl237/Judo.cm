@@ -35,6 +35,6 @@ class PublicDraws extends Component
 
         return view('competition.public-draws', [
             'event' => $event, 'published' => $published, 'draw' => $draw?->load(DrawResource::RELATIONS), 'shown' => $draw->event_category_id ?? '',
-        ])->title("Tirages · {$event->title}");
+        ])->title(__('Tirages · :title', ['title' => $event->title]));
     }
 }

@@ -41,14 +41,14 @@ class EventStaff extends Component
         $this->resetErrorBag();
         $designations->designate(Auth::user(), Event::findOrFail($this->eventId), $this->only(['role', 'user_id', 'position']));
         $this->reset('user_id', 'position');
-        session()->flash('status', 'Désignation enregistrée.');
+        session()->flash('status', __('Désignation enregistrée.'));
     }
 
     public function remove(string $id, DesignationService $designations): void
     {
         $this->resetErrorBag();
         $designations->remove(Auth::user(), Event::findOrFail($this->eventId), $id);
-        session()->flash('status', 'Désignation retirée.');
+        session()->flash('status', __('Désignation retirée.'));
     }
 
     public function render(DesignationService $designations): View

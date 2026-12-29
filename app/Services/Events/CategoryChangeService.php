@@ -12,6 +12,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -43,13 +44,13 @@ class CategoryChangeService
         $data = Validator::make($input, [
             'accepted' => ['required', 'boolean'],
             'fee' => ['nullable', 'required_if_accepted:accepted', 'integer', 'between:100,1000000'],
-        ], ['fee.required_if_accepted' => 'Indiquez le montant des frais.'])->validate();
+        ], ['fee.required_if_accepted' => __('Indiquez le montant des frais.')])->validate();
 
         return DB::transaction(function () use ($actor, $event, $data) {
             $event = Event::lockForUpdate()->findOrFail($event->id);
 
             if ($event->type !== EventType::Competition || $event->status === EventStatus::Cancelled || $event->isOver()) {
-                throw ValidationException::withMessages(['accepted' => 'Ce réglage concerne une compétition qui n\'est ni annulée ni terminée.']);
+                throw ValidationException::withMessages(['accepted' => __('Ce réglage concerne une compétition qui n\'est ni annulée ni terminée.')]);
             }
 
             $fee = filter_var($data['accepted'], FILTER_VALIDATE_BOOLEAN) ? (int) $data['fee'] : null;
@@ -84,19 +85,19 @@ class CategoryChangeService
             if ($event->status !== EventStatus::Published || $entry->status !== EntryStatus::AwaitingPayment || $current?->category === null
                 || Draw::published()->where('event_category_id', $current->event_category_id)->exists()) {
                 $this->audit->record('pesee.paiement_a_rembourser', null, $entry);
-                $this->notifications->toFederation($this->alert($event, 'Frais à rembourser', "{$entry->person_name} · {$event->title}"));
+                $this->notifications->toFederation($this->alert($event, Phrase::of('Frais à rembourser'), "{$entry->person_name} · {$event->title}"));
 
                 return;
             }
 
             $entry->category()->associate($current->category);
             $entry->forceFill(['status' => EntryStatus::Validated])->save();
-            $this->audit->record('pesee.frais_payes', null, $entry, ['apres' => $current->category->label]);
-            $this->notifications->toClub($entry->club_id, $this->alert($event, "{$current->decision->label()} confirmé", "{$entry->person_name} · {$current->category->label} · {$event->title}"));
+            $this->audit->record('pesee.frais_payes', null, $entry, ['apres' => Phrase::french(fn (): string => $current->category->label)]);
+            $this->notifications->toClub($entry->club_id, $this->alert($event, Phrase::of(':decision confirmé', ['decision' => Phrase::label($current->decision)]), Phrase::of(':person · :category · :event', ['person' => $entry->person_name, 'category' => $current->category->phrase(), 'event' => $event->title])));
         });
     }
 
-    private function alert(Event $event, string $title, string $body): InAppNotification
+    private function alert(Event $event, string|Phrase $title, string|Phrase $body): InAppNotification
     {
         return new InAppNotification($title, $body, 'calendar', route('events.show', $event, absolute: false));
     }

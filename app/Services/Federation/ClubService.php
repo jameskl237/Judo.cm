@@ -154,6 +154,6 @@ class ClubService
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canManageClubs($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les clubs.");
+        throw_unless($this->access->canManageClubs($actor), AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les clubs.'));
     }
 }

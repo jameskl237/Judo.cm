@@ -32,7 +32,7 @@ readonly class Badge
         return new self(
             'e-'.$entry->id, $event, BadgeKind::from($entry->function->value), $entry->athlete ?? $entry->user, $entry->category?->label,
             $entry->club->name.' · '.$entry->club->region->name,
-            self::eventProblem($event) ?? ($accredited ? self::accountProblem($entry->user) : 'Engagement '.mb_strtolower($entry->status->label())),
+            self::eventProblem($event) ?? ($accredited ? self::accountProblem($entry->user) : __('Engagement :status', ['status' => mb_strtolower($entry->status->label())])),
         );
     }
 
@@ -40,7 +40,7 @@ readonly class Badge
     {
         return new self(
             'd-'.$designation->id, $event, $designation->role === Role::Referee ? BadgeKind::Referee : BadgeKind::Official, $designation->user,
-            $designation->position, 'Fédération', self::eventProblem($event) ?? self::accountProblem($designation->user),
+            $designation->position, __('Fédération'), self::eventProblem($event) ?? self::accountProblem($designation->user),
         );
     }
 
@@ -58,15 +58,15 @@ readonly class Badge
     private static function eventProblem(Event $event): ?string
     {
         return match (true) {
-            $event->status === EventStatus::Cancelled => 'Événement annulé',
-            $event->status !== EventStatus::Published => 'Événement non publié',
-            $event->isOver() => 'Événement terminé',
+            $event->status === EventStatus::Cancelled => __('Événement annulé'),
+            $event->status !== EventStatus::Published => __('Événement non publié'),
+            $event->isOver() => __('Événement terminé'),
             default => null,
         };
     }
 
     private static function accountProblem(?User $user): ?string
     {
-        return $user === null || $user->isActive() ? null : 'Compte désactivé';
+        return $user === null || $user->isActive() ? null : __('Compte désactivé');
     }
 }

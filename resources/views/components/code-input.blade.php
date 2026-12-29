@@ -1,4 +1,4 @@
-@props(['name' => 'code', 'label' => 'Code à 6 chiffres'])
+@props(['name' => 'code', 'label' => __('Code à 6 chiffres')])
 {{-- Un seul vrai champ, invisible, posé sur six cases : le collage et le remplissage automatique fonctionnent. --}}
 <div x-data="{ code: $wire.entangle('{{ $name }}'), focused: false }">
     <label for="{{ $name }}" class="sr-only">{{ $label }}</label>

@@ -31,11 +31,11 @@ class InvitationNotification extends Notification implements ShouldBeEncrypted, 
         $roles = implode(', ', array_map(fn (Role $role) => $role->label(), $notifiable->roles()));
 
         return (new MailMessage)
-            ->subject('Bienvenue sur Judo.cm')
-            ->greeting("Bonjour {$notifiable->full_name},")
-            ->line("La fédération vous donne accès à un compte **{$roles}**. Choisissez votre mot de passe pour l'utiliser.")
-            ->action('Activer mon compte', $this->url)
-            ->line('Lien valable '.AccountService::INVITATION_HOURS.' heures.')
-            ->salutation("L'équipe Judo.cm");
+            ->subject(__('Bienvenue sur Judo.cm'))
+            ->greeting(__('Bonjour :full_name,', ['full_name' => $notifiable->full_name]))
+            ->line(__('La fédération vous donne accès à un compte **:roles**. Choisissez votre mot de passe pour l\'utiliser.', ['roles' => $roles]))
+            ->action(__('Activer mon compte'), $this->url)
+            ->line(__('Lien valable :invitation_hours heures.', ['invitation_hours' => AccountService::INVITATION_HOURS]))
+            ->salutation(__('L\'équipe Judo.cm'));
     }
 }

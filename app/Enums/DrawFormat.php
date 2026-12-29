@@ -14,10 +14,10 @@ enum DrawFormat: string
     public function label(): string
     {
         return match ($this) {
-            self::Walkover => 'Vainqueur sans combat',
-            self::Pool => 'Poule unique',
-            self::Groups => 'Poules puis tableau',
-            self::Elimination => 'Élimination directe avec repêchage',
+            self::Walkover => __('Vainqueur sans combat'),
+            self::Pool => __('Poule unique'),
+            self::Groups => __('Poules puis tableau'),
+            self::Elimination => __('Élimination directe avec repêchage'),
         };
     }
 

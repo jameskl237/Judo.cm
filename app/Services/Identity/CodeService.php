@@ -58,7 +58,7 @@ class CodeService
             || ! hash_equals($challenge->code_hash, $this->hash($code))
             || ! $challenge->user->isActive()
             || ! $usable()->update(['consumed_at' => now()])) {
-            throw ValidationException::withMessages(['code' => 'Ce code est incorrect ou a expiré.']);
+            throw ValidationException::withMessages(['code' => __('Ce code est incorrect ou a expiré.')]);
         }
 
         array_map(RateLimiter::clear(...), $this->limiterKeys($challenge->user, $purpose));

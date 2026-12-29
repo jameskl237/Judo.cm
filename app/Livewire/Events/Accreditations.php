@@ -53,7 +53,7 @@ class Accreditations extends Component
     {
         $this->resetErrorBag();
         $count = $accreditations->remind(Auth::user(), Event::findOrFail($this->eventId));
-        session()->flash('status', $count > 1 ? "Relance envoyée pour {$count} photos." : 'Relance envoyée pour une photo.');
+        session()->flash('status', $count > 1 ? __('Relance envoyée pour :count photos.', ['count' => $count]) : __('Relance envoyée pour une photo.'));
     }
 
     public function render(AccreditationService $accreditations): View
@@ -70,7 +70,7 @@ class Accreditations extends Component
             'badges' => $shown,
             'total' => $badges->count(),
             'ready' => $badges->filter->hasPhoto()->count(),
-            'kinds' => collect(BadgeKind::cases())->mapWithKeys(fn (BadgeKind $kind) => [$kind->value => [$kind->label().'s', $badges->where('kind', $kind)->count()]]),
+            'kinds' => collect(BadgeKind::cases())->mapWithKeys(fn (BadgeKind $kind) => [$kind->value => [$kind->plural(), $badges->where('kind', $kind)->count()]]),
             'current' => $current,
             'qrCode' => $current ? $accreditations->qrCode($current) : null,
         ]);

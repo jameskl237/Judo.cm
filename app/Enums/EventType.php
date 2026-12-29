@@ -24,10 +24,10 @@ enum EventType: string
     public function label(): string
     {
         return match ($this) {
-            self::Competition => 'Compétition',
-            self::DanExam => 'Passage de DAN',
-            self::Seminar => 'Séminaire',
-            self::Meeting => 'Réunion fédérale',
+            self::Competition => __('Compétition'),
+            self::DanExam => __('Passage de DAN'),
+            self::Seminar => __('Séminaire'),
+            self::Meeting => __('Réunion fédérale'),
         };
     }
 }

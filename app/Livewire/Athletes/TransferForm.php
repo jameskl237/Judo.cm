@@ -29,7 +29,7 @@ class TransferForm extends Component
     {
         $this->resetErrorBag();
         $transfer = $transfers->request(Auth::user(), Athlete::findOrFail($this->athleteId), $this->to_club_id);
-        session()->flash('status', "Demande envoyée au club d'arrivée. La fédération décidera après son accord.");
+        session()->flash('status', __('Demande envoyée au club d\'arrivée. La fédération décidera après son accord.'));
         $this->redirectRoute('athletes.transfers', ['transfert' => $transfer->id]);
     }
 

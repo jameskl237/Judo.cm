@@ -10,6 +10,7 @@ use App\Models\EventCategory;
 use App\Models\User;
 use App\Models\WeightCategory;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -72,7 +73,7 @@ class EventService
             $event = $this->lockEditable($event);
 
             if ($event->status !== EventStatus::Draft) {
-                throw ValidationException::withMessages(['status' => 'Cet événement est déjà publié.']);
+                throw ValidationException::withMessages(['status' => __('Cet événement est déjà publié.')]);
             }
 
             $event->forceFill(['status' => EventStatus::Published, 'published_at' => now()])->save();
@@ -96,7 +97,7 @@ class EventService
 
             foreach ($event->activeEntries()->distinct()->pluck('club_id') as $clubId) {
                 $this->notifications->toClub($clubId, new InAppNotification(
-                    'Événement annulé', "{$event->title} · {$reason}", 'calendar', route('events.show', $event, absolute: false),
+                    Phrase::of('Événement annulé'), "{$event->title} · {$reason}", 'calendar', route('events.show', $event, absolute: false),
                 ));
             }
 
@@ -117,7 +118,7 @@ class EventService
         $data = $this->validate($event, $input);
 
         if ($event->published_at && $data['type'] !== $event->type->value) {
-            throw ValidationException::withMessages(['type' => "Le type d'un événement publié ne change plus."]);
+            throw ValidationException::withMessages(['type' => __('Le type d\'un événement publié ne change plus.')]);
         }
 
         $isNew = ! $event->exists;
@@ -152,13 +153,13 @@ class EventService
             ->orWhereHas('weighIns', fn ($query) => $query->where('event_category_id', $category->id)))->exists());
 
         if ($busy) {
-            throw ValidationException::withMessages(['categories' => "Des athlètes sont engagés en {$busy->label} : cette catégorie reste ouverte."]);
+            throw ValidationException::withMessages(['categories' => __('Des athlètes sont engagés en :busy : cette catégorie reste ouverte.', ['busy' => $busy->label])]);
         }
 
         $drawn = $removed->first(fn (EventCategory $category): bool => Draw::where('event_category_id', $category->id)->exists());
 
         if ($drawn) {
-            throw ValidationException::withMessages(['categories' => "Un tirage existe en {$drawn->label} : cette catégorie reste ouverte."]);
+            throw ValidationException::withMessages(['categories' => __('Un tirage existe en :drawn : cette catégorie reste ouverte.', ['drawn' => $drawn->label])]);
         }
 
         // Un engagement retiré garde sa trace, sans la catégorie fermée.
@@ -212,9 +213,9 @@ class EventService
             'categories.*' => ['string', 'distinct', Rule::exists('weight_categories', 'id')
                 ->where(fn ($query) => $query->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $kept)))],
         ], [
-            'categories.required' => 'Ouvrez au moins une catégorie.',
-            'ends_on.after_or_equal' => 'La fin ne peut pas précéder le début.',
-            'entry_deadline.before_or_equal' => "La date limite ne peut pas suivre le début de l'événement.",
+            'categories.required' => __('Ouvrez au moins une catégorie.'),
+            'ends_on.after_or_equal' => __('La fin ne peut pas précéder le début.'),
+            'entry_deadline.before_or_equal' => __('La date limite ne peut pas suivre le début de l\'événement.'),
         ])->validate();
     }
 
@@ -223,7 +224,7 @@ class EventService
         $event = Event::lockForUpdate()->findOrFail($event->id);
 
         if ($event->status === EventStatus::Cancelled || $event->isOver()) {
-            throw ValidationException::withMessages(['status' => 'Un événement annulé ou terminé ne se modifie plus.']);
+            throw ValidationException::withMessages(['status' => __('Un événement annulé ou terminé ne se modifie plus.')]);
         }
 
         return $event;
@@ -231,6 +232,6 @@ class EventService
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canManageEvents($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les événements.");
+        throw_unless($this->access->canManageEvents($actor), AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les événements.'));
     }
 }

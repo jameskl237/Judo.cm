@@ -15,10 +15,10 @@ enum WinReason: string
     {
         return match ($this) {
             self::Ippon => 'ippon',
-            self::TwoWazaAri => 'deux waza-ari',
-            self::Score => 'avantage au score',
-            self::Penalties => 'pénalités',
-            self::Forfeit => 'forfait',
+            self::TwoWazaAri => __('deux waza-ari'),
+            self::Score => __('avantage au score'),
+            self::Penalties => __('pénalités'),
+            self::Forfeit => __('forfait'),
         };
     }
 }

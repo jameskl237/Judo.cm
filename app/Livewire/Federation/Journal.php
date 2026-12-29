@@ -39,12 +39,12 @@ class Journal extends Component
             $subjects = $journal->subjects($logs);
 
             return $logs->map(fn (AuditLog $log): array => [
-                $log->created_at->tz('Africa/Douala')->format('d/m/Y H:i:s'), $log->actor->full_name ?? 'Système', AuditJournal::label($log),
+                $log->created_at->tz('Africa/Douala')->format(__('d/m/Y H:i:s')), $log->actor->full_name ?? __('Système'), AuditJournal::label($log),
                 $subjects[$log->id] ?? '', AuditJournal::type($log), $log->ip_address,
             ]);
         });
 
-        return CsvExport::download('journal', ['Date', 'Acteur', 'Action', 'Objet', 'Type', 'Adresse IP'], $rows);
+        return CsvExport::download('journal', [__('Date'), __('Acteur'), __('Action'), __('Objet'), __('Type'), __('Adresse IP')], $rows);
     }
 
     public function render(AuditJournal $journal): View
@@ -54,7 +54,7 @@ class Journal extends Component
         return view('federation.journal', [
             'logs' => $logs,
             'subjects' => $journal->subjects($logs->getCollection()),
-            'types' => AuditJournal::TYPES,
+            'types' => array_map(__(...), AuditJournal::TYPES),
         ]);
     }
 

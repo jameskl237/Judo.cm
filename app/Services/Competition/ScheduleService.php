@@ -8,6 +8,7 @@ use App\Models\Draw;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\User;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Carbon\CarbonImmutable;
@@ -63,11 +64,11 @@ class ScheduleService
                 'categories.*' => ['array'],
                 'categories.*.minutes' => ['nullable', 'integer', 'between:1,10'],
                 'categories.*.day' => ['bail', 'nullable', 'date_format:Y-m-d', Rule::date()->betweenOrEqual($event->starts_on, $event->ends_on)],
-            ], [], ['categories.*.minutes' => 'durée', 'categories.*.day' => 'jour'])->validate();
+            ], [], ['categories.*.minutes' => __('durée'), 'categories.*.day' => __('jour')])->validate();
             $categories = $event->categories()->get()->keyBy('id');
 
             if (array_diff_key($data['categories'], $categories->all()) !== []) {
-                throw ValidationException::withMessages(['categories' => 'Une catégorie ne fait pas partie de cette compétition.']);
+                throw ValidationException::withMessages(['categories' => __('Une catégorie ne fait pas partie de cette compétition.')]);
             }
 
             $settings = ['starts_at' => $data['starts_at'], ...array_map(intval(...), array_intersect_key($data, array_flip(['tatamis', 'referees', 'minutes', 'rest', 'pause'])))];
@@ -76,7 +77,7 @@ class ScheduleService
             $started = $this->contests($event)->whereNotNull('called_at')->get();
 
             if ($started->isNotEmpty() && $settings['tatamis'] < $current['tatamis']) {
-                throw ValidationException::withMessages(['tatamis' => 'La compétition a commencé : on ne retire plus de tatami.']);
+                throw ValidationException::withMessages(['tatamis' => __('La compétition a commencé : on ne retire plus de tatami.')]);
             }
 
             foreach ($data['categories'] as $id => $row) {
@@ -90,11 +91,11 @@ class ScheduleService
                 }
                 $category->forceFill($values);
                 if ($category->isDirty('contest_day') && $started->contains('draw.event_category_id', $id)) {
-                    throw ValidationException::withMessages(["categories.{$id}.day" => 'Cette catégorie a commencé : elle ne change plus de jour.']);
+                    throw ValidationException::withMessages(["categories.{$id}.day" => __('Cette catégorie a commencé : elle ne change plus de jour.')]);
                 }
                 if ($category->isDirty()) {
                     $category->save();
-                    $changed[] = $category->label;
+                    $changed[] = Phrase::french(fn (): string => $category->label);
                 }
             }
 
@@ -125,7 +126,7 @@ class ScheduleService
             $rows = $this->rows($event);
 
             if ($rows === []) {
-                throw ValidationException::withMessages(['schedule' => 'Aucun combat à répartir : la fédération doit d\'abord publier les tirages.']);
+                throw ValidationException::withMessages(['schedule' => __('Aucun combat à répartir : la fédération doit d\'abord publier les tirages.')]);
             }
 
             $settings = $this->settings($event);
@@ -167,11 +168,11 @@ class ScheduleService
             $contest = $contests->get($contest->id);
 
             if ($event->contests_planned_at === null || $contest?->tatami === null) {
-                throw ValidationException::withMessages(['schedule' => 'La répartition est à refaire avant de déplacer un combat.']);
+                throw ValidationException::withMessages(['schedule' => __('La répartition est à refaire avant de déplacer un combat.')]);
             }
 
             if ($contest->called_at !== null) {
-                throw ValidationException::withMessages(['schedule' => 'Ce combat est déjà appelé : il ne se déplace plus.']);
+                throw ValidationException::withMessages(['schedule' => __('Ce combat est déjà appelé : il ne se déplace plus.')]);
             }
 
             $queues = [];
@@ -195,20 +196,20 @@ class ScheduleService
                 $tatami = $contest->tatami;
                 $place += $data['move'] === 'up' ? -1 : 1;
                 if ($place < 0 || $place > count($queue)) {
-                    throw ValidationException::withMessages(['schedule' => 'Ce combat est déjà '.($place < 0 ? 'le premier' : 'le dernier').' de son tatami.']);
+                    throw ValidationException::withMessages(['schedule' => __('Ce combat est déjà :choice de son tatami.', ['choice' => $place < 0 ? __('le premier') : __('le dernier')])]);
                 }
             }
 
             $called = count(array_filter($queue, fn (string $id): bool => $contests[$id]->called_at !== null));
             if ($place < $called && ! isset($data['tatami'])) {
-                throw ValidationException::withMessages(['schedule' => 'Le combat précédent est déjà appelé.']);
+                throw ValidationException::withMessages(['schedule' => __('Le combat précédent est déjà appelé.')]);
             }
             $place = max($place, $called);
             array_splice($queue, $place, 0, [$contest->id]);
             $queues[$day][$tatami] = $queue;
             $this->store($event, $this->rows($event), $queues);
             $this->audit->record('combats.deplacement', $actor, $event, [
-                'categorie' => $contest->draw->category->label, 'combat' => $contest->number, 'tatami' => $contest->tatami, 'ordre' => $contest->running_order,
+                'categorie' => Phrase::french(fn (): string => $contest->draw->category->label), 'combat' => $contest->number, 'tatami' => $contest->tatami, 'ordre' => $contest->running_order,
                 'nouveau_tatami' => $tatami, 'nouvel_ordre' => $place + 1,
             ]);
         });
@@ -275,7 +276,7 @@ class ScheduleService
     {
         $settings = $this->settings($event);
         $start = $this->engine->timeline($rows, $queues, $settings['rest'], $settings['pause'])
-            ?? throw ValidationException::withMessages(['schedule' => 'Déplacement impossible : un combat passerait avant un autre dont il dépend.']);
+            ?? throw ValidationException::withMessages(['schedule' => __('Déplacement impossible : un combat passerait avant un autre dont il dépend.')]);
         $minutes = array_column($rows, 'minutes', 'id');
 
         foreach ($queues as $day => $tatamis) {
@@ -286,7 +287,7 @@ class ScheduleService
                 foreach ($queue as $i => $id) {
                     $at = $opening->addMinutes($start[$id]);
                     if ($at->addMinutes($minutes[$id]) > $midnight) {
-                        throw ValidationException::withMessages(['schedule' => 'La journée du '.$opening->format('d/m/Y').' dépasserait minuit. Ajoutez des tatamis, commencez plus tôt ou placez des catégories un autre jour.']);
+                        throw ValidationException::withMessages(['schedule' => __('La journée du :date dépasserait minuit. Ajoutez des tatamis, commencez plus tôt ou placez des catégories un autre jour.', ['date' => $opening->format(__('d/m/Y'))])]);
                     }
                     Contest::whereKey($id)->update(['tatami' => $tatami, 'running_order' => $i + 1, 'planned_at' => $at->utc()]);
                 }
@@ -299,7 +300,7 @@ class ScheduleService
         $event = Event::lockForUpdate()->findOrFail($event->id);
 
         if (! DrawService::isOpen($event)) {
-            throw ValidationException::withMessages(['schedule' => 'Les combats s\'organisent pour une compétition publiée, ni annulée ni terminée.']);
+            throw ValidationException::withMessages(['schedule' => __('Les combats s\'organisent pour une compétition publiée, ni annulée ni terminée.')]);
         }
 
         return $event;
@@ -307,6 +308,6 @@ class ScheduleService
 
     private function authorize(User $actor, Event $event): void
     {
-        throw_unless($this->access->canRunCompetition($actor, $event->id), AuthorizationException::class, "Vous n'êtes pas désigné pour organiser les combats de cet événement.");
+        throw_unless($this->access->canRunCompetition($actor, $event->id), AuthorizationException::class, __('Vous n\'êtes pas désigné pour organiser les combats de cet événement.'));
     }
 }

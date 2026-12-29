@@ -35,7 +35,7 @@ class InviteAccount extends Component
             $this->roles,
             $this->two_factor,
         );
-        session()->flash('status', "Invitation envoyée à {$user->email}.");
+        session()->flash('status', __('Invitation envoyée à :email.', ['email' => $user->email]));
         $this->redirectRoute('accounts');
     }
 

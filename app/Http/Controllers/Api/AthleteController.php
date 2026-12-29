@@ -63,7 +63,7 @@ class AthleteController extends Controller
     public function update(Request $request, Athlete $athlete): AthleteResource
     {
         $request->validate(['club_id' => ['prohibited'], 'photo' => ['nullable', 'file']], [
-            'club_id.prohibited' => 'Un changement de club passe par un transfert.',
+            'club_id.prohibited' => __('Un changement de club passe par un transfert.'),
         ]);
         $athlete = $this->athletes->update($request->user(), $athlete, $request->all(), $request->file('photo'));
 

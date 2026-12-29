@@ -33,17 +33,17 @@ class SecurityCodeNotification extends Notification implements ShouldBeEncrypted
     {
         $reset = $this->purpose === CodePurpose::PasswordReset;
         $mail = (new MailMessage)
-            ->subject($reset ? 'Choisir un nouveau mot de passe' : 'Votre code de connexion')
-            ->greeting("Bonjour {$notifiable->full_name},")
-            ->line($reset ? 'Voici le code pour choisir un nouveau mot de passe :' : 'Voici votre code de connexion à Judo.cm :')
+            ->subject($reset ? __('Choisir un nouveau mot de passe') : __('Votre code de connexion'))
+            ->greeting(__('Bonjour :full_name,', ['full_name' => $notifiable->full_name]))
+            ->line($reset ? __('Voici le code pour choisir un nouveau mot de passe :') : __('Voici votre code de connexion à Judo.cm :'))
             ->line("**{$this->code}**")
-            ->line('Il reste valable '.CodeService::TTL_MINUTES.' minutes. Ne le communiquez à personne.');
+            ->line(__('Il reste valable :ttl_minutes minutes. Ne le communiquez à personne.', ['ttl_minutes' => CodeService::TTL_MINUTES]));
 
         if ($reset) {
-            $mail->action('Saisir le code', route('password.reset', $this->challengeId));
+            $mail->action(__('Saisir le code'), route('password.reset', $this->challengeId));
         }
 
-        return $mail->line("Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.")
-            ->salutation("L'équipe Judo.cm");
+        return $mail->line(__('Si vous n\'êtes pas à l\'origine de cette demande, ignorez cet e-mail.'))
+            ->salutation(__('L\'équipe Judo.cm'));
     }
 }

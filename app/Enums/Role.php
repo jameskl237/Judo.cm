@@ -18,16 +18,16 @@ enum Role: string
     public function label(): string
     {
         return match ($this) {
-            self::Administrator => 'Administrateur',
-            self::President => 'Président',
-            self::FederationAgent => 'Agent fédération',
-            self::TechnicalStaff => 'Staff technique',
-            self::Expert => 'Expert',
-            self::ClubManager => 'Responsable de club',
-            self::Referee => 'Arbitre',
-            self::Coach => 'Coach',
-            self::Athlete => 'Athlète',
-            self::Buyer => 'Client acheteur',
+            self::Administrator => __('Administrateur'),
+            self::President => __('Président'),
+            self::FederationAgent => __('Agent fédération'),
+            self::TechnicalStaff => __('Staff technique'),
+            self::Expert => __('Expert'),
+            self::ClubManager => __('Responsable de club'),
+            self::Referee => __('Arbitre'),
+            self::Coach => __('Coach'),
+            self::Athlete => __('Athlète'),
+            self::Buyer => __('Client acheteur'),
         };
     }
 

@@ -36,7 +36,7 @@ class SettingsService
             $latest = Season::with('fees')->orderByDesc('ends_on')->lockForUpdate()->first();
 
             if (! $latest || $latest->starts_on->isFuture()) {
-                throw ValidationException::withMessages(['season' => 'La prochaine saison est déjà préparée.']);
+                throw ValidationException::withMessages(['season' => __('La prochaine saison est déjà préparée.')]);
             }
 
             $startsOn = $latest->ends_on->addDay();
@@ -73,7 +73,7 @@ class SettingsService
                 && $other->ends_on->toDateString() >= $data['starts_on']);
 
             if ($overlaps || $others->contains('name', $name)) {
-                throw ValidationException::withMessages(['starts_on' => 'Ces dates chevauchent une autre saison.']);
+                throw ValidationException::withMessages(['starts_on' => __('Ces dates chevauchent une autre saison.')]);
             }
 
             $season->update([...$data, 'name' => $name]);
@@ -145,7 +145,7 @@ class SettingsService
         $rules = ['rows' => ['array', 'max:200'], 'rows.*.id' => ['nullable', 'string', 'distinct'], 'rows.*.active' => ['boolean']];
 
         foreach ($list->rules() as $column => $columnRules) {
-            $rules["rows.*.$column"] = $columnRules;
+            $rules["rows.*.{$column}"] = $columnRules;
         }
 
         $rows = Validator::make(['rows' => $rows], $rules)->validate()['rows'] ?? [];
@@ -161,7 +161,7 @@ class SettingsService
                 unset($row['id']);
 
                 if ($id !== null && ! $existing->has($id)) {
-                    throw ValidationException::withMessages(["rows.$index.id" => "Cette ligne n'existe plus."]);
+                    throw ValidationException::withMessages(["rows.$index.id" => __('Cette ligne n\'existe plus.')]);
                 }
 
                 $entry = $id !== null ? $existing[$id] : new ($list->model())(['position' => ++$position, 'active' => true]);
@@ -190,7 +190,7 @@ class SettingsService
             $key = fn (Model $model): string => Str::lower(json_encode($model->only($columns), JSON_THROW_ON_ERROR));
 
             if ($entries->contains(fn (Model $other): bool => $other !== $entry && $key($other) === $key($entry))) {
-                throw ValidationException::withMessages(["rows.$index.{$columns[0]}" => 'Cette valeur existe déjà dans la liste.']);
+                throw ValidationException::withMessages(["rows.$index.{$columns[0]}" => __('Cette valeur existe déjà dans la liste.')]);
             }
         }
     }
@@ -203,12 +203,12 @@ class SettingsService
     private function assertNotOver(Season $season): void
     {
         if ($season->isOver()) {
-            throw ValidationException::withMessages(['season' => 'Une saison terminée ne se modifie plus.']);
+            throw ValidationException::withMessages(['season' => __('Une saison terminée ne se modifie plus.')]);
         }
     }
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canConfigure($actor), AuthorizationException::class, 'Seul un administrateur modifie les paramètres.');
+        throw_unless($this->access->canConfigure($actor), AuthorizationException::class, __('Seul un administrateur modifie les paramètres.'));
     }
 }

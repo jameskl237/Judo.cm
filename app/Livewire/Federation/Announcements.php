@@ -35,7 +35,7 @@ class Announcements extends Component
         $announcement = $announcements->send(Auth::user(), $this->only(['audiences', 'region_id', 'title', 'body', 'by_email']));
         $this->reset();
         $this->resetPage();
-        session()->flash('status', "Annonce envoyée à {$announcement->recipients_count} ".($announcement->recipients_count > 1 ? 'comptes.' : 'compte.'));
+        session()->flash('status', __('Annonce envoyée à :recipients_count :choice', ['recipients_count' => $announcement->recipients_count, 'choice' => $announcement->recipients_count > 1 ? __('comptes.') : __('compte.')]));
     }
 
     public function render(AnnouncementService $announcements, SettingsService $settings): View

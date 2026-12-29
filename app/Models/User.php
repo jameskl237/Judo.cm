@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AccountStatus;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -20,13 +21,19 @@ use Laravel\Sanctum\HasApiTokens;
 // Le statut et la sécurité du compte ne passent que par les services Identity.
 #[Fillable(['last_name', 'first_name', 'email', 'phone', 'position', 'locale'])]
 #[Hidden(['password', 'remember_token', 'invitation_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements HasLocalePreference
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUlids, Notifiable;
 
     /** @var array<string, mixed> */
     protected $attributes = ['status' => 'active', 'locale' => 'fr', 'first_name' => '', 'two_factor_email' => false];
+
+    /** Langue des e-mails envoyés à ce compte. */
+    public function preferredLocale(): string
+    {
+        return $this->locale ?: 'fr';
+    }
 
     /**
      * @return array<string, string>

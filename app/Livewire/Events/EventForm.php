@@ -82,7 +82,7 @@ class EventForm extends Component
             ? $events->update(Auth::user(), Event::findOrFail($this->eventId), $input)
             : $events->create(Auth::user(), $input);
 
-        session()->flash('status', $this->eventId ? 'Événement enregistré.' : 'Brouillon créé. Publiez-le quand il est prêt.');
+        session()->flash('status', $this->eventId ? __('Événement enregistré.') : __('Brouillon créé. Publiez-le quand il est prêt.'));
         $this->redirectRoute('events.show', $event);
     }
 
@@ -99,7 +99,7 @@ class EventForm extends Component
             'grades' => $settings->entries(ReferenceList::Grades)->filter(fn ($grade) => $grade->active || $grade->id === $event?->min_grade_id),
             'weights' => WeightCategory::with('ageCategory')->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $kept))
                 ->orderBy('position')->orderBy('id')->get()->sortBy('ageCategory.position')
-                ->groupBy([fn ($weight) => $weight->ageCategory->name, fn ($weight) => $weight->sex->label()]),
-        ])->title($event ? 'Modifier un événement' : 'Nouvel événement');
+                ->groupBy([fn ($weight) => __($weight->ageCategory->name), fn ($weight) => $weight->sex->label()]),
+        ])->title($event ? __('Modifier un événement') : __('Nouvel événement'));
     }
 }

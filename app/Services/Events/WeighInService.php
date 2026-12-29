@@ -13,6 +13,7 @@ use App\Models\EventCategory;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Competition\DrawService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
@@ -59,7 +60,7 @@ class WeighInService
             $entry = Entry::with(['athlete', 'category', 'enteredCategory'])->lockForUpdate()->findOrFail($entry->id);
 
             if ($entry->athlete === null || ! in_array($entry->status, self::WEIGHABLE, true)) {
-                throw ValidationException::withMessages(['weight' => 'Seul un athlète validé passe à la pesée.']);
+                throw ValidationException::withMessages(['weight' => __('Seul un athlète validé passe à la pesée.')]);
             }
 
             $weight = (float) $data['weight'];
@@ -85,12 +86,13 @@ class WeighInService
             ]);
             $weighIn->save();
             // Le poids reste dans la pesée : le journal ne garde que la décision.
-            $this->audit->record('pesee.'.$decision->value, $actor, $entry, ['avant' => $entered->label, 'apres' => $category->label, 'frais' => $fee]);
+            $this->audit->record('pesee.'.$decision->value, $actor, $entry, ['avant' => Phrase::french(fn (): string => $entered->label), 'apres' => Phrase::french(fn (): string => $category->label), 'frais' => $fee]);
 
             if ($decision !== WeighInDecision::Compliant || $before !== EntryStatus::Validated) {
-                $cost = $fee === null ? '' : ' · '.number_format($fee, 0, ',', ' ').' FCFA à payer';
                 $this->notifications->toClub($entry->club_id, new InAppNotification(
-                    "Pesée : {$decision->label()}", "{$entry->person_name} · {$category->label}{$cost} · {$event->title}", 'calendar', route('events.show', $event, absolute: false),
+                    Phrase::of('Pesée : :decision', ['decision' => Phrase::label($decision)]), $fee === null
+                        ? Phrase::of(':person · :category · :event', ['person' => $entry->person_name, 'category' => $category->phrase(), 'event' => $event->title])
+                        : Phrase::of(':person · :category · :amount FCFA à payer · :event', ['person' => $entry->person_name, 'category' => $category->phrase(), 'amount' => number_format($fee, 0, ',', ' '), 'event' => $event->title]), 'calendar', route('events.show', $event, absolute: false),
                 ));
             }
 
@@ -142,13 +144,13 @@ class WeighInService
         }
 
         $message = match (true) {
-            ! $change => "Poids refusé en {$entered->label} : {$entered->range()}.",
-            $event->category_change_fee === null && ! $this->hasPaid($entry) => "Le président n'accepte ni surclassement ni sous-classement pour cette compétition.",
+            ! $change => __('Poids refusé en :entered : :range.', ['entered' => $entered->label, 'range' => $entered->range()]),
+            $event->category_change_fee === null && ! $this->hasPaid($entry) => __('Le président n\'accepte ni surclassement ni sous-classement pour cette compétition.'),
             default => null,
         };
         $target = $this->target($event, $entry, $weight);
 
-        if ($message ??= $target ? null : 'Aucune catégorie ouverte ne correspond à ce poids.') {
+        if ($message ??= $target ? null : __('Aucune catégorie ouverte ne correspond à ce poids.')) {
             throw ValidationException::withMessages(['decision' => $message]);
         }
 
@@ -159,12 +161,12 @@ class WeighInService
     private function assertOpen(Event $event): void
     {
         if (! self::isOpen($event)) {
-            throw ValidationException::withMessages(['weight' => "La pesée n'est pas ouverte : elle commence à la clôture des engagements, ou la veille de l'événement."]);
+            throw ValidationException::withMessages(['weight' => __('La pesée n\'est pas ouverte : elle commence à la clôture des engagements, ou la veille de l\'événement.')]);
         }
     }
 
     private function authorize(User $actor, string $eventId): void
     {
-        throw_unless($this->access->canRunCompetition($actor, $eventId), AuthorizationException::class, "Vous n'êtes pas désigné pour cet événement.");
+        throw_unless($this->access->canRunCompetition($actor, $eventId), AuthorizationException::class, __('Vous n\'êtes pas désigné pour cet événement.'));
     }
 }

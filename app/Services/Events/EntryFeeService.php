@@ -10,6 +10,7 @@ use App\Models\Event;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -33,7 +34,7 @@ class EntryFeeService
     /** @param array<string, mixed> $input operator et phone */
     public function pay(User $actor, Event $event, string $clubId, #[SensitiveParameter] array $input, ?string $idempotencyKey = null): Payment
     {
-        throw_unless($this->access->canManageEntries($actor, $clubId), AuthorizationException::class, "Vous n'avez pas le droit de payer pour ce club.");
+        throw_unless($this->access->canManageEntries($actor, $clubId), AuthorizationException::class, __('Vous n\'avez pas le droit de payer pour ce club.'));
 
         // Le même envoi répété rend le même paiement, même s'il a déjà été confirmé.
         $same = $idempotencyKey === null ? null : Payment::firstWhere(['payer_id' => $actor->id, 'idempotency_key' => $idempotencyKey]);
@@ -61,13 +62,13 @@ class EntryFeeService
             }
 
             if ($expected->isNotEmpty()) {
-                $this->notifications->toFederation($this->alert($event, $expected->count() > 1 ? "{$expected->count()} engagements à valider" : 'Engagement à valider', $event->title));
+                $this->notifications->toFederation($this->alert($event, $expected->count() > 1 ? Phrase::of(':count engagements à valider', ['count' => $expected->count()]) : Phrase::of('Engagement à valider'), $event->title));
             }
 
             // Payé deux fois, retiré pendant le paiement, ou événement annulé.
             foreach ($useless as $entry) {
                 $this->audit->record('engagement.paiement_a_rembourser', null, $entry, ['montant' => $entry->fee_amount]);
-                $this->notifications->toFederation($this->alert($event, 'Frais à rembourser', "{$entry->person_name} · {$event->title}"));
+                $this->notifications->toFederation($this->alert($event, Phrase::of('Frais à rembourser'), "{$entry->person_name} · {$event->title}"));
             }
 
             $fee->forceFill(['paid_at' => $fee->paid_at ?? now()])->save();
@@ -89,19 +90,19 @@ class EntryFeeService
             $event = Event::lockForUpdate()->findOrFail($event->id);
 
             if (! $event->acceptsEntries()) {
-                throw ValidationException::withMessages(['payment' => 'Les engagements de cet événement sont fermés : ils ne se paient plus.']);
+                throw ValidationException::withMessages(['payment' => __('Les engagements de cet événement sont fermés : ils ne se paient plus.')]);
             }
 
             $entries = $event->entries()->where(['club_id' => $clubId, 'status' => EntryStatus::Unpaid])->orderBy('id')->get();
 
             if ($entries->isEmpty()) {
-                throw ValidationException::withMessages(['payment' => "Aucun paiement n'est attendu."]);
+                throw ValidationException::withMessages(['payment' => __('Aucun paiement n\'est attendu.')]);
             }
 
             $open = EntryFee::with(['entries', 'payment'])->where(['event_id' => $event->id, 'club_id' => $clubId])->whereNull('paid_at')->get();
 
             if ($open->contains(fn (EntryFee $fee): bool => $fee->payment?->isWaiting() ?? false)) {
-                throw ValidationException::withMessages(['payment' => 'Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.']);
+                throw ValidationException::withMessages(['payment' => __('Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.')]);
             }
 
             $amount = (int) $entries->sum('fee_amount');
@@ -119,7 +120,7 @@ class EntryFeeService
         });
     }
 
-    private function alert(Event $event, string $title, string $body): InAppNotification
+    private function alert(Event $event, string|Phrase $title, string|Phrase $body): InAppNotification
     {
         return new InAppNotification($title, $body, 'calendar', route('events.show', $event, absolute: false));
     }

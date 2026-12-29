@@ -61,11 +61,11 @@ class Payments extends Component
     public function export(PaymentReport $report): StreamedResponse
     {
         $rows = $this->filtered($report)->lazy()->map(fn (Payment $payment): array => [
-            $payment->created_at->tz('Africa/Douala')->format('d/m/Y H:i'), $payment->receipt_number, $payment->provider_reference, $payment->payer_name,
+            $payment->created_at->tz('Africa/Douala')->format(__('d/m/Y H:i')), $payment->receipt_number, $payment->provider_reference, $payment->payer_name,
             $payment->payable?->paymentLabel(), $payment->operator->label(), $payment->amount, $payment->status->label(),
         ]);
 
-        return CsvExport::download('paiements', ['Date', 'Reçu', 'Transaction', 'Payeur', 'Objet', 'Opérateur', 'Montant FCFA', 'Statut'], $rows);
+        return CsvExport::download('paiements', [__('Date'), __('Reçu'), __('Transaction'), __('Payeur'), __('Objet'), __('Opérateur'), __('Montant FCFA'), __('Statut')], $rows);
     }
 
     public function render(PaymentReport $report): View
@@ -74,7 +74,7 @@ class Payments extends Component
         $first = $report->visibleTo(Auth::user())->min('payments.created_at');
         $months = [];
         for ($month = now()->startOfMonth(); $first && $month->endOfMonth()->gte($first) && count($months) < 24; $month = $month->startOfMonth()->subMonth()) {
-            $months[$month->format('Y-m')] = ucfirst($month->isoFormat('MMMM YYYY'));
+            $months[$month->format('Y-m')] = ucfirst($month->isoFormat(__('MMMM YYYY')));
         }
 
         return view('licences.payments', [

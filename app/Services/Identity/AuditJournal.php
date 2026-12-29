@@ -69,19 +69,19 @@ class AuditJournal
 
     public static function label(AuditLog $log): string
     {
-        return self::LABELS[$log->action] ?? $log->action;
+        return __(self::LABELS[$log->action] ?? $log->action);
     }
 
     public static function type(AuditLog $log): string
     {
-        return self::TYPES[Str::before($log->action, '.')] ?? 'Autre';
+        return __(self::TYPES[Str::before($log->action, '.')] ?? 'Autre');
     }
 
     /** @return Builder<AuditLog> */
     public function search(string $term = '', string $type = '', ?int $days = null): Builder
     {
         $term = Str::squish($term);
-        $actions = array_keys(array_filter(self::LABELS, fn (string $label) => $term !== '' && Str::contains(Str::ascii($label), Str::ascii($term), true)));
+        $actions = array_keys(array_filter(self::LABELS, fn (string $label) => $term !== '' && Str::contains(Str::ascii($label), Str::ascii($term), true) || Str::contains(__($label), $term, true)));
         $like = '%'.addcslashes($term, '%_\\').'%';
 
         return AuditLog::query()->with('actor')

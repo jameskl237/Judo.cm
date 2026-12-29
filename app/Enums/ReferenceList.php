@@ -19,10 +19,10 @@ enum ReferenceList: string
     public function label(): string
     {
         return match ($this) {
-            self::AgeCategories => "Catégories d'âge",
-            self::WeightCategories => 'Catégories de poids',
-            self::Grades => 'Grades',
-            self::Regions => 'Régions',
+            self::AgeCategories => __('Catégories d\'âge'),
+            self::WeightCategories => __('Catégories de poids'),
+            self::Grades => __('Grades'),
+            self::Regions => __('Régions'),
         };
     }
 

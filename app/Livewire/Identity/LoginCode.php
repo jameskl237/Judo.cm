@@ -39,7 +39,7 @@ class LoginCode extends Component
     {
         $challenge = session('login_challenge') ?? abort(419);
         session(['login_challenge.id' => $auth->sendLoginCode(User::findOrFail($challenge['user']))]);
-        session()->flash('status', 'Un nouveau code a été envoyé.');
+        session()->flash('status', __('Un nouveau code a été envoyé.'));
     }
 
     public function render(): View

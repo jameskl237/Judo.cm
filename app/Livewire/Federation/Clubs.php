@@ -48,17 +48,17 @@ class Clubs extends Component
     public function setActive(bool $active, ClubService $clubs): void
     {
         $clubs->setActive(Auth::user(), Club::findOrFail($this->selectedId), $active);
-        session()->flash('status', $active ? 'Club réactivé.' : 'Club désactivé.');
+        session()->flash('status', $active ? __('Club réactivé.') : __('Club désactivé.'));
     }
 
     public function export(): StreamedResponse
     {
         $rows = $this->filtered()->lazy()->map(fn (Club $club): array => [
             $club->name, $club->acronym, $club->city, $club->region->name, $club->manager?->full_name, $club->manager?->phone,
-            $club->current_licences_count, $club->active ? 'Actif' : 'Désactivé',
+            $club->current_licences_count, $club->active ? __('Actif') : __('Désactivé'),
         ]);
 
-        return CsvExport::download('clubs', ['Club', 'Sigle', 'Ville', 'Région', 'Responsable', 'Téléphone', 'Licenciés', 'Statut'], $rows);
+        return CsvExport::download('clubs', [__('Club'), __('Sigle'), __('Ville'), __('Région'), __('Responsable'), __('Téléphone'), __('Licenciés'), __('Statut')], $rows);
     }
 
     /** @return Builder<Club> */

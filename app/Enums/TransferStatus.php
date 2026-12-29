@@ -21,10 +21,10 @@ enum TransferStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::AwaitingClub => 'Attente du club',
-            self::Pending => 'Attente fédération',
-            self::Approved => 'Validé',
-            self::Refused => 'Refusé',
+            self::AwaitingClub => __('Attente du club'),
+            self::Pending => __('Attente fédération'),
+            self::Approved => __('Validé'),
+            self::Refused => __('Refusé'),
         };
     }
 }

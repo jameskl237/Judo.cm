@@ -60,9 +60,9 @@ class EntryForm extends Component
 
         $unpaid = $entered->where('status', EntryStatus::Unpaid);
         session()->flash('status', match (true) {
-            $unpaid->isNotEmpty() => 'Engagement enregistré. Payez les frais pour l\'envoyer à la fédération.',
-            $entered->count() > 1 => "{$entered->count()} engagements envoyés à la fédération.",
-            default => 'Engagement envoyé à la fédération.',
+            $unpaid->isNotEmpty() => __('Engagement enregistré. Payez les frais pour l\'envoyer à la fédération.'),
+            $entered->count() > 1 => __(':count engagements envoyés à la fédération.', ['count' => $entered->count()]),
+            default => __('Engagement envoyé à la fédération.'),
         });
         $this->redirectRoute('events.show', [$this->eventId, ...($unpaid->isNotEmpty() ? ['payer' => 'club-'.$unpaid->first()->club_id] : [])]);
     }

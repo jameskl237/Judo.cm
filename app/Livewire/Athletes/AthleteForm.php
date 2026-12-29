@@ -73,11 +73,11 @@ class AthleteForm extends Component
         if ($this->athleteId) {
             $athlete = $service->update(Auth::user(), Athlete::findOrFail($this->athleteId), $input, $this->photo);
         } else {
-            $club = Club::find($this->club_id) ?? throw ValidationException::withMessages(['club_id' => 'Choisissez un club.']);
+            $club = Club::find($this->club_id) ?? throw ValidationException::withMessages(['club_id' => __('Choisissez un club.')]);
             $athlete = $service->create(Auth::user(), $club, $input, $this->photo);
         }
 
-        session()->flash('status', $this->athleteId ? 'Fiche enregistrée.' : "Fiche de {$athlete->full_name} créée.");
+        session()->flash('status', $this->athleteId ? __('Fiche enregistrée.') : __('Fiche de :full_name créée.', ['full_name' => $athlete->full_name]));
         $this->redirectRoute('athletes', ['athlete' => $athlete->id]);
     }
 
@@ -100,6 +100,6 @@ class AthleteForm extends Component
                 ->filter(fn ($grade) => $grade->active || $grade->id === $athlete?->grade_id),
             'weights' => $person && $sex ? $service->weightCategories($person->birth_date, $sex) : null,
             'minor' => $person?->isMinor() ?? false,
-        ])->title($athlete ? 'Modifier un athlète' : 'Nouvel athlète');
+        ])->title($athlete ? __('Modifier un athlète') : __('Nouvel athlète'));
     }
 }

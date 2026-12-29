@@ -75,7 +75,7 @@ class Desk extends Component
             'next' => $next->first(),
             // On n'appelle pas le suivant pendant un combat qui peut encore se jouer.
             'free' => DrawService::isOpen($event) && (! $ready || $contest->state === ContestState::Finished),
-        ])->title("Pupitre {$this->tatami} · {$event->title}");
+        ])->title(__('Pupitre :tatami · :title', ['tatami' => $this->tatami, 'title' => $event->title]));
     }
 
     private function event(): Event

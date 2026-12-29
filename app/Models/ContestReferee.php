@@ -31,6 +31,6 @@ class ContestReferee extends Model
 
     public static function role(int $position): string
     {
-        return $position === 1 ? 'Arbitre central' : 'Juge '.($position - 1);
+        return $position === 1 ? __('Arbitre central') : __('Juge :value', ['value' => $position - 1]);
     }
 }

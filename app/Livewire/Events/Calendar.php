@@ -57,7 +57,7 @@ class Calendar extends Component
                 ->orderBy('id')->paginate(20),
             'types' => EventType::cases(),
             'regions' => $settings->entries(ReferenceList::Regions, onlyActive: true),
-            'categories' => EventCategory::whereIn('event_id', Event::public()->select('id'))->distinct()->orderBy('age_name')->pluck('age_name'),
+            'categories' => EventCategory::whereIn('event_id', Event::public()->select('id'))->distinct()->orderBy('age_name')->pluck('age_name')->mapWithKeys(fn (string $name): array => [$name => __($name)]),
         ]);
     }
 }

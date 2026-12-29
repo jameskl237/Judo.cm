@@ -14,6 +14,7 @@ use App\Models\Event;
 use App\Models\Licence;
 use App\Models\RoleAssignment;
 use App\Models\User;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -46,7 +47,7 @@ class RefereeService
             $referees = $this->clubIds($event);
 
             if ($referees === []) {
-                throw ValidationException::withMessages(['referees' => 'Aucun arbitre désigné : le président doit d\'abord les désigner pour cet événement.']);
+                throw ValidationException::withMessages(['referees' => __('Aucun arbitre désigné : le président doit d\'abord les désigner pour cet événement.')]);
             }
 
             $contests = $this->contests($event);
@@ -80,7 +81,7 @@ class RefereeService
                 'user_id' => ['present', 'nullable', 'string'],
             ])->validate();
             $contests = $this->contests($event);
-            $contest = $contests->find($contest->id) ?? throw ValidationException::withMessages(['referees' => 'Ce combat n\'est pas réparti.']);
+            $contest = $contests->find($contest->id) ?? throw ValidationException::withMessages(['referees' => __('Ce combat n\'est pas réparti.')]);
             [$position, $userId] = [(int) $data['position'], $data['user_id']];
             $places = $this->places($contests);
             $mine = $places[$contest->id] ?? [];
@@ -93,10 +94,10 @@ class RefereeService
                 $referees = $this->clubIds($event);
                 $obstacle = isset($referees[$userId]) ? $this->engine->obstacles($this->rows($event, $contests), $referees, $places)[$contest->id][$userId] ?? null : 'unknown';
                 $message = match (true) {
-                    $obstacle === 'unknown' => 'Cette personne n\'est pas désignée comme arbitre pour cet événement.',
-                    $obstacle === RefereeEngine::SAME_CLUB => 'Cet arbitre est du même club qu\'un des combattants.',
-                    $obstacle === RefereeEngine::BUSY => 'Cet arbitre a déjà un combat à cette heure.',
-                    in_array($userId, $mine, true) => 'Cet arbitre est déjà sur ce combat.',
+                    $obstacle === 'unknown' => __('Cette personne n\'est pas désignée comme arbitre pour cet événement.'),
+                    $obstacle === RefereeEngine::SAME_CLUB => __('Cet arbitre est du même club qu\'un des combattants.'),
+                    $obstacle === RefereeEngine::BUSY => __('Cet arbitre a déjà un combat à cette heure.'),
+                    in_array($userId, $mine, true) => __('Cet arbitre est déjà sur ce combat.'),
                     default => null,
                 };
                 if ($message) {
@@ -109,7 +110,7 @@ class RefereeService
 
             $this->store($contest, $mine);
             $this->audit->record('combats.arbitre', $actor, $event, [
-                'categorie' => $contest->draw->category->label, 'combat' => $contest->number, 'place' => ContestReferee::role($position), 'compte' => $userId,
+                'categorie' => Phrase::french(fn (): string => $contest->draw->category->label), 'combat' => $contest->number, 'place' => Phrase::french(fn (): string => ContestReferee::role($position)), 'compte' => $userId,
             ]);
         });
     }
@@ -132,9 +133,9 @@ class RefereeService
 
         foreach ($places as $contestId => $row) {
             foreach ($row as $userId) {
-                $reason = ! isset($clubIds[$userId]) ? 'n\'est plus désigné' : match ($obstacles[$contestId][$userId] ?? null) {
-                    RefereeEngine::SAME_CLUB => 'est du club d\'un combattant',
-                    RefereeEngine::BUSY => 'a un autre combat à cette heure',
+                $reason = ! isset($clubIds[$userId]) ? __('n\'est plus désigné') : match ($obstacles[$contestId][$userId] ?? null) {
+                    RefereeEngine::SAME_CLUB => __('est du club d\'un combattant'),
+                    RefereeEngine::BUSY => __('a un autre combat à cette heure'),
                     default => null,
                 };
                 if ($reason) {
@@ -245,11 +246,11 @@ class RefereeService
         $event = Event::lockForUpdate()->findOrFail($event->id);
 
         if (! DrawService::isOpen($event)) {
-            throw ValidationException::withMessages(['referees' => 'Les arbitres s\'affectent pour une compétition publiée, ni annulée ni terminée.']);
+            throw ValidationException::withMessages(['referees' => __('Les arbitres s\'affectent pour une compétition publiée, ni annulée ni terminée.')]);
         }
 
         if ($event->contests_planned_at === null) {
-            throw ValidationException::withMessages(['referees' => 'Répartissez d\'abord les combats : les arbitres dépendent des heures.']);
+            throw ValidationException::withMessages(['referees' => __('Répartissez d\'abord les combats : les arbitres dépendent des heures.')]);
         }
 
         return $event;
@@ -257,6 +258,6 @@ class RefereeService
 
     private function authorize(User $actor, Event $event): void
     {
-        throw_unless($this->access->canRunCompetition($actor, $event->id), AuthorizationException::class, "Vous n'êtes pas désigné pour organiser les combats de cet événement.");
+        throw_unless($this->access->canRunCompetition($actor, $event->id), AuthorizationException::class, __('Vous n\'êtes pas désigné pour organiser les combats de cet événement.'));
     }
 }

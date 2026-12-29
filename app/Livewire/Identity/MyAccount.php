@@ -42,7 +42,7 @@ class MyAccount extends Component
         $this->resetErrorBag();
         $accounts->updateProfile(Auth::user(), $this->only(['last_name', 'first_name', 'phone', 'position']));
         $this->phone = (string) Auth::user()->phone;
-        session()->flash('status', 'Informations enregistrées.');
+        session()->flash('status', __('Informations enregistrées.'));
     }
 
     public function savePhoto(AccountService $accounts): void
@@ -50,7 +50,7 @@ class MyAccount extends Component
         $this->resetErrorBag();
         $accounts->updatePhoto(Auth::user(), $this->photo);
         $this->reset('photo');
-        session()->flash('status', 'Photo enregistrée.');
+        session()->flash('status', __('Photo enregistrée.'));
     }
 
     public function changePassword(PasswordService $passwords): void
@@ -58,7 +58,7 @@ class MyAccount extends Component
         $this->resetErrorBag();
         $passwords->change(Auth::user(), $this->current_password, $this->password, session()->getId());
         $this->reset('current_password', 'password');
-        session()->flash('status', 'Mot de passe changé. Les autres appareils ont été déconnectés.');
+        session()->flash('status', __('Mot de passe changé. Les autres appareils ont été déconnectés.'));
     }
 
     public function toggleTwoFactor(AccountService $accounts): void

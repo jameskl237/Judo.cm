@@ -43,7 +43,7 @@ class DrawPrintController extends Controller
 
         return view('competition.draws-print', [
             'event' => $event,
-            'title' => "Tirages - {$event->title} - ".($draws->count() === 1 ? $draws->first()->category->label : "{$draws->count()} catégories"),
+            'title' => __('Tirages - :title - :choice', ['title' => $event->title, 'choice' => $draws->count() === 1 ? $draws->first()->category->label : __(':count catégories', ['count' => $draws->count()])]),
             'sheets' => $draws->map(fn (Draw $draw): array => [
                 'draw' => $draw, 'pages' => $this->sheet->pages($draw),
                 'qrCode' => $draw->status === DrawStatus::Published ? QrCode::svg(route('calendar.draws', ['event' => $event, 'categorie' => $draw->event_category_id])) : null,

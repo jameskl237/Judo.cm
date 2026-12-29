@@ -1,24 +1,24 @@
 <div class="space-y-6">
-    <a href="{{ route('calendar') }}" class="link">← Calendrier</a>
+    <a href="{{ route('calendar') }}" class="link">{{ __('← Calendrier') }}</a>
     <section class="card">
         <x-event-status :$event />
         <h1 class="mt-3 text-3xl font-extrabold break-words">{{ $event->title }}</h1>
         <p class="mt-1 text-muted">{{ $event->type->label() }} · {{ $event->dates }}</p>
-        @if ($event->cancellation_reason) <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>Motif de l’annulation :</strong> {{ $event->cancellation_reason }}</p> @endif
+        @if ($event->cancellation_reason) <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>{{ __('Motif de l’annulation :') }}</strong> {{ $event->cancellation_reason }}</p> @endif
         <x-details class="mt-6" :rows="[
-            'Lieu' => $event->place, 'Région' => $event->region->name,
-            'Date limite d’engagement' => $event->entry_deadline?->isoFormat('LL') ?? 'Sans engagement',
-            ...($event->entry_deadline ? ['Frais d’engagement' => $event->entry_fee_label] : []),
-            'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
-            ...($event->categories->isNotEmpty() ? ['Surclassement et sous-classement' => $event->category_change] : []),
+            __('Lieu') => $event->place, __('Région') => $event->region->name,
+            __('Date limite d’engagement') => $event->entry_deadline?->isoFormat(__('D MMMM YYYY')) ?? __('Sans engagement'),
+            ...($event->entry_deadline ? [__('Frais d’engagement') => $event->entry_fee_label] : []),
+            __('Grade minimum') => ($event->minGrade ? __($event->minGrade->name) : null) ?? __('Aucun'),
+            ...($event->categories->isNotEmpty() ? [__('Surclassement et sous-classement') => $event->category_change] : []),
         ]" />
-        @if ($hasDraws) <a href="{{ route('calendar.draws', $event) }}" class="btn btn-primary mt-5"><x-icon name="grid" />Voir les tirages</a> @endif
-        @if ($hasOrder) <a href="{{ route('calendar.order', $event) }}" class="btn btn-light mt-5"><x-icon name="clock" />Ordre de passage</a> @endif
+        @if ($hasDraws) <a href="{{ route('calendar.draws', $event) }}" class="btn btn-primary mt-5"><x-icon name="grid" />{{ __('Voir les tirages') }}</a> @endif
+        @if ($hasOrder) <a href="{{ route('calendar.order', $event) }}" class="btn btn-light mt-5"><x-icon name="clock" />{{ __('Ordre de passage') }}</a> @endif
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>
     @if ($event->categories->isNotEmpty())
         <section class="card">
-            <h2 class="text-xl font-extrabold">{{ $event->entries_published_at ? 'Engagés par catégorie' : 'Catégories ouvertes' }}</h2>
+            <h2 class="text-xl font-extrabold">{{ $event->entries_published_at ? __('Engagés par catégorie') : __('Catégories ouvertes') }}</h2>
             @if ($event->entries_published_at)
                 @foreach ($event->categories->filter(fn ($category) => $entries->has($category->id)) as $category)
                     <h3 class="eyebrow mt-5 mb-1">{{ $category->label }} · {{ $entries[$category->id]->count() }}</h3>
@@ -34,7 +34,7 @@
         </section>
     @elseif ($entries->isNotEmpty())
         <section class="card">
-            <h2 class="text-xl font-extrabold">Athlètes engagés · {{ $entries->flatten()->count() }}</h2>
+            <h2 class="text-xl font-extrabold">{{ __('Athlètes engagés · :count', ['count' => $entries->flatten()->count()]) }}</h2>
             <ul class="mt-3 divide-y divide-line">
                 @foreach ($entries->flatten() as $entry)
                     <li class="flex flex-wrap justify-between gap-x-4 py-2.5"><a href="{{ route('judokas.show', $entry->athlete) }}" class="font-semibold hover:underline">{{ $entry->person_name }}</a><span class="text-muted">{{ $entry->club->name }}</span></li>

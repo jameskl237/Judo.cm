@@ -11,6 +11,7 @@ use App\Models\Event;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -39,16 +40,16 @@ class DesignationService
             'role' => ['required', Rule::in(array_column(self::ROLES, 'value'))],
             'user_id' => ['required', 'string'],
             'position' => ['nullable', 'string', 'max:100'],
-        ], ['user_id.required' => 'Choisissez une personne.'])->validate();
+        ], ['user_id.required' => __('Choisissez une personne.')])->validate();
         $role = Role::from($data['role']);
 
         return DB::transaction(function () use ($actor, $event, $data, $role) {
             $event = $this->lock($event);
             $user = $this->people($role)->find($data['user_id'])
-                ?? throw ValidationException::withMessages(['user_id' => "Ce compte n'est pas actif, ou n'a pas le rôle « {$role->label()} »."]);
+                ?? throw ValidationException::withMessages(['user_id' => __('Ce compte n\'est pas actif, ou n\'a pas le rôle « :role ».', ['role' => $role->label()])]);
 
             if ($event->designations()->where(['user_id' => $user->id, 'role' => $role])->exists()) {
-                throw ValidationException::withMessages(['user_id' => 'Cette personne est déjà désignée.']);
+                throw ValidationException::withMessages(['user_id' => __('Cette personne est déjà désignée.')]);
             }
 
             $designation = $user->roleAssignments()->create([
@@ -76,7 +77,7 @@ class DesignationService
             $this->audit->record('designation.retrait', $actor, $event, ['compte' => $designation->user_id, 'role' => $designation->role->value]);
 
             if ($event->status === EventStatus::Published) {
-                $designation->user->notify(new InAppNotification('Désignation retirée', $event->title, 'calendar', route('calendar.show', $event, absolute: false)));
+                $designation->user->notify(new InAppNotification(Phrase::of('Désignation retirée'), $event->title, 'calendar', route('calendar.show', $event, absolute: false)));
             }
         });
     }
@@ -86,7 +87,7 @@ class DesignationService
     {
         foreach ($designations->loadMissing('user') as $designation) {
             Notification::send($designation->user, new InAppNotification(
-                'Vous êtes désigné', implode(' · ', array_filter([$event->title, $event->dates, $designation->position ?? $designation->role->label()])),
+                Phrase::of('Vous êtes désigné'), Phrase::of(':event · :date · :role', ['event' => $event->title, 'date' => [$event->starts_on, $event->ends_on], 'role' => $designation->position ?? Phrase::label($designation->role)]),
                 'calendar', route('designations', absolute: false),
             ));
         }
@@ -125,7 +126,7 @@ class DesignationService
         $event = Event::lockForUpdate()->findOrFail($event->id);
 
         if ($event->status === EventStatus::Cancelled || $event->isOver()) {
-            throw ValidationException::withMessages(['user_id' => 'Un événement annulé ou terminé ne se modifie plus.']);
+            throw ValidationException::withMessages(['user_id' => __('Un événement annulé ou terminé ne se modifie plus.')]);
         }
 
         return $event;
@@ -133,6 +134,6 @@ class DesignationService
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canDesignate($actor), AuthorizationException::class, 'Les désignations sont réservées au président.');
+        throw_unless($this->access->canDesignate($actor), AuthorizationException::class, __('Les désignations sont réservées au président.'));
     }
 }

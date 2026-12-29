@@ -11,9 +11,9 @@ enum PaymentStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'En attente',
-            self::Confirmed => 'Reçu',
-            self::Failed => 'Échec',
+            self::Pending => __('En attente'),
+            self::Confirmed => __('Reçu'),
+            self::Failed => __('Échec'),
         };
     }
 }

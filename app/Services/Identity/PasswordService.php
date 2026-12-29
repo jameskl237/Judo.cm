@@ -33,7 +33,7 @@ class PasswordService
         $key = "oubli-ip:{$ip}";
 
         if (RateLimiter::tooManyAttempts($key, 20)) {
-            throw ValidationException::withMessages(['login' => 'Trop de demandes. Réessayez plus tard.'])->status(429);
+            throw ValidationException::withMessages(['login' => __('Trop de demandes. Réessayez plus tard.')])->status(429);
         }
         RateLimiter::hit($key, 3600);
 
@@ -66,13 +66,13 @@ class PasswordService
         $key = "mdp:{$user->id}";
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            throw ValidationException::withMessages(['current_password' => 'Trop de tentatives. Réessayez plus tard.'])->status(429);
+            throw ValidationException::withMessages(['current_password' => __('Trop de tentatives. Réessayez plus tard.')])->status(429);
         }
 
         if (! Hash::check($current, $user->password)) {
             RateLimiter::hit($key, 900);
 
-            throw ValidationException::withMessages(['current_password' => 'Le mot de passe actuel est incorrect.']);
+            throw ValidationException::withMessages(['current_password' => __('Le mot de passe actuel est incorrect.')]);
         }
 
         Validator::make(['password' => $password], ['password' => ['required', self::rule()]])->validate();

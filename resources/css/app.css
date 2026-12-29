@@ -5,7 +5,8 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    /* Les polices japonaises viennent de l'appareil. */
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, ui-sans-serif, system-ui, sans-serif;
     --color-brand: #0d7a54;
     --color-brand-dark: #0b5a3f;
     --color-brand-soft: #e5f2ec;

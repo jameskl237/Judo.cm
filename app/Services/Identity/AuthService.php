@@ -47,7 +47,7 @@ class AuthService
         foreach ($limits as $key => [$max, $seconds]) {
             if (RateLimiter::tooManyAttempts($key, $max)) {
                 throw ValidationException::withMessages([
-                    'login' => 'Trop de tentatives. Réessayez dans '.RateLimiter::availableIn($key).' secondes.',
+                    'login' => __('Trop de tentatives. Réessayez dans :availablein secondes.', ['availablein' => RateLimiter::availableIn($key)]),
                 ])->status(429);
             }
         }
@@ -62,14 +62,14 @@ class AuthService
             }
             $this->audit->record('auth.echec', subject: $user);
 
-            throw ValidationException::withMessages(['login' => 'Identifiant ou mot de passe incorrect.']);
+            throw ValidationException::withMessages(['login' => __('Identifiant ou mot de passe incorrect.')]);
         }
 
         RateLimiter::clear("login:{$account}:{$ip}");
         RateLimiter::clear("login:{$account}");
 
         if ($user->status !== AccountStatus::Active) {
-            throw ValidationException::withMessages(['login' => "Ce compte n'est pas actif. Contactez la fédération."]);
+            throw ValidationException::withMessages(['login' => __('Ce compte n\'est pas actif. Contactez la fédération.')]);
         }
 
         $needsCode = $user->email_verified_at === null
@@ -88,7 +88,7 @@ class AuthService
     {
         return $this->codes->send($user, CodePurpose::Login)->id
             ?? throw ValidationException::withMessages([
-                'login' => 'Trop de codes demandés. Utilisez le dernier code reçu ou réessayez plus tard.',
+                'login' => __('Trop de codes demandés. Utilisez le dernier code reçu ou réessayez plus tard.'),
             ])->status(429);
     }
 

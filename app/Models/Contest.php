@@ -88,17 +88,22 @@ class Contest extends Model
     public function label(): string
     {
         return match ($this->phase) {
-            ContestPhase::Pool => "Poule {$this->pool}, tour {$this->round}",
+            ContestPhase::Pool => __('Poule :pool, tour :round', ['pool' => $this->pool, 'round' => $this->round]),
             ContestPhase::Bracket => self::roundName($this->round),
-            ContestPhase::Repechage => "Repêchage {$this->position}",
-            ContestPhase::Bronze => "Bronze {$this->position}",
+            ContestPhase::Repechage => __('Repêchage :position', ['position' => $this->position]),
+            ContestPhase::Bronze => __('Bronze :position', ['position' => $this->position]),
         };
     }
 
     /** « Demi-finale » : le tour d'un seul combat, pour les écrans de salle. */
     public function stage(): string
     {
-        return str_replace(['Demi-finales', 'Quarts', 'Huitièmes'], ['Demi-finale', 'Quart', 'Huitième'], $this->label());
+        return match ([$this->phase, $this->round]) {
+            [ContestPhase::Bracket, 4] => __('Demi-finale'),
+            [ContestPhase::Bracket, 8] => __('Quart de finale'),
+            [ContestPhase::Bracket, 16] => __('Huitième de finale'),
+            default => $this->label(),
+        };
     }
 
     /** « Vainqueur combat 3 », tant que l'athlète n'est pas connu. */
@@ -107,9 +112,9 @@ class Contest extends Model
         [$kind, $target, $rank] = [...explode(':', $from), null];
 
         return match ($kind) {
-            'winner' => "Vainqueur combat {$target}",
-            'loser' => "Perdant combat {$target}",
-            default => ($rank === '1' ? '1er' : "{$rank}e")." de la poule {$target}",
+            'winner' => __('Vainqueur combat :target', ['target' => $target]),
+            'loser' => __('Perdant combat :target', ['target' => $target]),
+            default => __(':rank de la poule :pool', ['rank' => $rank === '1' ? __('1er') : __(':ranke', ['rank' => $rank]), 'pool' => $target]),
         };
     }
 
@@ -117,11 +122,11 @@ class Contest extends Model
     public static function roundName(int $round): string
     {
         return match ($round) {
-            2 => 'Finale',
-            4 => 'Demi-finales',
-            8 => 'Quarts de finale',
-            16 => 'Huitièmes de finale',
-            default => intdiv($round, 2).'es de finale',
+            2 => __('Finale'),
+            4 => __('Demi-finales'),
+            8 => __('Quarts de finale'),
+            16 => __('Huitièmes de finale'),
+            default => __('1/:round de finale', ['round' => intdiv($round, 2)]),
         };
     }
 }

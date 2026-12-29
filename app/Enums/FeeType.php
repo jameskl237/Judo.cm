@@ -14,24 +14,24 @@ enum FeeType: string
     public function label(): string
     {
         return match ($this) {
-            self::AthleteLicence => 'Licence athlète',
-            self::YouthLicence => 'Licence athlète jeune',
-            self::CoachLicence => 'Licence coach',
-            self::RefereeLicence => 'Licence arbitre',
-            self::ClubAffiliation => 'Affiliation club',
-            self::CompetitionEntry => 'Engagement compétition',
+            self::AthleteLicence => __('Licence athlète'),
+            self::YouthLicence => __('Licence athlète jeune'),
+            self::CoachLicence => __('Licence coach'),
+            self::RefereeLicence => __('Licence arbitre'),
+            self::ClubAffiliation => __('Affiliation club'),
+            self::CompetitionEntry => __('Engagement compétition'),
         };
     }
 
     public function hint(): string
     {
         return match ($this) {
-            self::AthleteLicence => 'Seniors, juniors, cadets',
-            self::YouthLicence => 'Moins de 15 ans',
-            self::CoachLicence => 'Diplôme vérifié',
-            self::RefereeLicence => 'Grade arbitral requis',
-            self::ClubAffiliation => 'Par saison',
-            self::CompetitionEntry => 'Par défaut, modifiable par événement',
+            self::AthleteLicence => __('Seniors, juniors, cadets'),
+            self::YouthLicence => __('Moins de 15 ans'),
+            self::CoachLicence => __('Diplôme vérifié'),
+            self::RefereeLicence => __('Grade arbitral requis'),
+            self::ClubAffiliation => __('Par saison'),
+            self::CompetitionEntry => __('Par défaut, modifiable par événement'),
         };
     }
 }

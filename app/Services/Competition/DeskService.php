@@ -9,6 +9,7 @@ use App\Models\Contest;
 use App\Models\ContestAction;
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Carbon\CarbonImmutable;
@@ -50,7 +51,7 @@ class DeskService
             'side' => [Rule::requiredIf(fn (): bool => (bool) ContestActionType::tryFrom((string) ($input['type'] ?? ''))?->hasSide()), 'nullable', Rule::in(ContestEngine::SIDES)],
             'sequence' => ['nullable', 'integer'],
             'key' => ['required', 'string', 'max:64'],
-        ], ['key.required' => 'L\'en-tête Idempotency-Key est obligatoire.'], ['side' => 'combattant'])->validate();
+        ], ['key.required' => __('L\'en-tête Idempotency-Key est obligatoire.')], ['side' => __('combattant')])->validate();
         $type = ContestActionType::from($data['type']);
         $side = $type->hasSide() ? $data['side'] : null;
 
@@ -60,7 +61,7 @@ class DeskService
 
             if ($known = $actions->firstWhere('idempotency_key', $data['key'])) {
                 if ($known->type !== $type || $known->side !== $side) {
-                    $this->refuse('Cette clé a déjà servi pour une autre action.');
+                    $this->refuse(__('Cette clé a déjà servi pour une autre action.'));
                 }
 
                 return $this->describe($contest, $actions, $at);
@@ -79,7 +80,7 @@ class DeskService
             try {
                 $engine->apply($sequence, $type, $side, $at->getTimestampMs());
             } catch (DomainException $e) {
-                $this->refuse($e->getMessage());
+                $this->refuse(__($e->getMessage()));
             }
 
             $action = (new ContestAction)->forceFill([
@@ -92,7 +93,7 @@ class DeskService
 
             if ($cancelled) {
                 $this->audit->record('combats.correction', $actor, $contest->draw->event, [
-                    ...$this->details($contest), 'action' => $cancelled->type->label(), 'combattant' => self::SIDES[$cancelled->side] ?? null, 'temps' => self::time($cancelled->clock_ms),
+                    ...$this->details($contest), 'action' => Phrase::french(fn (): string => $cancelled->type->label()), 'combattant' => self::SIDES[$cancelled->side] ?? null, 'temps' => self::time($cancelled->clock_ms),
                 ]);
             }
 
@@ -126,7 +127,7 @@ class DeskService
             $this->assertCurrent($sequence, $actions);
             $engine = $this->replay($contest, $actions);
             $final = $engine->state();
-            $end = $final['end'] ?? $this->refuse('Le combat n\'est pas terminé.');
+            $end = $final['end'] ?? $this->refuse(__('Le combat n\'est pas terminé.'));
             $winner = $end['winner'] ? $contest->{$end['winner']} : null;
             $contest->forceFill([
                 'state' => ContestState::Finished, 'winner_entry_id' => $winner?->id, 'win_reason' => $end['reason'], 'finished_at' => now(), 'confirmed_by_id' => $actor->id,
@@ -134,7 +135,7 @@ class DeskService
             ])->save();
             $next = $this->progress->advance($contest->draw_id);
             $this->audit->record('combats.resultat', $actor, $contest->draw->event, [
-                ...$this->details($contest), 'vainqueur' => $winner?->person_name ?? 'aucun', 'motif' => $end['reason']->label(), 'suite' => $next ? 'combat '.implode(', ', $next) : null,
+                ...$this->details($contest), 'vainqueur' => $winner?->person_name ?? 'aucun', 'motif' => Phrase::french(fn (): string => $end['reason']->label()), 'suite' => $next ? 'combat '.implode(', ', $next) : null,
             ]);
             $state = $this->describe($contest, $actions);
             ContestUpdated::dispatch('contest.ended', $contest->draw->event_id, $contest, $this->public($state));
@@ -207,8 +208,8 @@ class DeskService
             'sequence' => $actions->last()?->sequence ?? 0, 'possible' => $possible, 'last' => $last && ! $finished ? self::name($last) : null,
             'actions' => $actions->map(fn (ContestAction $action): array => [
                 'sequence' => $action->sequence, 'type' => $action->type->value, 'side' => $action->side, 'label' => $action->type === ContestActionType::Undo
-                    ? 'Annulé : '.self::name($actions->firstWhere('id', $action->cancels_id)) : self::name($action),
-                'time' => ($action->golden ? 'GS ' : '').self::time($action->clock_ms), 'occurred_at' => $action->occurred_at->toIso8601ZuluString('millisecond'), 'operator' => $action->operator->full_name, 'cancelled' => $cancelled->has($action->id),
+                    ? __('Annulé : :name', ['name' => self::name($actions->firstWhere('id', $action->cancels_id))]) : self::name($action),
+                'time' => ($action->golden ? __('GS').' ' : '').self::time($action->clock_ms), 'occurred_at' => $action->occurred_at->toIso8601ZuluString('millisecond'), 'operator' => $action->operator->full_name, 'cancelled' => $cancelled->has($action->id),
             ])->values()->all(),
         ];
     }
@@ -250,19 +251,19 @@ class DeskService
     private function assertPlayable(Contest $contest): void
     {
         if (! DrawService::isOpen($contest->draw->event)) {
-            $this->refuse('Le pupitre ne sert que pendant la compétition.');
+            $this->refuse(__('Le pupitre ne sert que pendant la compétition.'));
         }
 
         if ($contest->state === ContestState::Finished) {
-            $this->refuse('Le résultat est confirmé : ce combat ne change plus.');
+            $this->refuse(__('Le résultat est confirmé : ce combat ne change plus.'));
         }
 
         if ($contest->called_at === null || ! $contest->is($this->current($contest->draw->event, $contest->tatami))) {
-            $this->refuse('Ce combat n\'est pas celui en cours sur ce tatami.');
+            $this->refuse(__('Ce combat n\'est pas celui en cours sur ce tatami.'));
         }
 
         if (! $contest->white_entry_id || ! $contest->blue_entry_id) {
-            $this->refuse('Les deux combattants ne sont pas encore connus.');
+            $this->refuse(__('Les deux combattants ne sont pas encore connus.'));
         }
     }
 
@@ -270,24 +271,24 @@ class DeskService
     private function assertCurrent(?int $sequence, Collection $actions): void
     {
         if ($sequence !== null && $sequence !== ($actions->last()?->sequence ?? 0)) {
-            $this->refuse('Le combat a changé sur un autre poste. Vérifiez l\'écran, puis recommencez.');
+            $this->refuse(__('Le combat a changé sur un autre poste. Vérifiez l\'écran, puis recommencez.'));
         }
     }
 
     private static function name(ContestAction $action): string
     {
-        return $action->type->label().($action->side ? ' '.mb_strtolower(self::SIDES[$action->side]) : '');
+        return $action->type->label().($action->side ? ' '.mb_strtolower(__(self::SIDES[$action->side])) : '');
     }
 
     /** @return array<string, mixed> */
     private function details(Contest $contest): array
     {
-        return ['categorie' => $contest->draw->category->label, 'combat' => $contest->number, 'tatami' => $contest->tatami];
+        return ['categorie' => Phrase::french(fn (): string => $contest->draw->category->label), 'combat' => $contest->number, 'tatami' => $contest->tatami];
     }
 
     private function authorize(User $actor, Contest $contest): void
     {
-        throw_unless($this->access->canRunCompetition($actor, $contest->draw->event_id), AuthorizationException::class, "Vous n'êtes pas désigné pour le pupitre de cet événement.");
+        throw_unless($this->access->canRunCompetition($actor, $contest->draw->event_id), AuthorizationException::class, __('Vous n\'êtes pas désigné pour le pupitre de cet événement.'));
     }
 
     private function refuse(string $message): never

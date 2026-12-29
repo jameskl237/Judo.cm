@@ -114,7 +114,7 @@ class Licence extends Model implements Payable
 
     public function paymentLabel(): string
     {
-        return "Licence {$this->season->name} · {$this->holder_name} ({$this->function->label()})";
+        return __('Licence :season · :holder_name (:function)', ['season' => $this->season->name, 'holder_name' => $this->holder_name, 'function' => $this->function->label()]);
     }
 
     public function payerClubId(): ?string

@@ -73,14 +73,14 @@ class SessionService
             // L'identifiant de session est un secret : on n'expose que son empreinte.
             'key' => hash('sha256', $s->id),
             'type' => 'web',
-            'name' => preg_match('/Mobile|Android|iPhone/', (string) $s->user_agent) ? 'Téléphone · navigateur' : 'Ordinateur · navigateur',
+            'name' => preg_match('/Mobile|Android|iPhone/', (string) $s->user_agent) ? __('Téléphone · navigateur') : __('Ordinateur · navigateur'),
             'current' => $s->id === $currentSessionId,
             'last_used' => now()->setTimestamp($s->last_activity),
         ]);
         $mobile = $user->tokens()->where('expires_at', '>', now())->latest()->get()->map(fn ($t) => [
             'key' => (string) $t->getKey(),
             'type' => 'token',
-            'name' => $t->name.' · application',
+            'name' => __(':t · application', ['t' => $t->name]),
             'current' => false,
             'last_used' => $t->last_used_at,
         ]);

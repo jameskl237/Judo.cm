@@ -6,6 +6,7 @@ use App\Enums\EntryStatus;
 use App\Enums\EventStatus;
 use App\Enums\EventType;
 use App\Enums\ScopeType;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,14 +90,14 @@ class Event extends Model
     /** « 5 000 FCFA par athlète » @return Attribute<string, never> */
     protected function entryFeeLabel(): Attribute
     {
-        return Attribute::get(fn (): string => $this->entry_fee === null ? 'Gratuit'
-            : number_format($this->entry_fee, 0, ',', ' ').' FCFA par '.($this->type === EventType::Competition ? 'athlète' : 'personne'));
+        return Attribute::get(fn (): string => $this->entry_fee === null ? __('Gratuit')
+            : __(':amount FCFA par :choice', ['amount' => number_format($this->entry_fee, 0, ',', ' '), 'choice' => $this->type === EventType::Competition ? __('athlète') : __('personne')]));
     }
 
     /** « Accepté · 10 000 FCFA » @return Attribute<string, never> */
     protected function categoryChange(): Attribute
     {
-        return Attribute::get(fn (): string => $this->category_change_fee === null ? 'Non accepté' : 'Accepté · '.number_format($this->category_change_fee, 0, ',', ' ').' FCFA');
+        return Attribute::get(fn (): string => $this->category_change_fee === null ? __('Non accepté') : __('Accepté · :amount FCFA', ['amount' => number_format($this->category_change_fee, 0, ',', ' ')]));
     }
 
     /** Un brouillon annulé n'a jamais été public et le reste. @param Builder<Event> $query */
@@ -125,15 +126,16 @@ class Event extends Model
     /** « 14–15 mars 2027 » @return Attribute<string, never> */
     protected function dates(): Attribute
     {
-        return Attribute::get(function (): string {
-            [$from, $to] = [$this->starts_on, $this->ends_on];
+        return Attribute::get(fn (): string => self::period($this->starts_on, $this->ends_on));
+    }
 
-            return match (true) {
-                $from->equalTo($to) => $to->isoFormat('D MMMM YYYY'),
-                $from->isSameMonth($to) => $from->day.'–'.$to->isoFormat('D MMMM YYYY'),
-                default => $from->isoFormat('D MMMM').' – '.$to->isoFormat('D MMMM YYYY'),
-            };
-        });
+    public static function period(CarbonInterface $from, CarbonInterface $to): string
+    {
+        return match (true) {
+            $from->equalTo($to) => $to->isoFormat(__('D MMMM YYYY')),
+            $from->isSameMonth($to) => __(':from–:to :month', ['from' => $from->day, 'to' => $to->day, 'month' => $to->isoFormat(__('MMMM YYYY'))]),
+            default => $from->isoFormat(__('D MMMM')).' – '.$to->isoFormat(__('D MMMM YYYY')),
+        };
     }
 
     /** @return Attribute<string, never> */

@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -63,7 +64,7 @@ class AccreditationService
 
         if ($badges->isEmpty() || $badges->count() > self::PRINT_LIMIT) {
             throw ValidationException::withMessages(['badges' => $badges->isEmpty()
-                ? 'Choisissez au moins un badge valable d\'un événement publié.' : 'Imprimez '.self::PRINT_LIMIT.' badges au plus à la fois.']);
+                ? __('Choisissez au moins un badge valable d\'un événement publié.') : __('Imprimez :print_limit badges au plus à la fois.', ['print_limit' => self::PRINT_LIMIT])]);
         }
 
         $this->audit->record('accreditation.impression', $actor, $event, ['badges' => $badges->count()]);
@@ -77,11 +78,11 @@ class AccreditationService
         $missing = $this->badges($actor, $event)->filter(fn (Badge $badge): bool => $badge->problem === null && ! $badge->hasPhoto());
 
         if ($missing->isEmpty()) {
-            throw ValidationException::withMessages(['badges' => 'Aucune photo ne manque.']);
+            throw ValidationException::withMessages(['badges' => __('Aucune photo ne manque.')]);
         }
 
         if (! Cache::add("accreditation-reminder:{$event->id}", true, now()->addDay())) {
-            throw ValidationException::withMessages(['badges' => 'Une relance est déjà partie depuis moins de 24 heures.']);
+            throw ValidationException::withMessages(['badges' => __('Une relance est déjà partie depuis moins de 24 heures.')]);
         }
 
         [$athletes, $accounts] = $missing->partition(fn (Badge $badge): bool => $badge->person instanceof Athlete);
@@ -90,12 +91,12 @@ class AccreditationService
         foreach ($athletes->groupBy(fn (Badge $badge): string => $clubs[$badge->person->id]) as $clubId => $group) {
             $names = $group->take(3)->map(fn (Badge $badge): string => $badge->person->full_name)->join(', ').($group->count() > 3 ? '…' : '');
             $this->notifications->toClub((string) $clubId, new InAppNotification(
-                $group->count() > 1 ? "{$group->count()} photos de badge manquantes" : 'Photo de badge manquante', "{$names} · {$event->title}", 'users', route('athletes', absolute: false),
+                $group->count() > 1 ? Phrase::of(':count photos de badge manquantes', ['count' => $group->count()]) : Phrase::of('Photo de badge manquante'), "{$names} · {$event->title}", 'users', route('athletes', absolute: false),
             ));
         }
 
         Notification::send($accounts->pluck('person')->unique('id'), new InAppNotification(
-            'Ajoutez votre photo', "Elle figurera sur votre badge · {$event->title}", 'user', route('account', absolute: false),
+            Phrase::of('Ajoutez votre photo'), Phrase::of('Elle figurera sur votre badge · :title', ['title' => $event->title]), 'user', route('account', absolute: false),
         ));
         $this->audit->record('accreditation.relance', $actor, $event, ['photos' => $missing->count()]);
 
@@ -135,6 +136,6 @@ class AccreditationService
 
     private function authorize(User $actor): void
     {
-        throw_unless($this->access->canManageEvents($actor), AuthorizationException::class, "Vous n'avez pas le droit de gérer les accréditations.");
+        throw_unless($this->access->canManageEvents($actor), AuthorizationException::class, __('Vous n\'avez pas le droit de gérer les accréditations.'));
     }
 }

@@ -14,11 +14,11 @@ enum Audience: string
     public function label(): string
     {
         return match ($this) {
-            self::Clubs => 'Responsables de club',
-            self::Coaches => 'Coachs',
-            self::Referees => 'Arbitres',
-            self::Staff => 'Staff technique',
-            self::Athletes => 'Athlètes',
+            self::Clubs => __('Responsables de club'),
+            self::Coaches => __('Coachs'),
+            self::Referees => __('Arbitres'),
+            self::Staff => __('Staff technique'),
+            self::Athletes => __('Athlètes'),
         };
     }
 

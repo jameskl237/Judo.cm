@@ -25,7 +25,7 @@ class MyProfile extends Component
         $this->resetErrorBag();
         $service->updatePhoto(Auth::user(), $this->athlete(), $this->photo);
         $this->reset('photo');
-        session()->flash('status', 'Photo enregistrée.');
+        session()->flash('status', __('Photo enregistrée.'));
     }
 
     public function render(AthleteService $service): View
