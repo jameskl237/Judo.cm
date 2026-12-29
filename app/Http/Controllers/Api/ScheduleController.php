@@ -5,16 +5,50 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Contest;
 use App\Models\ContestReferee;
+use App\Models\Entry;
 use App\Models\Event;
+use App\Services\Competition\CallService;
 use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
-/** Organisation des combats, pour le staff désigné et la fédération. */
+/** Ordre de passage, public, et organisation des combats, pour le staff désigné et la fédération. */
 class ScheduleController extends Controller
 {
-    public function __construct(private ScheduleService $schedule, private RefereeService $referees) {}
+    public function __construct(private ScheduleService $schedule, private RefereeService $referees, private CallService $calls) {}
+
+    /** Public : l'ordre de passage par tatami. day : une autre journée. Vide tant que la répartition n'est pas prête. */
+    public function show(Request $request, string $event): JsonResponse
+    {
+        $board = $this->calls->board(Event::public()->findOrFail($event), $request->string('day')->toString());
+        $side = fn (?Entry $entry, ?string $from): array => $entry ? ['athlete' => ['id' => $entry->athlete_id, 'name' => $entry->person_name], 'club' => $entry->club->only(['id', 'name'])] : ['from' => $from];
+        $row = fn (?Contest $contest): ?array => $contest ? [
+            'id' => $contest->id, 'number' => $contest->number, 'category' => $contest->draw->category->only(['id', 'label']), 'label' => $contest->label(),
+            'white' => $side($contest->white, $contest->white_from), 'blue' => $side($contest->blue, $contest->blue_from),
+            'planned_at' => $contest->planned_at->toIso8601String(), 'expected_at' => ($board['expected'][$contest->id] ?? null)?->toIso8601String(), 'called_at' => $contest->called_at?->toIso8601String(),
+        ] : null;
+
+        return response()->json(['data' => [
+            'day' => $board['day'], 'days' => $board['days'],
+            'tatamis' => array_map(fn (int $number, array $queue): array => ['tatami' => $number, 'current' => $row($queue['current']), 'next' => $queue['next']->map($row)->all()], array_keys($board['tatamis']), $board['tatamis']),
+        ]]);
+    }
+
+    public function call(Request $request, Contest $contest): Response
+    {
+        $this->calls->call($request->user(), $contest);
+
+        return response()->noContent();
+    }
+
+    public function cancelCall(Request $request, Contest $contest): Response
+    {
+        $this->calls->cancel($request->user(), $contest);
+
+        return response()->noContent();
+    }
 
     public function configure(Request $request, Event $event): JsonResponse
     {

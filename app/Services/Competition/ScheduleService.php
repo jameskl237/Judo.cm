@@ -73,6 +73,12 @@ class ScheduleService
             $settings = ['starts_at' => $data['starts_at'], ...array_map(intval(...), array_intersect_key($data, array_flip(['tatamis', 'referees', 'minutes', 'rest', 'pause'])))];
             $changed = array_keys(array_diff_assoc($settings, $current));
 
+            $started = $this->contests($event)->whereNotNull('called_at')->get();
+
+            if ($started->isNotEmpty() && $settings['tatamis'] < $current['tatamis']) {
+                throw ValidationException::withMessages(['tatamis' => 'La compétition a commencé : on ne retire plus de tatami.']);
+            }
+
             foreach ($data['categories'] as $id => $row) {
                 $category = $categories[$id];
                 $values = [];
@@ -83,6 +89,9 @@ class ScheduleService
                     $values['contest_day'] = $row['day'] === $event->starts_on->toDateString() ? null : $row['day'];
                 }
                 $category->forceFill($values);
+                if ($category->isDirty('contest_day') && $started->contains('draw.event_category_id', $id)) {
+                    throw ValidationException::withMessages(["categories.{$id}.day" => 'Cette catégorie a commencé : elle ne change plus de jour.']);
+                }
                 if ($category->isDirty()) {
                     $category->save();
                     $changed[] = $category->label;
@@ -103,7 +112,10 @@ class ScheduleService
         });
     }
 
-    /** Répartit tous les combats des tirages publiés. Refaire la répartition efface les déplacements et les arbitres. */
+    /**
+     * Répartit tous les combats des tirages publiés. Refaire la répartition efface les déplacements et les arbitres,
+     * sauf ceux d'une journée commencée : elle garde son ordre, et les combats nouveaux passent à la fin.
+     */
     public function plan(User $actor, Event $event): Event
     {
         $this->authorize($actor, $event);
@@ -117,8 +129,16 @@ class ScheduleService
             }
 
             $settings = $this->settings($event);
-            ContestReferee::whereIn('contest_id', array_column($rows, 'id'))->delete();
-            $this->store($event, $rows, $this->engine->plan($rows, $settings['tatamis'], $settings['rest'], $settings['pause']));
+            $kept = $this->startedQueues($event);
+            $keptIds = array_merge([], ...array_map(fn (array $queues): array => array_merge([], ...array_values($queues)), array_values($kept)));
+            $new = array_values(array_filter($rows, fn (array $row): bool => ! in_array($row['id'], $keptIds, true)));
+            ContestReferee::whereIn('contest_id', array_column($new, 'id'))->delete();
+            foreach ($this->engine->plan($new, $settings['tatamis'], $settings['rest'], $settings['pause']) as $day => $queues) {
+                foreach ($queues as $tatami => $queue) {
+                    $kept[$day][$tatami] = [...$kept[$day][$tatami] ?? [], ...$queue];
+                }
+            }
+            $this->store($event, $rows, $kept);
             $event->forceFill(['contests_planned_at' => now()])->save();
             $this->audit->record('combats.repartition', $actor, $event, ['combats' => count($rows), 'tatamis' => $settings['tatamis']]);
 
@@ -150,6 +170,10 @@ class ScheduleService
                 throw ValidationException::withMessages(['schedule' => 'La répartition est à refaire avant de déplacer un combat.']);
             }
 
+            if ($contest->called_at !== null) {
+                throw ValidationException::withMessages(['schedule' => 'Ce combat est déjà appelé : il ne se déplace plus.']);
+            }
+
             $queues = [];
             foreach ($contests as $row) {
                 $queues[$this->day($event, $row->draw->category)][$row->tatami][] = $row->id;
@@ -175,6 +199,11 @@ class ScheduleService
                 }
             }
 
+            $called = count(array_filter($queue, fn (string $id): bool => $contests[$id]->called_at !== null));
+            if ($place < $called && ! isset($data['tatami'])) {
+                throw ValidationException::withMessages(['schedule' => 'Le combat précédent est déjà appelé.']);
+            }
+            $place = max($place, $called);
             array_splice($queue, $place, 0, [$contest->id]);
             $queues[$day][$tatami] = $queue;
             $this->store($event, $this->rows($event), $queues);
@@ -183,6 +212,23 @@ class ScheduleService
                 'nouveau_tatami' => $tatami, 'nouvel_ordre' => $place + 1,
             ]);
         });
+    }
+
+    /** Les journées où un combat est déjà appelé, dans leur ordre actuel. @return array<string, array<int, list<string>>> */
+    private function startedQueues(Event $event): array
+    {
+        $contests = $this->contests($event)->whereNotNull('tatami')->orderBy('running_order')->get()
+            // Une catégorie passée à un autre jour n'y est plus.
+            ->filter(fn (Contest $contest): bool => $contest->planned_at->timezone(self::TIMEZONE)->toDateString() === $this->day($event, $contest->draw->category));
+        $queues = [];
+
+        foreach ($contests->groupBy(fn (Contest $contest): string => $this->day($event, $contest->draw->category)) as $day => $group) {
+            if ($group->whereNotNull('called_at')->isNotEmpty()) {
+                $queues[$day] = $group->groupBy('tatami')->map(fn (Collection $queue): array => $queue->modelKeys())->all();
+            }
+        }
+
+        return $queues;
     }
 
     /** Combats à disputer, sans les exempts. @return Builder<Contest> */

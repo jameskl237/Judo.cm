@@ -6,6 +6,7 @@ use App\Enums\EventType;
 use App\Models\Contest;
 use App\Models\Draw;
 use App\Models\Event;
+use App\Services\Competition\CallService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
@@ -17,7 +18,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Organisation des combats (CMP-06 à CMP-08) : staff désigné pour cet événement, ou fédération. */
+/** Organisation des combats (CMP-06 à CMP-09) : staff désigné pour cet événement, ou fédération. */
 #[Title('Combats')]
 class Contests extends Component
 {
@@ -83,6 +84,22 @@ class Contests extends Component
         session()->flash('status', "Combat {$contest->number} · {$contest->draw->category->label} déplacé. Les heures sont recalculées.");
     }
 
+    public function callContest(string $contestId, ScheduleService $schedule, CallService $calls): void
+    {
+        $this->resetErrorBag();
+        $contest = $schedule->contests($this->event())->findOrFail($contestId);
+        $calls->call(Auth::user(), $contest);
+        session()->flash('status', "Combat {$contest->number} · {$contest->draw->category->label} appelé sur le tatami {$contest->tatami}.");
+    }
+
+    public function cancelCall(string $contestId, ScheduleService $schedule, CallService $calls): void
+    {
+        $this->resetErrorBag();
+        $contest = $schedule->contests($this->event())->findOrFail($contestId);
+        $calls->cancel(Auth::user(), $contest);
+        session()->flash('status', "Appel du combat {$contest->number} annulé.");
+    }
+
     public function completeReferees(RefereeService $referees, bool $restart = false): void
     {
         $this->resetErrorBag();
@@ -105,13 +122,13 @@ class Contests extends Component
         session()->flash('status', "Arbitres du combat {$contest->number} · {$contest->draw->category->label} enregistrés.");
     }
 
-    public function render(ScheduleService $schedule, RefereeService $referees, AccessService $access): View
+    public function render(ScheduleService $schedule, RefereeService $referees, CallService $calls, AccessService $access): View
     {
         $event = $this->event();
         abort_unless($access->canRunCompetition(Auth::user(), $event->id), 403);
         $contests = $schedule->contests($event)->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club', 'referees.user'])->orderBy('running_order')->get();
         $planned = $contests->whereNotNull('tatami')->groupBy(fn (Contest $contest): string => $schedule->day($event, $contest->draw->category))->sortKeys();
-        $day = $planned->has($this->day) ? $this->day : (string) $planned->keys()->first();
+        $day = $planned->has($this->day) ? $this->day : (string) ($planned->keys()->first(fn (string $date): bool => $date >= Event::today()) ?? $planned->keys()->last());
 
         return view('competition.contests', [
             'event' => $event,
@@ -123,10 +140,13 @@ class Contests extends Component
             'current' => $day,
             'tatamis' => $planned->get($day, collect())->groupBy('tatami')->sortKeys(),
             'ends' => $contests->whereNotNull('planned_at')->mapWithKeys(fn (Contest $contest): array => [$contest->id => $contest->planned_at->addMinutes($schedule->minutes($event, $contest->draw->category))]),
+            'callable' => $day !== '' && $day <= Event::today(),
+            'visible' => $calls->isVisible($event),
+            'started' => $contests->contains('called_at', '!=', null),
             'count' => $schedule->settings($event)['tatamis'],
             'perContest' => $perContest = $schedule->settings($event)['referees'],
             'referees' => $referees->overview($event),
-            'incomplete' => $contests->whereNotNull('tatami')->filter(fn (Contest $contest): bool => $contest->referees->count() < $perContest)->count(),
+            'incomplete' => $contests->whereNotNull('tatami')->filter(fn (Contest $contest): bool => $contest->called_at === null && $contest->referees->count() < $perContest)->count(),
             'federal' => Auth::user()->can('manage-draws'),
         ]);
     }

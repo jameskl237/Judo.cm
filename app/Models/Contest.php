@@ -19,7 +19,7 @@ class Contest extends Model
     {
         return [
             'phase' => ContestPhase::class, 'state' => ContestState::class, 'number' => 'integer', 'round' => 'integer', 'position' => 'integer',
-            'tatami' => 'integer', 'running_order' => 'integer', 'planned_at' => 'immutable_datetime',
+            'tatami' => 'integer', 'running_order' => 'integer', 'planned_at' => 'immutable_datetime', 'called_at' => 'immutable_datetime',
         ];
     }
 
@@ -45,6 +45,19 @@ class Contest extends Model
     public function referees(): HasMany
     {
         return $this->hasMany(ContestReferee::class)->orderBy('position');
+    }
+
+    /** Un des combattants sort de cet autre combat du même tirage, ou de sa poule. */
+    public function comesFrom(Contest $other): bool
+    {
+        foreach (array_filter([$this->white_from, $this->blue_from]) as $from) {
+            [$kind, $target] = explode(':', $from);
+            if ($kind === 'pool' ? $other->pool === $target : (string) $other->number === $target) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function isBye(): bool

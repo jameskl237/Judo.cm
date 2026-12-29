@@ -39,6 +39,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);
+    Route::get('competitions/{event}/schedule', [ScheduleController::class, 'show']);
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
@@ -71,6 +72,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('competitions/{event}/schedule', [ScheduleController::class, 'store']);
     Route::post('competitions/{event}/referees', [ScheduleController::class, 'completeReferees']);
     Route::put('contests/{contest}/referees', [ScheduleController::class, 'assignReferee']);
+    Route::post('contests/{contest}/call', [ScheduleController::class, 'call']);
+    Route::delete('contests/{contest}/call', [ScheduleController::class, 'cancelCall']);
     Route::patch('contests/{contest}', [ScheduleController::class, 'move']);
 
     Route::get('licences', [LicenceController::class, 'index']);

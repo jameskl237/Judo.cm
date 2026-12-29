@@ -33,6 +33,8 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');
     Route::get('/calendrier/{event}/tirages', Competition\PublicDraws::class)->name('calendar.draws');
     Route::get('/calendrier/{event}/tirages/impression', [DrawPrintController::class, 'public'])->name('calendar.draws.print');
+    Route::get('/calendrier/{event}/passage', Competition\RunningOrder::class)->name('calendar.order');
+    Route::get('/ecrans/{event}/appel', Competition\CallScreen::class)->name('screens.call');
 });
 
 // Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.

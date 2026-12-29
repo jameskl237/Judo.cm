@@ -3,6 +3,7 @@
 namespace App\Livewire\Events;
 
 use App\Models\Event;
+use App\Services\Competition\CallService;
 use App\Services\Competition\DrawService;
 use App\Services\Events\EntryService;
 use Illuminate\Contracts\View\View;
@@ -22,12 +23,13 @@ class PublicEvent extends Component
         $this->eventId = $event->id;
     }
 
-    public function render(EntryService $entries, DrawService $draws): View
+    public function render(EntryService $entries, DrawService $draws, CallService $calls): View
     {
         $event = Event::public()->with(['region', 'categories', 'minGrade'])->findOrFail($this->eventId);
 
         return view('events.public-event', [
             'event' => $event,
+            'hasOrder' => $calls->isVisible($event),
             'hasDraws' => $draws->public($event)->exists(),
             'entries' => $entries->published($event)->sortBy('athlete.last_name')->groupBy('event_category_id'),
         ])->title($event->title);

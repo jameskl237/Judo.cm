@@ -50,16 +50,18 @@ class RefereeService
             }
 
             $contests = $this->contests($event);
-            $before = $this->places($contests);
+            // Les combats déjà appelés gardent leurs arbitres.
+            $open = $contests->whereNull('called_at');
+            $before = $this->places($restart ? $contests->whereNotNull('called_at') : $contests);
             $count = $this->schedule->settings($event)['referees'];
-            $places = $this->engine->complete($this->rows($event, $contests), $referees, $restart ? [] : $before, $count);
+            $places = $this->engine->complete($this->rows($event, $contests), $referees, $before, $count);
 
-            foreach ($contests as $contest) {
+            foreach ($open as $contest) {
                 $this->store($contest, $places[$contest->id] ?? []);
             }
 
-            $empty = $contests->count() * $count - array_sum(array_map(count(...), $places));
-            $this->audit->record('combats.arbitres', $actor, $event, ['combats' => $contests->count(), 'arbitres' => count($referees), 'places_vides' => $empty, 'depuis_zero' => $restart]);
+            $empty = $open->count() * $count - array_sum(array_map(count(...), array_intersect_key($places, $open->keyBy('id')->all())));
+            $this->audit->record('combats.arbitres', $actor, $event, ['combats' => $open->count(), 'arbitres' => count($referees), 'places_vides' => $empty, 'depuis_zero' => $restart]);
 
             return $empty;
         });

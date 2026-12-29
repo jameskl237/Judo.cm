@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Services\Competition;
+
+use App\Enums\EventStatus;
+use App\Events\ContestCalled;
+use App\Models\Contest;
+use App\Models\Event;
+use App\Models\User;
+use App\Services\Identity\AccessService;
+use App\Services\Identity\AuditLogger;
+use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Appel des combats et ordre de passage (CMP-09). Le staff appelle ; tout le monde peut lire. */
+class CallService
+{
+    public function __construct(
+        private AccessService $access,
+        private AuditLogger $audit,
+        private ScheduleService $schedule,
+    ) {}
+
+    /** Appelle le prochain combat de son tatami. */
+    public function call(User $actor, Contest $contest): void
+    {
+        $this->change($actor, $contest, function (Event $event, Collection $contests, Contest $contest) use ($actor): void {
+            $next = $contests->where('tatami', $contest->tatami)->whereNull('called_at')->first();
+
+            if ($contest->called_at !== null || ! $contest->is($next)) {
+                $this->refuse($contest->called_at ? 'Ce combat est déjà appelé.' : "Ce n'est pas le prochain combat du tatami {$contest->tatami}.");
+            }
+
+            if ($this->schedule->day($event, $contest->draw->category) > Event::today()) {
+                $this->refuse('Les combats s\'appellent le jour prévu, pas avant.');
+            }
+
+            $waiting = $contests->first(fn (Contest $other): bool => $other->called_at === null && $other->draw_id === $contest->draw_id && $contest->comesFrom($other));
+
+            if ($waiting) {
+                $this->refuse("Le combat {$waiting->number}, sur le tatami {$waiting->tatami}, doit passer avant : il désigne un des combattants.");
+            }
+
+            $contest->forceFill(['called_at' => now()])->save();
+            $this->audit->record('combats.appel', $actor, $event, $this->details($contest));
+            ContestCalled::dispatch($event->id, $contest);
+        });
+    }
+
+    /** Appel fait par erreur : seul le dernier du tatami s'annule. */
+    public function cancel(User $actor, Contest $contest): void
+    {
+        $this->change($actor, $contest, function (Event $event, Collection $contests, Contest $contest) use ($actor): void {
+            if (! $contest->is($contests->where('tatami', $contest->tatami)->whereNotNull('called_at')->last())) {
+                $this->refuse('Seul le dernier combat appelé du tatami peut être annulé.');
+            }
+
+            if ($contests->contains(fn (Contest $other): bool => $other->called_at !== null && $other->draw_id === $contest->draw_id && $other->comesFrom($contest))) {
+                $this->refuse('Un combat qui dépend de celui-ci est déjà appelé.');
+            }
+
+            $contest->forceFill(['called_at' => null])->save();
+            $this->audit->record('combats.appel_annule', $actor, $event, $this->details($contest));
+        });
+    }
+
+    /** L'ordre est public une fois la répartition à jour, et le reste dès que la compétition a commencé. */
+    public function isVisible(Event $event): bool
+    {
+        return $event->status === EventStatus::Published && $this->schedule->contests($event)->whereNotNull('tatami')
+            ->when($event->contests_planned_at === null, fn ($query) => $query->whereNotNull('called_at'))->exists();
+    }
+
+    /**
+     * L'ordre de passage d'une journée : aujourd'hui si elle compte, sinon la prochaine.
+     *
+     * @return array{day: ?string, days: list<string>, tatamis: array<int, array{current: ?Contest, next: Collection<int, Contest>}>, expected: array<string, CarbonImmutable>}
+     */
+    public function board(Event $event, ?string $day = null): array
+    {
+        if (! $this->isVisible($event)) {
+            return ['day' => null, 'days' => [], 'tatamis' => [], 'expected' => []];
+        }
+
+        $byDay = $this->schedule->contests($event)->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club'])->whereNotNull('tatami')->orderBy('running_order')->get()
+            ->groupBy(fn (Contest $contest): string => $this->schedule->day($event, $contest->draw->category))->sortKeys();
+        $days = $byDay->keys()->all();
+        $day = in_array($day, $days, true) ? $day : ($byDay->keys()->first(fn (string $date): bool => $date >= Event::today()) ?? end($days));
+        [$tatamis, $expected] = [[], []];
+
+        foreach ($byDay[$day]->groupBy('tatami')->sortKeys() as $number => $queue) {
+            $current = $queue->whereNotNull('called_at')->last();
+            $next = $queue->whereNull('called_at')->values();
+            $tatamis[$number] = ['current' => $current, 'next' => $next];
+            $expected += $this->expected($day, $current, $next);
+        }
+
+        return ['day' => $day, 'days' => $days, 'tatamis' => $tatamis, 'expected' => $expected];
+    }
+
+    /**
+     * Heure probable : l'heure prévue, décalée du retard ou de l'avance du tatami.
+     *
+     * @param  Collection<int, Contest>  $next
+     * @return array<string, CarbonImmutable>
+     */
+    private function expected(string $day, ?Contest $current, Collection $next): array
+    {
+        if ($next->isEmpty()) {
+            return [];
+        }
+
+        $seconds = 0;
+        if ($day === Event::today()) {
+            $late = now()->getTimestamp() - $next->first()->planned_at->getTimestamp();
+            $seconds = max($late, $current ? $current->called_at->getTimestamp() - $current->planned_at->getTimestamp() : 0);
+        }
+
+        return $next->mapWithKeys(fn (Contest $contest): array => [$contest->id => $contest->planned_at->addSeconds($seconds)])->all();
+    }
+
+    /** @param callable(Event, Collection<int, Contest>, Contest): void $action */
+    private function change(User $actor, Contest $contest, callable $action): void
+    {
+        $event = $contest->draw->event;
+        throw_unless($this->access->canRunCompetition($actor, $event->id), AuthorizationException::class, "Vous n'êtes pas désigné pour appeler les combats de cet événement.");
+
+        DB::transaction(function () use ($event, $contest, $action) {
+            $event = Event::lockForUpdate()->findOrFail($event->id);
+
+            if (! DrawService::isOpen($event)) {
+                $this->refuse('Les combats s\'appellent pour une compétition publiée, ni annulée ni terminée.');
+            }
+
+            // Une journée après l'autre : chaque tatami reprend au premier combat de la suivante.
+            $contests = $this->schedule->contests($event)->whereNotNull('tatami')->get();
+            $day = fn (Contest $row): string => $this->schedule->day($event, $row->draw->category);
+            $contest = $contests->find($contest->id) ?? $this->refuse('Ce combat n\'est pas réparti.');
+            $action($event, $contests->filter(fn (Contest $row): bool => $day($row) === $day($contest))->sortBy('running_order')->values(), $contest);
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function details(Contest $contest): array
+    {
+        return ['categorie' => $contest->draw->category->label, 'combat' => $contest->number, 'tatami' => $contest->tatami];
+    }
+
+    private function refuse(string $message): never
+    {
+        throw ValidationException::withMessages(['schedule' => $message]);
+    }
+}

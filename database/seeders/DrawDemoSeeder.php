@@ -16,6 +16,7 @@ use App\Models\WeighIn;
 use App\Models\WeightCategory;
 use App\Services\Events\DesignationService;
 use App\Services\Events\EventService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -43,10 +44,11 @@ class DrawDemoSeeder extends Seeder
             $agent = User::where('email', 'agent@judo.test')->firstOrFail();
             $clubs = Club::where('active', true)->orderBy('name')->take(4)->get();
             $weights = WeightCategory::where(['sex' => 'M', 'is_over' => false])->whereIn('limit_kg', array_keys(self::CATEGORIES))->whereRelation('ageCategory', 'name', 'Seniors')->get();
-            $tomorrow = today()->addDay()->toDateString();
+            // Aujourd'hui et demain : les combats s'appellent le jour prévu.
+            $today = Event::today();
             $event = $events->publish($agent, $events->create($agent, [
                 'type' => 'competition', 'title' => 'Tournoi de démonstration', 'region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé',
-                'starts_on' => $tomorrow, 'ends_on' => $tomorrow, 'entry_deadline' => today()->toDateString(), 'categories' => $weights->pluck('id')->all(),
+                'starts_on' => $today, 'ends_on' => CarbonImmutable::parse($today)->addDay()->toDateString(), 'entry_deadline' => $today, 'categories' => $weights->pluck('id')->all(),
             ]));
 
             $this->designate($event, $clubs);

@@ -191,6 +191,10 @@ class DrawService
                 throw ValidationException::withMessages(['reason' => 'Ce tirage n\'est pas publié.']);
             }
 
+            if ($draw->contests()->whereNotNull('called_at')->exists()) {
+                throw ValidationException::withMessages(['reason' => 'Des combats de cette catégorie sont déjà appelés : son tirage ne se retire plus.']);
+            }
+
             $draw->forceFill(['status' => DrawStatus::Withdrawn, 'withdrawn_by_id' => $actor->id, 'withdrawn_at' => now(), 'withdrawal_reason' => $reason])->save();
             $event->forceFill(['contests_planned_at' => null])->save();
             $this->audit->record('tirage.retrait', $actor, $draw, ['categorie' => $draw->category->label, 'motif' => $reason]);
