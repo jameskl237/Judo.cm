@@ -53,6 +53,7 @@ class AuditJournal
         'pesee.refused' => 'Pesée : refusé, hors catégorie', 'pesee.frais_payes' => 'Frais de surclassement payés', 'pesee.paiement_a_rembourser' => 'Frais de surclassement à rembourser',
         'tirage.criteres' => 'Critères de tirage modifiés', 'tirage.generation' => 'Tirage effectué', 'tirage.publication' => 'Tirage publié', 'tirage.retrait' => 'Tirage publié retiré',
         'combats.reglages' => 'Réglages des combats modifiés', 'combats.repartition' => 'Combats répartis', 'combats.deplacement' => 'Combat déplacé',
+        'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
         'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',

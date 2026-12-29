@@ -8,16 +8,18 @@
     <x-page-header title="Combats" :subtitle="$event->title.' · '.$event->dates">
         <a href="{{ $federal ? route('events.show', $event) : route('designations') }}" class="btn btn-light">{{ $federal ? 'Retour à l’événement' : 'Mes désignations' }}</a>
         @if ($open && $total)
-            <button type="button" wire:click="plan" @if ($planned->isNotEmpty()) wire:confirm="Refaire la répartition ? Les déplacements faits à la main seront perdus." @endif wire:loading.attr="disabled"
+            <button type="button" wire:click="plan" @if ($planned->isNotEmpty()) wire:confirm="Refaire la répartition ? Les déplacements et les arbitres déjà choisis seront perdus." @endif wire:loading.attr="disabled"
                 @class(['btn', 'btn-primary' => ! $event->contests_planned_at, 'btn-light' => $event->contests_planned_at])>{{ $planned->isEmpty() ? 'Répartir les combats' : 'Refaire la répartition' }}</button>
         @endif
     </x-page-header>
     <x-status />
     <x-form-errors name="schedule" />
+    <x-form-errors name="referees" />
     @if (! $open) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">L’événement est annulé ou terminé : ses combats ne changent plus.</p>
     @elseif ($planned->isNotEmpty() && ! $event->contests_planned_at) <p class="rounded-xl bg-rose px-4 py-3 text-sm font-medium text-rose-ink">Un tirage, une date ou un réglage a changé. Refaites la répartition : cet ordre n’est plus à jour.</p> @endif
     @if ($missing->isNotEmpty()) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">Tirage pas encore publié : {{ $missing->pluck('label')->join(', ', ' et ') }}. Ces combats ne sont pas répartis.</p> @endif
     <div class="grid items-start gap-5 xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <div class="grid min-w-0 gap-5">
         <form wire:submit="save" class="card grid min-w-0 gap-4">
             <h2 class="text-lg font-extrabold">Réglages</h2>
             <fieldset class="grid gap-4" @disabled(! $open)>
@@ -46,6 +48,30 @@
                 <button class="btn btn-light" wire:loading.attr="disabled">Enregistrer les réglages</button>
             </fieldset>
         </form>
+        <section class="card">
+            <h2 class="text-lg font-extrabold">Arbitres · {{ $referees['people']->count() }}</h2>
+            @if ($planned->isNotEmpty() && $referees['people']->isNotEmpty())
+                <p class="mt-1 text-sm text-muted">{{ $incomplete ? $incomplete.($incomplete > 1 ? ' combats attendent' : ' combat attend').' encore un arbitre.' : 'Tous les combats ont leurs arbitres.' }}</p>
+                @if ($referees['problems']) <p class="mt-3 rounded-xl bg-rose px-4 py-3 text-sm font-medium text-rose-ink">{{ count($referees['problems']) }} {{ count($referees['problems']) > 1 ? 'combats ont un arbitre' : 'combat a un arbitre' }} à remplacer, signalé en rouge dans la liste.</p> @endif
+            @endif
+            @if ($movable && $referees['people']->isNotEmpty())
+                <div class="mt-4 grid gap-3">
+                    @if ($incomplete || $referees['problems']) <button type="button" wire:click="completeReferees" wire:loading.attr="disabled" class="btn btn-primary">{{ $referees['loads'] ? 'Compléter et corriger' : 'Affecter les arbitres' }}</button> @endif
+                    @if ($referees['loads']) <button type="button" wire:click="completeReferees(true)" wire:confirm="Refaire toute l’affectation ? Les choix faits à la main seront perdus." wire:loading.attr="disabled" class="btn btn-light">Tout réaffecter</button> @endif
+                </div>
+            @endif
+            <ul class="mt-3 divide-y divide-line">
+                @forelse ($referees['people'] as $person)
+                    <li wire:key="ref-{{ $person->id }}" class="flex items-start justify-between gap-3 py-2.5 text-sm">
+                        <span class="min-w-0"><span class="block font-semibold">{{ $person->full_name }}</span>
+                            <span @class(['text-muted' => $referees['clubs'][$person->id], 'font-medium text-warm-ink' => ! $referees['clubs'][$person->id]])>{{ implode(', ', $referees['clubs'][$person->id]) ?: 'Club inconnu : à vérifier par vous' }}</span></span>
+                        <span class="shrink-0 text-muted">{{ $referees['loads'][$person->id] ?? 0 }} {{ ($referees['loads'][$person->id] ?? 0) > 1 ? 'combats' : 'combat' }}</span></li>
+                @empty
+                    <li class="py-2 text-sm text-muted">Aucun arbitre désigné. Le président les choisit dans les désignations de l’événement.</li>
+                @endforelse
+            </ul>
+        </section>
+        </div>
         <section class="card min-w-0">
             <h2 class="mb-4 text-lg font-extrabold">Ordre des combats</h2>
             @if ($planned->isEmpty())
@@ -67,9 +93,12 @@
                                     <p class="mt-1 flex items-center gap-2 text-sm"><i class="size-3 shrink-0 rounded-sm border border-muted/60 {{ $class }}"></i><span class="sr-only">{{ $color }} : </span>
                                         @if ($entry) <span><span class="font-semibold">{{ $entry->person_name }}</span> <span class="text-muted">{{ $entry->club->name }}</span></span> @else <span class="text-muted">{{ App\Models\Contest::sourceLabel($from) }}</span> @endif</p>
                                 @endforeach
+                                @if ($contest->referees->isNotEmpty()) <p class="mt-1.5 text-sm text-muted">{{ $contest->referees->count() > 1 ? 'Arbitres' : 'Arbitre' }} : {{ $contest->referees->pluck('user.full_name')->join(', ') }}</p> @endif
+                                @foreach ($referees['problems'][$contest->id] ?? [] as $problem) <p class="mt-1 text-sm font-medium text-flag-red">{{ $problem }}</p> @endforeach
                             </div>
                             @if ($movable)
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($referees['people']->isNotEmpty()) <button type="button" wire:click="askReferees('{{ $contest->id }}')" aria-expanded="{{ $refereeing === $contest->id ? 'true' : 'false' }}" aria-label="Choisir les arbitres du {{ $name }}" class="btn btn-light px-3! py-2! text-sm!">Arbitres</button> @endif
                                     <button type="button" wire:click="move('{{ $contest->id }}', 'up')" wire:loading.attr="disabled" @disabled($loop->first) aria-label="Avancer le {{ $name }}" class="btn btn-light px-3! py-2!">↑</button>
                                     <button type="button" wire:click="move('{{ $contest->id }}', 'down')" wire:loading.attr="disabled" @disabled($loop->last) aria-label="Reculer le {{ $name }}" class="btn btn-light px-3! py-2!">↓</button>
                                     @if ($count > 1)
@@ -77,6 +106,20 @@
                                             @foreach (range(1, $count) as $number) @if ($number !== $contest->tatami) <option value="{{ $number }}">Tatami {{ $number }}</option> @endif @endforeach</select>
                                     @endif
                                 </div>
+                                @if ($refereeing === $contest->id)
+                                    <div class="grid w-full gap-3 rounded-xl bg-paper p-4 sm:grid-cols-3">
+                                        @foreach (range(1, $perContest) as $position)
+                                            @php($holder = $contest->referees->firstWhere('position', $position)?->user_id)
+                                            <div wire:key="place-{{ $contest->id }}-{{ $position }}-{{ $holder }}"><label for="place-{{ $position }}" class="mb-1.5 block text-sm font-semibold">{{ App\Models\ContestReferee::role($position) }}</label>
+                                                <select id="place-{{ $position }}" x-on:change="$wire.assign({{ $position }}, $event.target.value)" class="input"><option value="">Personne</option>
+                                                    @if ($holder && ! $referees['people']->has($holder)) <option selected disabled>{{ $contest->referees->firstWhere('position', $position)->user->full_name }} · plus désigné</option> @endif
+                                                    @foreach ($referees['people'] as $person)
+                                                        @php($reason = match ($referees['obstacles'][$contest->id][$person->id] ?? null) { 'club' => 'même club', 'busy' => 'occupé', default => $holder !== $person->id && $contest->referees->contains('user_id', $person->id) ? 'déjà sur ce combat' : null })
+                                                        <option value="{{ $person->id }}" @selected($holder === $person->id) @disabled($reason)>{{ $person->full_name }}{{ $reason ? " · {$reason}" : '' }}</option>
+                                                    @endforeach</select></div>
+                                        @endforeach
+                                    </div>
+                                @endif
                             @endif
                         </li>
                     @empty

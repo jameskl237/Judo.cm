@@ -3,15 +3,21 @@
 namespace Database\Seeders;
 
 use App\Enums\EntryStatus;
+use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Entry;
+use App\Models\Event;
+use App\Models\Licence;
 use App\Models\Region;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
+use App\Services\Events\DesignationService;
 use App\Services\Events\EventService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,12 +49,15 @@ class DrawDemoSeeder extends Seeder
                 'starts_on' => $tomorrow, 'ends_on' => $tomorrow, 'entry_deadline' => today()->toDateString(), 'categories' => $weights->pluck('id')->all(),
             ]));
 
+            $this->designate($event, $clubs);
+
             foreach ($event->categories as $category) {
                 foreach (range(1, self::CATEGORIES[$category->limit_kg]) as $n) {
                     $club = $clubs[$n % $clubs->count()];
                     $entry = (new Entry)->forceFill([
                         'event_id' => $event->id, 'event_category_id' => $category->id, 'club_id' => $club->id, 'function' => 'athlete', 'status' => EntryStatus::Validated, 'video_consented_at' => now(),
-                        'athlete_id' => Athlete::factory()->create(['club_id' => $club->id, 'sex' => 'M', 'last_name' => self::NAMES[$n - 1], 'first_name' => "Test {$category->limit_kg}"])->id,
+                        'athlete_id' => (Athlete::firstWhere($name = ['last_name' => self::NAMES[$n - 1], 'first_name' => "Test {$category->limit_kg}"])
+                            ?? Athlete::factory()->create([...$name, 'club_id' => $club->id, 'sex' => 'M']))->id,
                     ]);
                     $entry->save();
                     (new WeighIn)->forceFill([
@@ -57,5 +66,24 @@ class DrawDemoSeeder extends Seeder
                 }
             }
         });
+    }
+
+    /** Le staff et six arbitres licenciés dans trois clubs, pour organiser les combats. @param Collection<int, Club> $clubs */
+    private function designate(Event $event, Collection $clubs): void
+    {
+        $designations = app(DesignationService::class);
+        $president = User::where('email', 'president@judo.test')->firstOrFail();
+        $season = Season::whereDate('starts_on', '<=', $event->starts_on)->whereDate('ends_on', '>=', $event->starts_on)->firstOrFail();
+        $designations->designate($president, $event, ['user_id' => User::where('email', 'staff@judo.test')->firstOrFail()->id, 'role' => 'technical_staff', 'position' => 'Responsable des combats']);
+
+        foreach (['Biloa', 'Ekani', 'Manga', 'Nkolo', 'Sadou', 'Tamo'] as $n => $name) {
+            $referee = User::firstWhere('email', $email = 'arbitre'.($n + 1).'@judo.test') ?? User::factory()->role(Role::Referee)->create([
+                'last_name' => $name, 'first_name' => 'Arbitre', 'email' => $email, 'password' => 'judocm2026',
+            ]);
+            Licence::where(['user_id' => $referee->id, 'season_id' => $season->id])->exists() || (new Licence)->forceFill([
+                'user_id' => $referee->id, 'club_id' => $clubs[$n % min(3, $clubs->count())]->id, 'season_id' => $season->id, 'function' => 'referee', 'amount' => 0, 'status' => 'validated',
+            ])->save();
+            $designations->designate($president, $event, ['user_id' => $referee->id, 'role' => 'referee']);
+        }
     }
 }

@@ -24,6 +24,7 @@ use App\Models\WeightCategory;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
 use App\Services\Events\AccreditationService;
 use App\Services\Events\CategoryChangeService;
@@ -101,7 +102,7 @@ class RightsMatrixTest extends TestCase
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
         $badges = app(AccreditationService::class);
-        [$draws, $schedule] = [app(DrawService::class), app(ScheduleService::class)];
+        [$draws, $schedule, $referees] = [app(DrawService::class), app(ScheduleService::class), app(RefereeService::class)];
         [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
@@ -172,6 +173,10 @@ class RightsMatrixTest extends TestCase
             'CMP-07 dans un autre événement' => [self::FEDERATION, fn ($u) => $schedule->plan($u, $otherEvent)],
             'CMP-07 déplacer un combat, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $schedule->move($u, $this->contest($event), [])],
             'CMP-07 déplacer dans un autre événement' => [self::FEDERATION, fn ($u) => $schedule->move($u, $this->contest($otherEvent), [])],
+            'CMP-08 affecter les arbitres, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $referees->complete($u, $event)],
+            'CMP-08 dans un autre événement' => [self::FEDERATION, fn ($u) => $referees->complete($u, $otherEvent)],
+            'CMP-08 choisir un arbitre, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $referees->assign($u, $this->contest($event), [])],
+            'CMP-08 choisir dans un autre événement' => [self::FEDERATION, fn ($u) => $referees->assign($u, $this->contest($otherEvent), [])],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];

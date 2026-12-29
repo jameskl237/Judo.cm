@@ -69,6 +69,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::put('competitions/{event}/contest-settings', [ScheduleController::class, 'configure']);
     Route::post('competitions/{event}/schedule', [ScheduleController::class, 'store']);
+    Route::post('competitions/{event}/referees', [ScheduleController::class, 'completeReferees']);
+    Route::put('contests/{contest}/referees', [ScheduleController::class, 'assignReferee']);
     Route::patch('contests/{contest}', [ScheduleController::class, 'move']);
 
     Route::get('licences', [LicenceController::class, 'index']);

@@ -7,6 +7,7 @@ use App\Enums\ContestState;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** Combat d'un tirage, ou place d'un exempt. */
 class Contest extends Model
@@ -38,6 +39,12 @@ class Contest extends Model
     public function blue(): BelongsTo
     {
         return $this->belongsTo(Entry::class, 'blue_entry_id');
+    }
+
+    /** @return HasMany<ContestReferee, $this> */
+    public function referees(): HasMany
+    {
+        return $this->hasMany(ContestReferee::class)->orderBy('position');
     }
 
     public function isBye(): bool

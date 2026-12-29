@@ -7,6 +7,7 @@ use App\Models\Contest;
 use App\Models\Draw;
 use App\Models\Event;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
 use App\Services\Identity\AccessService;
 use Illuminate\Contracts\View\View;
@@ -16,7 +17,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-/** Organisation des combats (CMP-06, CMP-07) : staff désigné pour cet événement, ou fédération. */
+/** Organisation des combats (CMP-06 à CMP-08) : staff désigné pour cet événement, ou fédération. */
 #[Title('Combats')]
 class Contests extends Component
 {
@@ -34,6 +35,9 @@ class Contests extends Component
 
     /** @var array<string, array{minutes: string, day: string}> */
     public array $rows = [];
+
+    /** Combat dont on choisit les arbitres. */
+    public ?string $refereeing = null;
 
     public function mount(Event $event, ScheduleService $schedule): void
     {
@@ -79,11 +83,33 @@ class Contests extends Component
         session()->flash('status', "Combat {$contest->number} · {$contest->draw->category->label} déplacé. Les heures sont recalculées.");
     }
 
-    public function render(ScheduleService $schedule, AccessService $access): View
+    public function completeReferees(RefereeService $referees, bool $restart = false): void
+    {
+        $this->resetErrorBag();
+        $empty = $referees->complete(Auth::user(), $this->event(), $restart);
+        session()->flash('status', $empty === 0 ? 'Tous les combats ont leurs arbitres.'
+            : "Arbitres affectés. {$empty} ".($empty > 1 ? 'places restent vides' : 'place reste vide').' : aucun arbitre libre, hors du club des combattants.');
+    }
+
+    public function askReferees(string $contestId): void
+    {
+        $this->resetErrorBag();
+        $this->refereeing = $this->refereeing === $contestId ? null : $contestId;
+    }
+
+    public function assign(int $position, string $userId, ScheduleService $schedule, RefereeService $referees): void
+    {
+        $this->resetErrorBag();
+        $contest = $schedule->contests($this->event())->findOrFail($this->refereeing);
+        $referees->assign(Auth::user(), $contest, ['position' => $position, 'user_id' => $userId === '' ? null : $userId]);
+        session()->flash('status', "Arbitres du combat {$contest->number} · {$contest->draw->category->label} enregistrés.");
+    }
+
+    public function render(ScheduleService $schedule, RefereeService $referees, AccessService $access): View
     {
         $event = $this->event();
         abort_unless($access->canRunCompetition(Auth::user(), $event->id), 403);
-        $contests = $schedule->contests($event)->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club'])->orderBy('running_order')->get();
+        $contests = $schedule->contests($event)->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club', 'referees.user'])->orderBy('running_order')->get();
         $planned = $contests->whereNotNull('tatami')->groupBy(fn (Contest $contest): string => $schedule->day($event, $contest->draw->category))->sortKeys();
         $day = $planned->has($this->day) ? $this->day : (string) $planned->keys()->first();
 
@@ -98,6 +124,9 @@ class Contests extends Component
             'tatamis' => $planned->get($day, collect())->groupBy('tatami')->sortKeys(),
             'ends' => $contests->whereNotNull('planned_at')->mapWithKeys(fn (Contest $contest): array => [$contest->id => $contest->planned_at->addMinutes($schedule->minutes($event, $contest->draw->category))]),
             'count' => $schedule->settings($event)['tatamis'],
+            'perContest' => $perContest = $schedule->settings($event)['referees'],
+            'referees' => $referees->overview($event),
+            'incomplete' => $contests->whereNotNull('tatami')->filter(fn (Contest $contest): bool => $contest->referees->count() < $perContest)->count(),
             'federal' => Auth::user()->can('manage-draws'),
         ]);
     }

@@ -3,6 +3,7 @@
 namespace App\Services\Competition;
 
 use App\Models\Contest;
+use App\Models\ContestReferee;
 use App\Models\Draw;
 use App\Models\Event;
 use App\Models\EventCategory;
@@ -88,6 +89,10 @@ class ScheduleService
                 }
             }
 
+            if ($settings['referees'] < $current['referees']) {
+                ContestReferee::whereIn('contest_id', $this->contests($event)->select('id'))->where('position', '>', $settings['referees'])->delete();
+            }
+
             if ($changed) {
                 // Le nombre d'arbitres ne change ni l'ordre ni les heures.
                 $event->forceFill(['contest_settings' => $settings, ...($changed === ['referees'] ? [] : ['contests_planned_at' => null])])->save();
@@ -98,7 +103,7 @@ class ScheduleService
         });
     }
 
-    /** Répartit tous les combats des tirages publiés. Refaire la répartition efface les déplacements faits à la main. */
+    /** Répartit tous les combats des tirages publiés. Refaire la répartition efface les déplacements et les arbitres. */
     public function plan(User $actor, Event $event): Event
     {
         $this->authorize($actor, $event);
@@ -112,6 +117,7 @@ class ScheduleService
             }
 
             $settings = $this->settings($event);
+            ContestReferee::whereIn('contest_id', array_column($rows, 'id'))->delete();
             $this->store($event, $rows, $this->engine->plan($rows, $settings['tatamis'], $settings['rest'], $settings['pause']));
             $event->forceFill(['contests_planned_at' => now()])->save();
             $this->audit->record('combats.repartition', $actor, $event, ['combats' => count($rows), 'tatamis' => $settings['tatamis']]);
