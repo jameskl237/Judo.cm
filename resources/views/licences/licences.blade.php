@@ -11,39 +11,39 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Toutes'), $total], ...collect(LicenceStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
-            <div class="mb-5 flex flex-wrap gap-3">
-                <x-search placeholder="{{ __('Nom, n° de licence…') }}" label="{{ __('Rechercher une licence') }}" />
+            <div class="filters mb-5">
+                <x-search :placeholder="__('Nom, n° de licence…')" :label="__('Rechercher une licence')" />
                 @if ($regions)
-                    <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input w-auto">
+                    <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>
                         @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
                     </select>
                 @endif
-                <select wire:model.live="function" aria-label="{{ __('Filtrer par type') }}" class="input w-auto">
+                <select wire:model.live="function" aria-label="{{ __('Filtrer par type') }}" class="input">
                     <option value="">{{ __('Tous les types') }}</option>
                     @foreach ($functions as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
-                <select wire:model.live="season" aria-label="{{ __('Filtrer par saison') }}" class="input w-auto">
+                <select wire:model.live="season" aria-label="{{ __('Filtrer par saison') }}" class="input">
                     <option value="">{{ __('Toutes les saisons') }}</option>
                     @foreach ($seasons as $option) <option value="{{ $option->id }}">{{ __('Saison :option', ['option' => $option->name]) }}</option> @endforeach
                 </select>
             </div>
-            <div class="overflow-x-auto">
+            <div class="table-box">
                 <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th>{{ __('Titulaire') }}</th><th class="hidden md:table-cell">{{ __('Type') }}</th><th class="hidden sm:table-cell">{{ __('Paiement') }}</th><th>{{ __('Statut') }}</th><th class="hidden md:table-cell">{{ __('Demande') }}</th>
+                        <th>{{ __('Titulaire') }}</th><th>{{ __('Type') }}</th><th>{{ __('Paiement') }}</th><th>{{ __('Statut') }}</th><th>{{ __('Demande') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($licences as $licence)
                             <tr wire:key="{{ $licence->id }}" @class(['row-selected' => $selectedId === $licence->id])>
-                                <td><button type="button" wire:click="select('{{ $licence->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
+                                <td class="cell-main"><button type="button" wire:click="select('{{ $licence->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                     <x-avatar :initials="($licence->athlete ?? $licence->user)->initials" />
                                     <span><span class="block font-bold">{{ $licence->holder_name }}</span><span class="block text-sm text-muted">{{ $licence->club->name }} · {{ $licence->club->region->name }}</span></span>
                                 </button></td>
-                                <td class="hidden md:table-cell">{{ $licence->function->label() }}</td>
-                                <td class="hidden sm:table-cell">{{ $licence->payment?->status->label() ?? '—' }}<span class="block text-sm text-muted">{{ $licence->payment?->operator->label() }}</span></td>
+                                <td data-label="{{ __('Type') }}">{{ $licence->function->label() }}</td>
+                                <td data-label="{{ __('Paiement') }}">{{ $licence->payment?->status->label() ?? '—' }}<span class="cell-sub text-sm text-muted">{{ $licence->payment?->operator->label() }}</span></td>
                                 <td><x-licence-status :status="$licence->currentStatus()" /></td>
-                                <td class="hidden md:table-cell">{{ $licence->created_at->format(__('d/m/Y')) }}</td>
+                                <td data-label="{{ __('Demande') }}">{{ $licence->created_at->format(__('d/m/Y')) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucune licence ne correspond.') }}</td></tr>

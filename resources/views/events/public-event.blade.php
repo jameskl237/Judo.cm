@@ -2,7 +2,7 @@
     <a href="{{ route('calendar') }}" class="link">{{ __('← Calendrier') }}</a>
     <section class="card">
         <x-event-status :$event />
-        <h1 class="mt-3 text-3xl font-extrabold break-words">{{ $event->title }}</h1>
+        <h1 class="mt-3 text-2xl font-extrabold sm:text-3xl">{{ $event->title }}</h1>
         <p class="mt-1 text-muted">{{ $event->type->label() }} · {{ $event->dates }}</p>
         @if ($event->cancellation_reason) <p class="mt-4 rounded-xl bg-rose p-4 text-sm"><strong>{{ __('Motif de l’annulation :') }}</strong> {{ $event->cancellation_reason }}</p> @endif
         <x-details class="mt-6" :rows="[

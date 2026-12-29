@@ -5,37 +5,37 @@
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="mb-5 flex flex-wrap gap-3">
-                <x-search placeholder="{{ __('Nom, e-mail ou téléphone…') }}" label="{{ __('Rechercher un compte') }}" />
-                <select wire:model.live="role" aria-label="{{ __('Filtrer par rôle') }}" class="input w-auto">
+            <div class="filters mb-5">
+                <x-search :placeholder="__('Nom, e-mail ou téléphone…')" :label="__('Rechercher un compte')" />
+                <select wire:model.live="role" aria-label="{{ __('Filtrer par rôle') }}" class="input">
                     <option value="">{{ __('Tous les rôles') }}</option>
                     @foreach (App\Enums\Role::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
-                <select wire:model.live="status" aria-label="{{ __('Filtrer par statut') }}" class="input w-auto">
+                <select wire:model.live="status" aria-label="{{ __('Filtrer par statut') }}" class="input">
                     <option value="">{{ __('Tous les statuts') }}</option>
                     @foreach (App\Enums\AccountStatus::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
             </div>
-            <div class="overflow-x-auto">
+            <div class="table-box">
                 <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th>{{ __('Compte') }}</th><th class="hidden sm:table-cell">{{ __('Rôles') }}</th><th class="hidden md:table-cell">{{ __('Rattachement · connexion') }}</th><th>{{ __('Statut') }}</th>
+                        <th>{{ __('Compte') }}</th><th>{{ __('Rôles') }}</th><th>{{ __('Rattachement · connexion') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($users as $user)
                             <tr wire:key="{{ $user->id }}" @class(['row-selected' => $selectedId === $user->id])>
-                                <td>
+                                <td class="cell-main">
                                     <button type="button" wire:click="select('{{ $user->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                         <x-avatar :initials="$user->initials" />
-                                        <span class="min-w-0"><span class="block font-bold">{{ $user->full_name }}</span><span class="block text-sm break-all text-muted">{{ $user->email }}</span></span>
+                                        <span class="min-w-0"><span class="block font-bold">{{ $user->full_name }}</span><span class="block text-sm wrap-anywhere text-muted">{{ $user->email }}</span></span>
                                     </button>
                                 </td>
-                                <td class="hidden sm:table-cell"><div class="flex flex-wrap gap-1">
+                                <td><div class="flex flex-wrap gap-1">
                                     @foreach ($user->roles() as $userRole)
                                         <x-badge :dot="false" :tone="$userRole->isFederal() ? 'yellow' : 'gray'">{{ $userRole->label() }}</x-badge>
                                     @endforeach
                                 </div></td>
-                                <td class="hidden text-sm text-muted md:table-cell"><span class="block text-ink">{{ $user->roleAssignments->map(fn ($a) => $a->club?->name)->filter()->unique()->implode(', ') ?: ($user->isFederal() ? __('Fédération') : '—') }}</span>{{ $user->last_login_at?->diffForHumans() ?? __('Jamais') }}</td>
+                                <td data-label="{{ __('Rattachement') }}" class="text-sm text-muted"><span class="cell-lead text-ink">{{ $user->roleAssignments->map(fn ($a) => $a->club?->name)->filter()->unique()->implode(', ') ?: ($user->isFederal() ? __('Fédération') : '—') }}</span>{{ $user->last_login_at?->diffForHumans() ?? __('Jamais') }}</td>
                                 <td><x-badge :tone="match ($user->status) { App\Enums\AccountStatus::Active => 'green', App\Enums\AccountStatus::Invited => 'yellow', default => 'gray' }">{{ $user->status->label() }}</x-badge></td>
                             </tr>
                         @empty

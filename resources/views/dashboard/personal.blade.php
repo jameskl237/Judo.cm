@@ -6,7 +6,7 @@
             <ul class="divide-y divide-line">
                 @forelse ($licences as $licence)
                     <li class="flex flex-wrap items-center gap-3 py-3">
-                        <div class="min-w-0 flex-1"><p class="font-bold">{{ $licence->function->label() }} · {{ $licence->season->name }}</p><p class="text-sm text-muted">{{ $licence->club->name }}{{ $licence->number ? ' · '.$licence->number : '' }}</p></div>
+                        <div class="min-w-0 flex-1 basis-52"><p class="font-bold">{{ $licence->function->label() }} · {{ $licence->season->name }}</p><p class="text-sm text-muted">{{ $licence->club->name }}{{ $licence->number ? ' · '.$licence->number : '' }}</p></div>
                         <x-licence-status :status="$licence->currentStatus()" />
                         @if ($licence->card_url) <a href="{{ $licence->card_url }}" target="_blank" class="btn btn-light"><x-icon name="qr" />{{ __('Ma carte') }}</a> @endif
                     </li>

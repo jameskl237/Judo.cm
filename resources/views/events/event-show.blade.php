@@ -36,7 +36,7 @@
                 </div>
             @endforeach
             @if ($event->categories->isNotEmpty())
-                <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input mb-3 w-auto max-w-full"><option value="">{{ __('Toutes les catégories') }}</option>
+                <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input mb-3 sm:w-auto sm:max-w-full"><option value="">{{ __('Toutes les catégories') }}</option>
                     @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
                 </select>
             @endif

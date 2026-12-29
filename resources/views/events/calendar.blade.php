@@ -1,13 +1,13 @@
 <div class="space-y-6">
     <h1 class="text-3xl font-extrabold">{{ __('Calendrier') }}</h1>
-    <div class="flex flex-wrap gap-3">
-        <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input w-auto"><option value="">{{ __('Tous les types') }}</option>
+    <div class="filters">
+        <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input"><option value="">{{ __('Tous les types') }}</option>
             @foreach ($types as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
         </select>
-        <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input w-auto"><option value="">{{ __('Toutes les régions') }}</option>
+        <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input"><option value="">{{ __('Toutes les régions') }}</option>
             @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
         </select>
-        <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input w-auto"><option value="">{{ __('Toutes les catégories') }}</option>
+        <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input"><option value="">{{ __('Toutes les catégories') }}</option>
             @foreach ($categories as $value => $option) <option value="{{ $value }}">{{ $option }}</option> @endforeach
         </select>
     </div>

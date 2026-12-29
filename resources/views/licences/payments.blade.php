@@ -15,26 +15,26 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Tous'), null], ...collect($statuses)->mapWithKeys(fn ($s) => [$s->value => [$s->label(), null]])]" />
-            <div class="mb-4 flex flex-wrap gap-3">
+            <div class="filters mb-4">
                 <x-search :placeholder="__('Reçu, club, titulaire…')" :label="__('Rechercher un paiement')" />
-                <select wire:model.live="operator" aria-label="{{ __('Filtrer par opérateur') }}" class="input w-auto"><option value="">{{ __('Tous les opérateurs') }}</option>
+                <select wire:model.live="operator" aria-label="{{ __('Filtrer par opérateur') }}" class="input"><option value="">{{ __('Tous les opérateurs') }}</option>
                     @foreach ($operators as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
-                <select wire:model.live="month" aria-label="{{ __('Filtrer par mois') }}" class="input w-auto"><option value="">{{ __('Tous les mois') }}</option>
+                <select wire:model.live="month" aria-label="{{ __('Filtrer par mois') }}" class="input"><option value="">{{ __('Tous les mois') }}</option>
                     @foreach ($months as $value => $label) <option value="{{ $value }}">{{ $label }}</option> @endforeach
                 </select>
             </div>
-            <div class="overflow-x-auto">
+            <div class="table-box">
                 <table class="table-list">
-                    <thead class="eyebrow border-b border-line"><tr><th>{{ __('Payeur · objet') }}</th><th class="hidden sm:table-cell">{{ __('Opérateur') }}</th><th class="text-right">FCFA</th><th>{{ __('Statut') }}</th><th class="hidden md:table-cell">{{ __('Date') }}</th></tr></thead>
+                    <thead class="eyebrow border-b border-line"><tr><th>{{ __('Payeur · objet') }}</th><th>{{ __('Opérateur') }}</th><th class="text-right">FCFA</th><th>{{ __('Statut') }}</th><th>{{ __('Date') }}</th></tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($payments as $payment)
                             <tr wire:key="{{ $payment->id }}" @class(['row-selected' => $selectedId === $payment->id])>
-                                <td><button type="button" wire:click="select('{{ $payment->id }}')" class="text-left hover:underline"><span class="block font-bold">{{ $payment->payer_name }}</span><span class="block text-sm text-muted">{{ $payment->payable?->holder_name }}</span></button></td>
-                                <td class="hidden sm:table-cell">{{ $payment->operator->label() }}</td>
-                                <td class="text-right font-bold whitespace-nowrap">{{ $money($payment->amount) }}</td>
+                                <td class="cell-main"><button type="button" wire:click="select('{{ $payment->id }}')" class="text-left hover:underline"><span class="block font-bold">{{ $payment->payer_name }}</span><span class="block text-sm text-muted">{{ $payment->payable?->holder_name }}</span></button></td>
+                                <td>{{ $payment->operator->label() }}</td>
+                                <td data-label="FCFA" class="text-right font-bold whitespace-nowrap">{{ $money($payment->amount) }}</td>
                                 <td><x-payment-status :status="$payment->status" /></td>
-                                <td class="hidden text-sm whitespace-nowrap text-muted md:table-cell">{{ $payment->created_at->tz('Africa/Douala')->format(__('d/m/Y H:i')) }}</td>
+                                <td class="text-sm whitespace-nowrap text-muted">{{ $payment->created_at->tz('Africa/Douala')->format(__('d/m/Y H:i')) }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="text-center text-muted">{{ __('Aucun paiement ne correspond.') }}</td></tr>

@@ -9,8 +9,8 @@
     @if (! $open) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('La pesée ouvre à la clôture des engagements, ou la veille de l’événement. Elle ferme à la fin de l’événement.') }}</p> @endif
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_25rem]">
         <section class="card min-w-0">
-            <div class="mb-4 flex flex-wrap gap-3"><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" />
-                <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input w-auto max-w-full"><option value="">{{ __('Toutes les catégories') }}</option>
+            <div class="filters mb-4"><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" />
+                <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input"><option value="">{{ __('Toutes les catégories') }}</option>
                     @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
                 </select></div>
             <x-tabs :current="$state" :options="['' => [__('Tous'), $counts['']], 'attente' => [__('À peser'), $counts['attente']], 'faite' => [__('Pesés'), $counts['faite']], 'frais' => [__('Supplément à payer'), $counts['frais']]]" :label="__('Filtrer par état')" />
@@ -19,8 +19,8 @@
                 @forelse ($entries as $entry)
                     <li wire:key="{{ $entry->id }}" @class(['row-selected' => $selectedId === $entry->id])>
                         <button type="button" wire:click="select('{{ $entry->id }}')" class="flex w-full items-center gap-3 px-2 py-3 text-left hover:opacity-75"><x-athlete-photo :athlete="$entry->athlete" />
-                            <span class="min-w-0 flex-1"><span class="block font-bold">{{ $entry->person_name }}</span><span class="block text-sm text-muted">{{ $entry->category->label }} · {{ $entry->club->name }}</span></span>
-                            @if ($entry->status === EntryStatus::AwaitingPayment) <x-entry-status :status="$entry->status" /> @elseif ($entry->weighIn) <x-badge :tone="$tone($entry->weighIn->decision)">{{ $entry->weighIn->decision->label() }}</x-badge> @else <x-badge>{{ __('À peser') }}</x-badge> @endif
+                            <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5"><span class="min-w-0 flex-1 basis-52"><span class="block font-bold">{{ $entry->person_name }}</span><span class="block text-sm text-muted">{{ $entry->category->label }} · {{ $entry->club->name }}</span></span>
+                            @if ($entry->status === EntryStatus::AwaitingPayment) <x-entry-status :status="$entry->status" /> @elseif ($entry->weighIn) <x-badge :tone="$tone($entry->weighIn->decision)">{{ $entry->weighIn->decision->label() }}</x-badge> @else <x-badge>{{ __('À peser') }}</x-badge> @endif</span>
                         </button></li>
                 @empty
                     <li class="py-8 text-center text-muted">{{ __('Aucun athlète. Seuls les engagements validés arrivent ici.') }}</li>

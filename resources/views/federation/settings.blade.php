@@ -16,10 +16,10 @@
     @endunless
     @error('season') <p role="alert" class="text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
     <div class="grid items-start gap-6 xl:grid-cols-[16rem_1fr]">
-        <nav class="card flex gap-1 overflow-x-auto xl:flex-col" aria-label="{{ __('Sections des paramètres') }}">
+        <nav class="card flex flex-wrap gap-1 xl:flex-col" aria-label="{{ __('Sections des paramètres') }}">
             @foreach ($menu as $key => $label)
                 <a href="{{ route('settings', $key) }}" @if ($section === $key) aria-current="page" @endif
-                    class="rounded-xl px-4 py-3 font-medium whitespace-nowrap text-muted hover:bg-paper aria-[current]:bg-brand-soft aria-[current]:font-bold aria-[current]:text-brand-dark">{{ $label }}</a>
+                    class="rounded-xl px-4 py-2.5 font-medium xl:py-3 text-muted hover:bg-paper aria-[current]:bg-brand-soft aria-[current]:font-bold aria-[current]:text-brand-dark">{{ $label }}</a>
             @endforeach
         </nav>
         @if ($list)
@@ -27,11 +27,11 @@
                 <h2 class="text-xl font-extrabold">{{ $list->label() }}</h2>
                 <p class="mt-1 mb-5 text-sm text-muted">{{ __('Une ligne ne se supprime pas : désactivez-la pour ne plus la proposer.') }}</p>
                 @error('rows') <p role="alert" class="mb-3 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
-                <fieldset @disabled(! $editable) class="overflow-x-auto">
-                    <table class="w-full text-left">
+                <fieldset @disabled(! $editable) class="table-box">
+                    <table class="table-form">
                         <thead class="eyebrow border-b border-line"><tr>
-                            @foreach ($columns as $column) <th class="p-3">{{ $labels[$column] }}</th> @endforeach
-                            <th class="p-3">{{ __('Active') }}</th><th><span class="sr-only">{{ __('Retirer') }}</span></th>
+                            @foreach ($columns as $column) <th>{{ $labels[$column] }}</th> @endforeach
+                            <th>{{ __('Active') }}</th><th><span class="sr-only">{{ __('Retirer') }}</span></th>
                         </tr></thead>
                         <tbody class="divide-y divide-line">
                             @foreach ($rows as $index => $row)
@@ -39,7 +39,7 @@
                                     @foreach ([...$columns, 'active'] as $column)
                                         @php($model = "rows.$index.$column")
                                         @php($aria = __(':value, ligne :value_2', ['value' => $labels[$column] ?? __('Active'), 'value_2' => $index + 1]))
-                                        <td class="p-2 align-top">
+                                        <td data-label="{{ $labels[$column] ?? __('Active') }}">
                                             @if (in_array($column, ['ranked', 'is_over', 'active'], true))
                                                 <input type="checkbox" wire:model="{{ $model }}" aria-label="{{ $aria }}" class="mt-3 ml-1 size-5 accent-brand">
                                             @elseif ($column === 'age_category_id')
@@ -57,7 +57,7 @@
                                             @error($model) <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
                                         </td>
                                     @endforeach
-                                    <td class="p-2 align-top">
+                                    <td class="empty:hidden">
                                         @unless ($row['id'])
                                             <button type="button" wire:click="removeRow({{ $index }})" class="link mt-3 text-sm">{{ __('Retirer') }}</button>
                                         @endunless
@@ -106,19 +106,19 @@
                 @if ($selected)
                     <form wire:submit="saveFees" class="card">
                         <h2 class="mb-4 text-xl font-extrabold">{{ __('Tarifs :selected', ['selected' => $selected->name]) }}</h2>
-                        <fieldset @disabled(! $editable || $selected->isOver()) class="overflow-x-auto">
-                            <table class="w-full text-left">
-                                <thead class="eyebrow border-b border-line"><tr><th class="p-3">{{ __('Élément') }}</th><th class="p-3">{{ __('Montant (FCFA)') }}</th><th class="p-3">{{ __('Application') }}</th><th class="p-3">{{ __('Actif') }}</th></tr></thead>
+                        <fieldset @disabled(! $editable || $selected->isOver()) class="table-box">
+                            <table class="table-form">
+                                <thead class="eyebrow border-b border-line"><tr><th>{{ __('Élément') }}</th><th>{{ __('Montant (FCFA)') }}</th><th>{{ __('Application') }}</th><th>{{ __('Actif') }}</th></tr></thead>
                                 <tbody class="divide-y divide-line">
                                     @foreach (App\Enums\FeeType::cases() as $type)
                                         <tr wire:key="{{ $seasonId }}-{{ $type->value }}">
-                                            <td class="p-3 font-bold">{{ $type->label() }}</td>
-                                            <td class="p-3">
+                                            <td class="cell-main font-bold">{{ $type->label() }}</td>
+                                            <td data-label="{{ __('Montant (FCFA)') }}">
                                                 <input type="number" min="0" wire:model="fees.{{ $type->value }}.amount" aria-label="{{ __('Montant, :type', ['type' => $type->label()]) }}" class="input w-40">
                                                 @error("fees.{$type->value}.amount") <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
                                             </td>
-                                            <td class="p-3 text-sm text-muted">{{ $type->hint() }}</td>
-                                            <td class="p-3"><input type="checkbox" wire:model="fees.{{ $type->value }}.active" aria-label="{{ __('Actif, :type', ['type' => $type->label()]) }}" class="size-5 accent-brand"></td>
+                                            <td class="cell-main text-sm text-muted">{{ $type->hint() }}</td>
+                                            <td data-label="{{ __('Actif') }}"><input type="checkbox" wire:model="fees.{{ $type->value }}.active" aria-label="{{ __('Actif, :type', ['type' => $type->label()]) }}" class="size-5 accent-brand"></td>
                                         </tr>
                                     @endforeach
                                 </tbody>

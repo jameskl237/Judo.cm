@@ -7,23 +7,23 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_25rem]">
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Tous'), $counts->sum()], ...collect(TransferStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
-            <div class="overflow-x-auto">
+            <div class="table-box">
                 <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th>{{ __('Athlète') }}</th><th class="hidden sm:table-cell">{{ __('Mouvement') }}</th>@if ($clubIds !== null)<th>{{ __('Sens') }}</th>@endif<th class="hidden md:table-cell">{{ __('Demandé le') }}</th><th>{{ __('Statut') }}</th>
+                        <th>{{ __('Athlète') }}</th><th>{{ __('Mouvement') }}</th>@if ($clubIds !== null)<th>{{ __('Sens') }}</th>@endif<th>{{ __('Demandé le') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($transfers as $transfer)
                             <tr wire:key="{{ $transfer->id }}" @class(['row-selected' => $selectedId === $transfer->id])>
-                                <td><button type="button" wire:click="select('{{ $transfer->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
+                                <td class="cell-main"><button type="button" wire:click="select('{{ $transfer->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                     <x-avatar :initials="$transfer->athlete->initials" />
-                                    <span><span class="block font-bold">{{ $transfer->athlete->full_name }}</span><span class="block text-sm text-muted sm:hidden">{{ $transfer->fromClub->name }} → {{ $transfer->toClub->name }}</span></span>
+                                    <span><span class="block font-bold">{{ $transfer->athlete->full_name }}</span></span>
                                 </button></td>
-                                <td class="hidden sm:table-cell">{{ $transfer->fromClub->name }} → {{ $transfer->toClub->name }}</td>
+                                <td>{{ $transfer->fromClub->name }} → {{ $transfer->toClub->name }}</td>
                                 @if ($clubIds !== null)
-                                    <td>{{ in_array($transfer->to_club_id, $clubIds, true) ? __('Arrivée') : __('Départ') }}</td>
+                                    <td data-label="{{ __('Sens') }}">{{ in_array($transfer->to_club_id, $clubIds, true) ? __('Arrivée') : __('Départ') }}</td>
                                 @endif
-                                <td class="hidden md:table-cell">{{ $transfer->created_at->format(__('d/m/Y')) }}</td>
+                                <td data-label="{{ __('Demandé le') }}">{{ $transfer->created_at->format(__('d/m/Y')) }}</td>
                                 <td><x-transfer-status :status="$transfer->status" /></td>
                             </tr>
                         @empty
@@ -46,9 +46,9 @@
                     <h2 class="text-lg font-extrabold">{{ $selected->athlete->full_name }}</h2>
                     <x-transfer-status :status="$selected->status" />
                 </div>
-                <div class="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+                <div class="mt-5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3 text-center">
                     @foreach ([$selected->fromClub, $selected->toClub] as $club)
-                        <div class="grid justify-items-center gap-2 rounded-2xl border border-line p-4">
+                        <div class="grid justify-items-center gap-2 rounded-2xl border border-line p-3 sm:p-4">
                             <x-club-badge :$club />
                             <p><span class="block font-bold">{{ $club->name }}</span><span class="block text-sm text-muted">{{ $club->city }} · {{ $club->region->name }}</span></p>
                         </div>

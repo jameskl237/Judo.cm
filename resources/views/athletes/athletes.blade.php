@@ -6,33 +6,33 @@
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="mb-5 flex flex-wrap gap-3">
-                <x-search placeholder="{{ __('Nom, prénom…') }}" label="{{ __('Rechercher un athlète') }}" />
+            <div class="filters mb-5">
+                <x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète')" />
                 @if ($regions)
-                    <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input w-auto">
+                    <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>
                         @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
                     </select>
                 @endif
             </div>
-            <div class="overflow-x-auto">
+            <div class="table-box">
                 <table class="table-list">
                     <thead class="eyebrow border-b border-line"><tr>
-                        <th>{{ __('Athlète') }}</th><th class="hidden md:table-cell">{{ __('Âge') }}</th><th class="hidden sm:table-cell">{{ __('Poids') }}</th><th class="hidden md:table-cell">{{ __('Grade') }}</th><th>{{ __('Licence') }}</th>
+                        <th>{{ __('Athlète') }}</th><th>{{ __('Âge') }}</th><th>{{ __('Poids') }}</th><th>{{ __('Grade') }}</th><th>{{ __('Licence') }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-line">
                         @forelse ($athletes as $athlete)
                             <tr wire:key="{{ $athlete->id }}" @class(['row-selected' => $selectedId === $athlete->id])>
-                                <td>
+                                <td class="cell-main">
                                     <button type="button" wire:click="select('{{ $athlete->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                         <x-athlete-photo :$athlete />
                                         <span><span class="block font-bold">{{ $athlete->full_name }}</span><span class="block text-sm text-muted">{{ $athlete->club->name }} · {{ $athlete->club->region->name }}</span></span>
                                     </button>
                                 </td>
-                                <td class="hidden md:table-cell">{{ $ageCategory($athlete) ? __($ageCategory($athlete)->name) : '—' }}</td>
-                                <td class="hidden whitespace-nowrap sm:table-cell">{{ $athlete->sex === App\Enums\Sex::Male ? __('H') : __('F') }} · {{ $athlete->weightCategory?->label ?? '—' }}</td>
-                                <td class="hidden md:table-cell">{{ __($athlete->grade->name) }}</td>
-                                <td>@if ($athlete->currentLicence) <x-licence-status :status="$athlete->currentLicence->currentStatus()" /> @else — @endif</td>
+                                <td data-label="{{ __('Âge') }}">{{ ($ageCategory($athlete)?->name ? __($ageCategory($athlete)?->name) : '—') }}</td>
+                                <td data-label="{{ __('Poids') }}" class="whitespace-nowrap">{{ $athlete->sex === App\Enums\Sex::Male ? __('H') : __('F') }} · {{ $athlete->weightCategory?->label ?? '—' }}</td>
+                                <td data-label="{{ __('Grade') }}" class="whitespace-nowrap">{{ __($athlete->grade->name) }}</td>
+                                <td data-label="{{ __('Licence') }}">@if ($athlete->currentLicence) <x-licence-status :status="$athlete->currentLicence->currentStatus()" /> @else — @endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun athlète ne correspond.') }}</td></tr>
