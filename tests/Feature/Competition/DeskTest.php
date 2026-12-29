@@ -309,6 +309,29 @@ class DeskTest extends TestCase
         $this->getJson("/tableau/combats/{$contest->id}")->assertNotFound();
     }
 
+    public function test_the_desk_and_the_scoreboard_know_when_to_sound(): void
+    {
+        $contest = $this->called();
+        $state = $this->act($contest, 'hajime');
+        $start = now()->getTimestampMs();
+        $this->assertSame([null, ['type' => 'time', 'at' => $start + 240_000, 'in' => 240_000]], [$state['signal'], $state['due']]);
+        $this->assertSame(['type' => 'hold', 'at' => $start + 30_000, 'in' => 20_000], $this->act($contest, 'osaekomi blue', 10)['due']);
+
+        // L'immobilisation va au bout sans aucune action : les deux écrans l'apprennent en relisant l'état.
+        $this->travel(21)->seconds();
+        $signal = ['type' => 'hold', 'at' => $start + 30_000, 'ago' => 1000];
+        $this->getJson("/tableau/combats/{$contest->id}")->assertOk()->assertJsonPath('data.signal', $signal)->assertJsonPath('data.due', null);
+        $this->assertSame($signal, $this->desk->show($this->staff, $contest->fresh())['signal']);
+    }
+
+    public function test_each_screen_can_turn_its_sound_on(): void
+    {
+        $contest = $this->called();
+        $this->get("/tableau/{$this->event->id}/1")->assertOk()->assertSee('data-screen="board"', false)->assertSee('data-sound', false);
+        $this->actingAs($this->staff)->get(route('desk', [$this->event, 1]))->assertOk()->assertSee('data-screen="desk"', false)->assertSee('data-sound', false);
+        $this->assertNotNull($contest->called_at);
+    }
+
     /** Appelle le prochain combat du tatami 1, le termine et le valide. @param list<string> $actions après hajime */
     private function play(array $actions): Contest
     {

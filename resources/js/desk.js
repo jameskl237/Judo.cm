@@ -1,4 +1,5 @@
 import { clockText, holdSeconds, holdShare } from './clock';
+import { registerSound, signals } from './sound';
 import { victory } from './victory';
 
 /**
@@ -13,8 +14,10 @@ const RETRIES = [300, 800, 1500, 3000, 5000];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 document.addEventListener('alpine:init', () => {
+    if (document.querySelector('[data-screen=desk]')) registerSound('desk', true);
     window.Alpine.data('desk', ({ urls, channel, state, texts }) => ({
         ...victory(),
+        ...signals(),
         state,
         error: '',
         offline: false,
@@ -29,6 +32,7 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.celebrate(state, true);
+            this.listen(state, true);
             this.receive(state);
             this.ticker = setInterval(() => (this.now = performance.now()), 100);
             // Filet de sécurité si le temps réel est coupé.
@@ -44,6 +48,7 @@ document.addEventListener('alpine:init', () => {
             clearInterval(this.poller);
             clearTimeout(this.alarm);
             clearTimeout(this.scene);
+            clearTimeout(this.bell);
             this.live?.stopListening('.contest.clock', this.onUpdate).stopListening('.contest.score', this.onUpdate).stopListening('.contest.ended', this.onEnd);
         },
 
@@ -55,6 +60,7 @@ document.addEventListener('alpine:init', () => {
             const changed = (next.state === 'finished') !== (state === 'finished');
             this.state = next;
             this.celebrate(next);
+            this.listen(next);
             this.received = this.now = performance.now();
             clearTimeout(this.alarm);
             if (next.next_ms !== null) this.alarm = setTimeout(() => this.refresh(), next.next_ms + 20);

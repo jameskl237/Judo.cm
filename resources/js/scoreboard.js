@@ -1,16 +1,20 @@
 import { clockText, holdSeconds, holdShare } from './clock';
+import { registerSound, signals } from './sound';
 import { victory } from './victory';
 
 /** Tableau d'affichage public (CMP-15) : il écoute le pupitre et n'envoie rien. */
 document.addEventListener('alpine:init', () => {
+    if (document.querySelector('[data-screen=board]')) registerSound('board', false);
     window.Alpine.data('scoreboard', ({ url, contest, channel, state }) => ({
         ...victory(),
+        ...signals(),
         state,
         now: performance.now(),
         received: performance.now(),
 
         init() {
             this.celebrate(state, true);
+            this.listen(state, true);
             this.receive(state);
             this.ticker = setInterval(() => (this.now = performance.now()), 100);
             // Filet de sécurité si le temps réel est coupé.
@@ -25,6 +29,7 @@ document.addEventListener('alpine:init', () => {
             clearInterval(this.poller);
             clearTimeout(this.alarm);
             clearTimeout(this.scene);
+            clearTimeout(this.bell);
             for (const name of ['clock', 'score', 'ended', 'reopened']) this.live?.stopListening(`.contest.${name}`, this.onUpdate);
         },
 
@@ -35,6 +40,7 @@ document.addEventListener('alpine:init', () => {
             if (next.sequence < sequence || (next.sequence === sequence && state === 'finished' && next.state !== 'finished')) return;
             this.state = next;
             this.celebrate(next);
+            this.listen(next);
             this.received = this.now = performance.now();
             clearTimeout(this.alarm);
             if (next.next_ms !== null) this.alarm = setTimeout(() => this.refresh(), next.next_ms + 20);

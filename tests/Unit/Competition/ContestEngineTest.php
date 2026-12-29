@@ -71,6 +71,41 @@ class ContestEngineTest extends TestCase
         $this->assertFalse($this->play([[0, 'hajime'], [250, 'hajime']], 5000)->awaitsDecision());
     }
 
+    /** @param array{string, int}|null $signal type et seconde du signal @param list<array{float|int, string}> $actions @param array<string, int|null> $rules */
+    private function assertSignal(?array $signal, array $actions, float|int $until, array $rules = []): void
+    {
+        $last = $this->play($actions, $until, $rules)->state()['signal'];
+        $this->assertSame($signal, $last ? [$last['type'], intdiv($last['at'] - 1_000_000, 1000)] : null);
+    }
+
+    public function test_the_end_of_time_and_of_a_hold_sound_once(): void
+    {
+        $this->assertSignal(null, [[0, 'hajime'], [30, 'ippon white']], 300);
+        $this->assertSignal(null, [[0, 'hajime'], [30, 'osaekomi white'], [45, 'toketa']], 60);
+        $this->assertSignal(['hold', 50], [[0, 'hajime'], [30, 'osaekomi white']], 300);
+        $this->assertSignal(['time', 240], [[0, 'hajime']], 300);
+        $this->assertSignal(['time', 240], [[0, 'hajime'], [50, 'yuko white'], [245, 'undo']], 300);
+        $this->assertSignal(['time', 240], [[0, 'hajime'], [50, 'yuko white'], [242, 'yuko blue']], 300);
+        // Immobilisation commencée à temps : son signal, ou celui du temps quand elle s'arrête avant.
+        $this->assertSignal(['hold', 255], [[0, 'hajime'], [235, 'osaekomi white']], 300);
+        $this->assertSignal(['time', 247], [[0, 'hajime'], [235, 'osaekomi white'], [247, 'toketa']], 300);
+        $this->assertSignal(['hold', 256], [[0, 'hajime'], [235, 'osaekomi white'], [247, 'toketa'], [248, 'undo'], [248, 'yoshi']], 300);
+        // Golden score : le temps ne sonne que s'il est limité, l'immobilisation au premier score.
+        $this->assertSignal(['time', 240], [[0, 'hajime'], [250, 'hajime']], 900);
+        $this->assertSignal(['time', 310], [[0, 'hajime'], [250, 'hajime']], 900, ['golden_ms' => 60_000]);
+        $this->assertSignal(['hold', 265], [[0, 'hajime'], [250, 'hajime'], [260, 'osaekomi blue']], 900);
+    }
+
+    public function test_the_next_signal_is_announced(): void
+    {
+        $next = fn (array $actions, int $until): ?array => $this->play($actions, $until)->nextSignal();
+        $this->assertSame(['type' => 'time', 'at' => 1_240_000], $next([[0, 'hajime']], 10));
+        $this->assertSame(['type' => 'hold', 'at' => 1_050_000], $next([[0, 'hajime'], [30, 'osaekomi white']], 37));
+        $this->assertNull($next([[0, 'hajime'], [30, 'matte']], 37));
+        $this->assertNull($next([[0, 'hajime'], [250, 'hajime']], 260));
+        $this->assertNull($next([], 5));
+    }
+
     public function test_the_clock_counts_only_between_hajime_and_matte(): void
     {
         $engine = $this->play([[0, 'hajime'], [30, 'matte'], [50, 'hajime'], [60, 'sono_mama'], [90, 'yoshi']], 100);

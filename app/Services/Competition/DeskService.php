@@ -309,6 +309,7 @@ class DeskService
         $engine = $this->replay($contest, $actions, $at ?? CarbonImmutable::now());
         $state = $engine->state();
         $end = $state['end'];
+        $due = $engine->nextSignal();
         $possible = $finished && $actions->isNotEmpty() ? ['reopen'] : [];
         $correctable = $finished ? collect() : $this->correctable($actions)->pluck('sequence')->flip();
 
@@ -334,6 +335,9 @@ class DeskService
             'hold_ms' => $contest->rules['ippon_ms'],
             // Le pupitre relit l'état à ce moment : le serveur seul applique les règles.
             'next_ms' => $engine->nextChange(),
+            // Signaux sonores (CMP-18) : le dernier donné, et celui qui sonnera si rien ne se passe.
+            'signal' => $state['signal'] ? ['type' => $state['signal']['type'], 'at' => $state['signal']['at'], 'ago' => max(0, $state['at'] - $state['signal']['at'])] : null,
+            'due' => $due ? [...$due, 'in' => $due['at'] - $state['at']] : null,
             'white' => $engine->score('white'), 'blue' => $engine->score('blue'),
             'end' => $end ? ['winner' => $end['winner'], 'reason' => $end['reason']->value, 'label' => $end['reason']->label()] : null,
             'reopened' => ! $finished && $this->isReopened($actions),

@@ -1,8 +1,9 @@
 @php($who = fn ($entry, $from) => $entry?->person_name ?? App\Models\Contest::sourceLabel($from))
-<div class="relative" wire:poll.5s>
+<div class="relative" data-screen="board" wire:poll.5s>
     <div wire:ignore class="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 [:fullscreen_&]:hidden">
     <x-language-switcher dark class="[&>form]:bottom-full [&>form]:mb-2" />
     <button type="button" x-data x-on:click="document.documentElement.requestFullscreen()" class="rounded-lg border border-white/40 bg-black/80 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-3 focus-visible:outline-flag-yellow ">{{ __('Plein écran') }}</button>
+    <button type="button" data-sound x-data x-on:click="$store.sound.toggle(); $el.blur()" class="rounded-lg border border-white/40 bg-black/80 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 focus-visible:outline-3 focus-visible:outline-flag-yellow" x-text="$store.sound.live ? @js(__('Couper le son')) : @js(__('Activer le son'))"></button>
     </div>
     @if ($board)
         <main wire:key="board-{{ $contest->id }}" wire:ignore class="hall board" x-data="scoreboard(@js(['state' => $board, 'contest' => $contest->id, 'channel' => "tatami.{$event->id}.{$tatami}", 'url' => route('scoreboard.state', $contest)]))">
