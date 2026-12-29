@@ -33,6 +33,9 @@ class Draws extends Component
     /** @var array<string, mixed> */
     public array $settings = [];
 
+    /** Catégories cochées pour l'impression. @var list<string> */
+    public array $printed = [];
+
     public bool $withdrawing = false;
 
     public string $reason = '';
@@ -111,6 +114,7 @@ class Draws extends Component
     {
         $this->resetErrorBag();
         $draws->withdraw(Auth::user(), Draw::where('event_id', $this->eventId)->findOrFail($drawId), $this->reason);
+        $this->printed = array_values(array_diff($this->printed, [$this->category]));
         $this->select($this->category);
         session()->flash('status', 'Tirage retiré. Vous pouvez le refaire.');
     }

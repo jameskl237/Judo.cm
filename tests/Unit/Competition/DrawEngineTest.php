@@ -157,6 +157,17 @@ class DrawEngineTest extends TestCase
         $this->assertSame(['bracket', 2, 'winner:5', 'winner:6'], $from(11));
     }
 
+    public function test_new_draws_play_the_repechage_before_the_semi_finals(): void
+    {
+        $draw = $this->draw($this->entrants(8, 8), ['version' => 2]);
+        $contests = array_column($draw['contests'], null, 'number');
+        $this->assertSame(['repechage', 'repechage', 'bracket', 'bracket', 'bronze', 'bronze', 'bracket'], array_map(fn (int $n) => $contests[$n]['phase'], range(5, 11)));
+        // Comme sur la feuille officielle : le repêché de la première moitié affronte le perdant de la seconde demi-finale.
+        $this->assertSame(['winner:5', 'loser:8'], [$contests[9]['white_from'], $contests[9]['blue_from']]);
+        $this->play($draw, fn ($a, $b) => max($a, $b));
+        $this->assertSame('850a3fa27b8641b9cfec31adb62554d4bd4418d92ed1ce9a9a1dc26e943c1618', hash('sha256', json_encode($draw)));
+    }
+
     public function test_seeds_are_kept_apart_and_get_the_byes_first(): void
     {
         foreach (range(9, 33) as $count) {

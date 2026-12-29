@@ -8,7 +8,8 @@
                     <p class="text-sm text-muted">{{ $designation->event->dates }} · {{ $designation->event->place }}</p>
                     <p class="mt-1 text-sm font-semibold text-brand-dark">{{ $designation->position ?? $designation->role->label() }}</p></div>
                 <a href="{{ route('calendar.show', $designation->event) }}" class="btn btn-light">Voir</a>
-                @if (App\Services\Events\DesignationService::hasWeighIn($designation)) <a href="{{ route('events.weigh-ins', $designation->event) }}" class="btn btn-primary">Pesée</a> @endif
+                @if (App\Services\Events\DesignationService::hasWeighIn($designation)) <a href="{{ route('events.weigh-ins', $designation->event) }}" class="btn btn-primary">Pesée</a>
+                    <a href="{{ route('events.contests', $designation->event) }}" class="btn btn-light">Combats</a> @endif
             </li>
         @empty
             <li class="py-8 text-center text-muted">Aucune désignation à venir.</li>

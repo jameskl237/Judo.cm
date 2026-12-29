@@ -9,7 +9,8 @@ use Random\Randomizer;
 
 /**
  * Algorithme de tirage (conception, chapitre 08), sans base de données : les mêmes engagés, critères et graine
- * donnent toujours le même tableau. Changer ce calcul rend invérifiables les tirages déjà publiés.
+ * donnent toujours le même tableau. Un changement de calcul prend un nouveau numéro de VERSION : les tirages déjà
+ * publiés gardent le leur et restent vérifiables.
  *
  * @phpstan-type Entrant array{entry_id: string, club_id: string, region_id: string, seed: ?int}
  * @phpstan-type Side array{entry?: string, from?: string}|null
@@ -17,6 +18,9 @@ use Random\Randomizer;
 class DrawEngine
 {
     public const MAX_ENTRANTS = 128;
+
+    /** 2 : les repêchages passent avant les demi-finales, comme sur les feuilles officielles de la fédération. */
+    public const VERSION = 2;
 
     /** Au plus cinq athlètes par poule avant un tableau. */
     private const GROUP_SIZE = 5;
@@ -29,7 +33,7 @@ class DrawEngine
 
     /**
      * @param  list<Entrant>  $entrants
-     * @param  array{format: ?string, pool_max: int, groups_max: ?int, seeds: int, separate_clubs: bool, separate_regions: bool}  $settings
+     * @param  array{format: ?string, pool_max: int, groups_max: ?int, seeds: int, separate_clubs: bool, separate_regions: bool, version?: int}  $settings
      * @return array{format: DrawFormat, contests: list<array<string, mixed>>, clashes: list<array{type: string, id: string, count: int, round: ?int}>}
      */
     public function run(array $entrants, array $settings, string $seed): array
@@ -47,7 +51,7 @@ class DrawEngine
             DrawFormat::Elimination => $this->elimination($entrants, $settings, $random),
         };
 
-        return ['format' => $format, 'contests' => $this->numbered(), 'clashes' => $this->clashes];
+        return ['format' => $format, 'contests' => $this->numbered($settings['version'] ?? 1), 'clashes' => $this->clashes];
     }
 
     /** @param array<string, mixed> $settings */
@@ -221,14 +225,18 @@ class DrawEngine
         return $bye ? [$white, null] : [['from' => "winner:#{$key}"], ['from' => "loser:#{$key}"]];
     }
 
-    /** Numérote les combats dans leur ordre : poules, tours, repêchages, bronzes, finale. @return list<array<string, mixed>> */
-    private function numbered(): array
+    /** Numérote les combats dans leur ordre : poules, tours, repêchages, demi-finales, bronzes, finale. @return list<array<string, mixed>> */
+    private function numbered(int $version): array
     {
         $order = fn (array $contest): array => match ($contest['phase']) {
             ContestPhase::Pool => [0, $contest['round'], $contest['pool'], $contest['position']],
-            ContestPhase::Bracket => [$contest['round'] === 2 ? 4 : 1, -$contest['round'], '', $contest['position']],
+            ContestPhase::Bracket => [match (true) {
+                $contest['round'] === 2 => 5,
+                $contest['round'] === 4 && $version >= 2 => 3,
+                default => 1,
+            }, -$contest['round'], '', $contest['position']],
             ContestPhase::Repechage => [2, 0, '', $contest['position']],
-            ContestPhase::Bronze => [3, 0, '', $contest['position']],
+            ContestPhase::Bronze => [4, 0, '', $contest['position']],
         };
         $contests = $this->contests;
         uasort($contests, fn (array $a, array $b): int => $order($a) <=> $order($b));

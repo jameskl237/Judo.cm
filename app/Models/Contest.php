@@ -16,7 +16,10 @@ class Contest extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['phase' => ContestPhase::class, 'state' => ContestState::class, 'number' => 'integer', 'round' => 'integer', 'position' => 'integer'];
+        return [
+            'phase' => ContestPhase::class, 'state' => ContestState::class, 'number' => 'integer', 'round' => 'integer', 'position' => 'integer',
+            'tatami' => 'integer', 'running_order' => 'integer', 'planned_at' => 'immutable_datetime',
+        ];
     }
 
     /** @return BelongsTo<Draw, $this> */

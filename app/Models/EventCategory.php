@@ -16,7 +16,7 @@ class EventCategory extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['sex' => Sex::class, 'min_age' => 'integer', 'max_age' => 'integer', 'limit_kg' => 'integer', 'over_kg' => 'integer', 'is_over' => 'boolean'];
+        return ['sex' => Sex::class, 'min_age' => 'integer', 'max_age' => 'integer', 'limit_kg' => 'integer', 'over_kg' => 'integer', 'is_over' => 'boolean', 'contest_minutes' => 'integer', 'contest_day' => 'immutable_date'];
     }
 
     /** @return HasMany<Entry, $this> */

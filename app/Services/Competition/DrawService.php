@@ -100,7 +100,7 @@ class DrawService
             }
 
             $entries = $this->eligible($event)->where('event_category_id', $category->id)->with('club')->orderBy('id')->get();
-            $settings = ['format' => null, ...$this->settings($event)];
+            $settings = ['version' => DrawEngine::VERSION, 'format' => null, ...$this->settings($event)];
             [$settings['format'], $seeds] = $this->options($input, $entries->modelKeys(), $settings['seeds']);
             $entrants = $entries->toBase()->map(fn (Entry $entry): array => [
                 'entry_id' => $entry->id, 'club_id' => $entry->club_id, 'region_id' => $entry->club->region_id, 'seed' => $seeds[$entry->id] ?? null,
@@ -168,6 +168,7 @@ class DrawService
             }
 
             $draw->forceFill(['status' => DrawStatus::Published, 'published_by_id' => $actor->id, 'published_at' => now(), 'fingerprint' => $this->fingerprint($draw)])->save();
+            $event->forceFill(['contests_planned_at' => null])->save();
             $this->audit->record('tirage.publication', $actor, $draw, ['categorie' => $draw->category->label, 'graine' => $draw->seed, 'empreinte' => $draw->fingerprint]);
             $this->notify($event, $draw, 'Tirage publié', "{$draw->category->label} · {$event->title}");
 
@@ -191,6 +192,7 @@ class DrawService
             }
 
             $draw->forceFill(['status' => DrawStatus::Withdrawn, 'withdrawn_by_id' => $actor->id, 'withdrawn_at' => now(), 'withdrawal_reason' => $reason])->save();
+            $event->forceFill(['contests_planned_at' => null])->save();
             $this->audit->record('tirage.retrait', $actor, $draw, ['categorie' => $draw->category->label, 'motif' => $reason]);
             $this->notify($event, $draw, 'Tirage retiré', "{$draw->category->label} · {$reason}");
         });

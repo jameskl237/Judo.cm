@@ -14,10 +14,12 @@
     <div class="grid items-start gap-5 xl:grid-cols-[20rem_minmax(0,1fr)]">
         <div class="grid min-w-0 gap-5">
             <section class="card">
-                <h2 class="mb-2 text-lg font-extrabold">Catégories</h2>
+                <div class="mb-2 flex items-center justify-between gap-3"><h2 class="text-lg font-extrabold">Catégories</h2>
+                    @if ($statuses->count() > 1) <button type="button" x-on:click="$wire.printed = $wire.printed.length === {{ $statuses->count() }} ? [] : @js($statuses->keys())" class="link text-sm" x-text="$wire.printed.length === {{ $statuses->count() }} ? 'Tout décocher' : 'Tout cocher'">Tout cocher</button> @endif</div>
                 <ul class="divide-y divide-line">
                     @forelse ($categories as $row)
-                        <li wire:key="{{ $row->id }}" @class(['row-selected' => $row->id === $category])>
+                        <li wire:key="{{ $row->id }}" @class(['flex items-center gap-1 pl-2', 'row-selected' => $row->id === $category])>
+                            <input type="checkbox" wire:model="printed" value="{{ $row->id }}" aria-label="Imprimer {{ $row->label }}" class="size-5 shrink-0 accent-brand" @disabled(! $statuses->has($row->id))>
                             <button type="button" wire:click="select('{{ $row->id }}')" class="flex w-full items-center justify-between gap-3 px-2 py-3 text-left hover:opacity-75">
                                 <span><span class="block font-bold">{{ $row->label }}</span><span class="block text-sm text-muted">{{ $counts[$row->id] ?? 0 }} {{ ($counts[$row->id] ?? 0) > 1 ? 'pesés' : 'pesé' }}</span></span>
                                 <x-badge :tone="$tone($statuses[$row->id] ?? null)">{{ ($statuses[$row->id] ?? null)?->label() ?? 'À tirer' }}</x-badge>
@@ -26,6 +28,13 @@
                         <li class="py-6 text-center text-muted">Aucun athlète pesé. Un tirage ne prend que les athlètes validés et pesés.</li>
                     @endforelse
                 </ul>
+                @if ($statuses->isNotEmpty())
+                    <form method="GET" action="{{ route('events.draws.print', $event) }}" target="_blank" class="mt-4">
+                        <template x-for="id in $wire.printed" :key="id"><input type="hidden" name="categories[]" :value="id"></template>
+                        <button x-bind:disabled="! $wire.printed.length" class="btn btn-light w-full"><x-icon name="download" /><span>Imprimer en PDF (<span x-text="$wire.printed.length">{{ count($printed) }}</span>)</span></button>
+                    </form>
+                    <p class="mt-2 text-sm text-muted">Cochez une ou plusieurs catégories. Un brouillon porte la mention « Brouillon ».</p>
+                @endif
             </section>
             @if ($open)
                 <details class="card" @if ($errors->hasAny(['pool_max', 'groups_max'])) open @endif wire:ignore.self>
@@ -73,6 +82,7 @@
                     @endif
                     @if ($open && $draw)
                         <div class="mt-5 flex flex-wrap gap-3">
+                            <a href="{{ route('events.draws.print', ['event' => $event, 'categories' => [$current->id]]) }}" target="_blank" class="btn btn-light"><x-icon name="download" />Imprimer cette catégorie</a>
                             @if ($published)
                                 <a href="{{ route('calendar.draws', ['event' => $event, 'categorie' => $current->id]) }}" class="btn btn-light">Page publique</a>
                                 <button type="button" wire:click="$toggle('withdrawing')" class="btn btn-danger">Retirer ce tirage</button>

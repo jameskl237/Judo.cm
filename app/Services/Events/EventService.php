@@ -123,6 +123,11 @@ class EventService
         $isNew = ! $event->exists;
         $event->fill(collect($data)->only(self::FIELDS)->all());
         $changed = array_keys($event->getDirty());
+
+        if (array_intersect(['starts_on', 'ends_on'], $changed)) {
+            $event->forceFill(['contests_planned_at' => null]);
+        }
+
         $event->save();
         $categories = $data['type'] === EventType::Competition->value ? $data['categories'] : [];
 

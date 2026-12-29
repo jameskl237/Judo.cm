@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Enums\TransferStatus;
 use App\Models\Athlete;
 use App\Models\Club;
+use App\Models\Contest;
 use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
@@ -23,6 +24,7 @@ use App\Models\WeightCategory;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\ScheduleService;
 use App\Services\Events\AccreditationService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\DesignationService;
@@ -99,7 +101,7 @@ class RightsMatrixTest extends TestCase
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
         $badges = app(AccreditationService::class);
-        $draws = app(DrawService::class);
+        [$draws, $schedule] = [app(DrawService::class), app(ScheduleService::class)];
         [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
@@ -164,6 +166,12 @@ class RightsMatrixTest extends TestCase
             'CMP-04 tirer les catégories restantes' => [self::FEDERATION, fn ($u) => $draws->generateMissing($u, $event)],
             'CMP-04 publier un tirage' => [self::FEDERATION, fn ($u) => $draws->publish($u, $this->draw($event))],
             'CMP-04 retirer un tirage publié' => [self::FEDERATION, fn ($u) => $draws->withdraw($u, $this->draw($event), 'x')],
+            'CMP-06 régler les combats, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $schedule->configure($u, $event, [])],
+            'CMP-06 dans un autre événement' => [self::FEDERATION, fn ($u) => $schedule->configure($u, $otherEvent, [])],
+            'CMP-07 répartir les combats, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $schedule->plan($u, $event)],
+            'CMP-07 dans un autre événement' => [self::FEDERATION, fn ($u) => $schedule->plan($u, $otherEvent)],
+            'CMP-07 déplacer un combat, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $schedule->move($u, $this->contest($event), [])],
+            'CMP-07 déplacer dans un autre événement' => [self::FEDERATION, fn ($u) => $schedule->move($u, $this->contest($otherEvent), [])],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];
@@ -190,6 +198,7 @@ class RightsMatrixTest extends TestCase
             "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/accreditations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
             "/evenements/{$this->event()->id}/pesee" => self::FEDERATION, '/mes-designations' => ['technical_staff'], '/recherche' => array_keys($this->users),
             "/evenements/{$event->id}/tirages" => self::FEDERATION, "/calendrier/{$event->id}/tirages" => array_keys($this->users),
+            "/evenements/{$event->id}/combats" => [...self::FEDERATION, 'technical_staff'], "/evenements/{$this->event()->id}/combats" => self::FEDERATION,
             '/evenements/nouveau' => self::FEDERATION, "/evenements/{$event->id}/modifier" => self::FEDERATION,
             '/calendrier' => array_keys($this->users), "/calendrier/{$event->id}" => array_keys($this->users),
             '/comptes' => self::FEDERATION, '/comptes/inviter' => self::FEDERATION, '/clubs' => self::FEDERATION, '/clubs/nouveau' => self::FEDERATION,
@@ -246,6 +255,14 @@ class RightsMatrixTest extends TestCase
         $draw->save();
 
         return $draw;
+    }
+
+    private function contest(Event $event): Contest
+    {
+        $contest = (new Contest)->forceFill(['draw_id' => $this->draw($event)->id, 'number' => 1, 'phase' => 'pool', 'pool' => 'A', 'round' => 1, 'position' => 1, 'state' => 'pending']);
+        $contest->save();
+
+        return $contest;
     }
 
     private function weighIn(Entry $entry): WeighIn

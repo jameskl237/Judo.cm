@@ -2,6 +2,7 @@
 
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
+use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
 use App\Livewire\Competition;
@@ -31,6 +32,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier', Events\Calendar::class)->name('calendar');
     Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');
     Route::get('/calendrier/{event}/tirages', Competition\PublicDraws::class)->name('calendar.draws');
+    Route::get('/calendrier/{event}/tirages/impression', [DrawPrintController::class, 'public'])->name('calendar.draws.print');
 });
 
 // Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.
@@ -102,15 +104,17 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/evenements/{event}/modifier', Events\EventForm::class)->name('events.edit');
     });
     Route::get('/evenements/{event}/tirages', Competition\Draws::class)->middleware('can:manage-draws')->name('events.draws');
+    Route::get('/evenements/{event}/tirages/impression', [DrawPrintController::class, 'federation'])->middleware('can:manage-draws')->name('events.draws.print');
     Route::middleware('can:manage-entries')->group(function () {
         Route::get('/evenements', Events\Events::class)->name('events');
         Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');
         Route::get('/evenements/{event}/engager', Events\EntryForm::class)->name('events.enter');
     });
 
-    // Le staff désigné ouvre la pesée ; l'écran et le service vérifient l'événement.
+    // Le staff désigné ouvre la pesée et les combats ; chaque écran et son service vérifient l'événement.
     Route::get('/mes-designations', Events\Designations::class)->middleware('can:view-designations')->name('designations');
     Route::get('/evenements/{event}/pesee', Events\WeighIns::class)->name('events.weigh-ins');
+    Route::get('/evenements/{event}/combats', Competition\Contests::class)->name('events.contests');
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');
     Route::get('/journal', Federation\Journal::class)->middleware('can:view-audit')->name('audit');

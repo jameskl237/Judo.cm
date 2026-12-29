@@ -130,6 +130,7 @@
                 @if ($federal && $event->published_at) <a href="{{ route('events.badges', $event) }}" class="btn btn-light"><x-icon name="card" />Accréditations</a> @endif
                 @if ($federal && $weighIn) <a href="{{ route('events.weigh-ins', $event) }}" class="btn btn-light">Pesée</a> @endif
                 @if ($federal && $weighIn) <a href="{{ route('events.draws', $event) }}" class="btn btn-light"><x-icon name="grid" />Tirages</a> @endif
+                @if ($federal && $weighIn) <a href="{{ route('events.contests', $event) }}" class="btn btn-light">Combats</a> @endif
                 @if ($event->published_at) <a href="{{ route('calendar.show', $event) }}" class="btn btn-light">Page publique</a> @endif
                 @if ($editable)
                     <button type="button" wire:click="askCancel" class="btn btn-danger">Annuler l’événement</button>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\EntryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\LicenceController;
 use App\Http\Controllers\Api\PaymentWebhookController;
+use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TransferController;
 use Illuminate\Support\Facades\Route;
 
@@ -65,6 +66,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('competitions/{event}/draws', [DrawController::class, 'store']);
     Route::post('draws/{draw}/publish', [DrawController::class, 'publish']);
     Route::post('draws/{draw}/withdraw', [DrawController::class, 'withdraw']);
+
+    Route::put('competitions/{event}/contest-settings', [ScheduleController::class, 'configure']);
+    Route::post('competitions/{event}/schedule', [ScheduleController::class, 'store']);
+    Route::patch('contests/{contest}', [ScheduleController::class, 'move']);
 
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);

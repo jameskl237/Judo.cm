@@ -29,6 +29,7 @@ class Event extends Model
             'type' => EventType::class, 'status' => EventStatus::class,
             'starts_on' => 'immutable_date', 'ends_on' => 'immutable_date', 'entry_deadline' => 'immutable_date',
             'category_change_fee' => 'integer', 'entry_fee' => 'integer', 'published_at' => 'datetime', 'entries_published_at' => 'datetime', 'draw_settings' => 'array',
+            'contest_settings' => 'array', 'contests_planned_at' => 'datetime',
         ];
     }
 

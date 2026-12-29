@@ -1,0 +1,12 @@
+<?php
+
+/** En-tête des documents officiels, d'après ceux que la fédération publie. */
+return [
+    'name' => 'Fédération Camerounaise de Judo',
+    'name_en' => 'Cameroon Judo Federation',
+    'acronym' => 'FECAJUDO',
+    'address' => 'BP 13261 Yaoundé',
+    'emails' => ['president@fecajudo.org', 'sg@fecajudo.org', 'dtn@fecajudo.org'],
+    'phone' => '+237 677 76 71 37',
+    'website' => 'www.fecajudo.org',
+];
