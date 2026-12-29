@@ -18,6 +18,8 @@ enum ContestActionType: string
     case HansokuMake = 'hansoku_make';
     /** Absent, blessé ou retiré : fusen-gachi ou kiken-gachi pour l'adversaire. */
     case Forfeit = 'forfeit';
+    /** Hantei : à égalité au bout du temps, les arbitres désignent le vainqueur (CMP-16). */
+    case Decision = 'decision';
     /** Annule la dernière action, qui reste dans l'historique. */
     case Undo = 'undo';
     /** Remplace ou retire une décision passée, à son instant (CMP-14). */
@@ -28,7 +30,7 @@ enum ContestActionType: string
     /** L'action vise un combattant : celui qui marque, immobilise, est pénalisé ou déclare forfait. */
     public function hasSide(): bool
     {
-        return in_array($this, [self::Osaekomi, self::Ippon, self::WazaAri, self::Yuko, self::Shido, self::HansokuMake, self::Forfeit], true);
+        return in_array($this, [self::Osaekomi, self::Ippon, self::WazaAri, self::Yuko, self::Shido, self::HansokuMake, self::Forfeit, self::Decision], true);
     }
 
     public function isClock(): bool
@@ -52,7 +54,7 @@ enum ContestActionType: string
         return match (true) {
             $this->isScore() => [self::Ippon, self::WazaAri, self::Yuko],
             $this->isFault() => [self::Shido, self::HansokuMake, self::Forfeit],
-            $this === self::Osaekomi => [self::Osaekomi],
+            $this === self::Osaekomi, $this === self::Decision => [$this],
             default => [],
         };
     }
@@ -78,6 +80,7 @@ enum ContestActionType: string
             self::Shido => __('Shido'),
             self::HansokuMake => __('Hansoku-make'),
             self::Forfeit => __('Forfait'),
+            self::Decision => __('Hantei'),
             self::Undo => __('Annulation'),
             self::Correction => __('Correction'),
             self::Reopen => __('Résultat rouvert'),

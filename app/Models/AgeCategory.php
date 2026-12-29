@@ -14,6 +14,6 @@ class AgeCategory extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['min_age' => 'integer', 'max_age' => 'integer', 'ranked' => 'boolean', 'active' => 'boolean'];
+        return ['min_age' => 'integer', 'max_age' => 'integer', 'ranked' => 'boolean', 'active' => 'boolean', 'contest_rules' => 'array'];
     }
 }

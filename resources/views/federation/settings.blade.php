@@ -3,7 +3,7 @@
         'name' => __('Nom'), 'code' => __('Code'), 'belt' => __('Ceinture'), 'min_age' => __('Âge min.'), 'max_age' => __('Âge max.'), 'ranked' => __('Classement national'),
         'age_category_id' => __('Catégorie d\'âge'), 'sex' => __('Sexe'), 'limit_kg' => __('Limite (kg)'), 'is_over' => __('Au-dessus (+)'),
     ];
-    $menu = ['saisons' => __('Saisons et tarifs')] + array_column(array_map(fn ($l) => [$l->value, $l->label()], App\Enums\ReferenceList::cases()), 1, 0);
+    $menu = ['saisons' => __('Saisons et tarifs')] + array_column(array_map(fn ($l) => [$l->value, $l->label()], App\Enums\ReferenceList::cases()), 1, 0) + [App\Livewire\Federation\Settings::RULES => __('Règles de combat')];
 @endphp
 <div class="space-y-6">
     <div>
@@ -74,6 +74,8 @@
                     </div>
                 @endif
             </form>
+        @elseif ($section === App\Livewire\Federation\Settings::RULES)
+            @include('federation.contest-rules')
         @else
             <div class="min-w-0 space-y-6">
                 <section class="card">

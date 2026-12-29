@@ -10,6 +10,7 @@ enum WinReason: string
     case Score = 'score';
     case Penalties = 'penalties';
     case Forfeit = 'forfeit';
+    case Decision = 'decision';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum WinReason: string
             self::Score => __('avantage au score'),
             self::Penalties => __('pénalités'),
             self::Forfeit => __('forfait'),
+            self::Decision => __('décision des arbitres'),
         };
     }
 }

@@ -4,9 +4,12 @@ namespace App\Livewire\Federation;
 
 use App\Enums\FeeType;
 use App\Enums\ReferenceList;
+use App\Models\AgeCategory;
 use App\Models\Season;
+use App\Services\Competition\ContestRulesService;
 use App\Services\Federation\SettingsService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -15,6 +18,9 @@ use Livewire\Component;
 #[Title('Paramètres')]
 class Settings extends Component
 {
+    /** Section des règles de combat (CMP-16). */
+    public const RULES = 'regles-combat';
+
     #[Locked]
     public string $section = 'saisons';
 
@@ -31,13 +37,18 @@ class Settings extends Component
     /** @var array<int, array<string, mixed>> */
     public array $rows = [];
 
+    /** @var array<string, array<string, int|string|null>> par catégorie d'âge */
+    public array $rules = [];
+
     public function mount(SettingsService $settings, string $section = 'saisons'): void
     {
-        abort_unless($section === 'saisons' || ReferenceList::tryFrom($section), 404);
+        abort_unless(in_array($section, ['saisons', self::RULES], true) || ReferenceList::tryFrom($section), 404);
         $this->section = $section;
 
         if ($list = ReferenceList::tryFrom($section)) {
             $this->loadRows($settings, $list);
+        } elseif ($section === self::RULES) {
+            $this->loadRules();
         } elseif ($season = $settings->currentSeason() ?? Season::orderByDesc('starts_on')->first()) {
             $this->selectSeason($season->id);
         }
@@ -109,6 +120,14 @@ class Settings extends Component
         session()->flash('status', __(':list : changements enregistrés.', ['list' => $list->label()]));
     }
 
+    public function saveRules(ContestRulesService $contestRules): void
+    {
+        $this->resetErrorBag();
+        $contestRules->save(Auth::user(), $this->rules);
+        $this->loadRules();
+        session()->flash('status', __('Règles de combat enregistrées.'));
+    }
+
     public function render(SettingsService $settings): View
     {
         $this->authorize('view-settings');
@@ -118,9 +137,23 @@ class Settings extends Component
             'list' => $list,
             'columns' => $list ? array_keys($list->rules()) : [],
             'ageCategories' => $list === ReferenceList::WeightCategories ? $settings->entries(ReferenceList::AgeCategories) : collect(),
-            'seasons' => $list ? collect() : Season::orderByDesc('starts_on')->get(),
+            'ages' => $this->section === self::RULES ? $this->ages() : collect(),
+            'defaults' => config('contest'),
+            'seasons' => $this->section !== 'saisons' ? collect() : Season::orderByDesc('starts_on')->get(),
             'editable' => Auth::user()->can('manage-settings'),
         ]);
+    }
+
+    /** @return Collection<int, AgeCategory> */
+    private function ages(): Collection
+    {
+        return AgeCategory::where('active', true)->orderBy('position')->orderBy('id')->get();
+    }
+
+    private function loadRules(): void
+    {
+        $empty = array_fill_keys(array_keys(ContestRulesService::FIELDS), '');
+        $this->rules = $this->ages()->mapWithKeys(fn (AgeCategory $age): array => [$age->id => [...$empty, ...($age->contest_rules ?? [])]])->all();
     }
 
     private function loadRows(SettingsService $settings, ReferenceList $list): void

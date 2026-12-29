@@ -13,10 +13,10 @@ class ContestEngineTest extends TestCase
 {
     private const RULES = ['duration_ms' => 240_000, 'yuko_ms' => 5_000, 'waza_ari_ms' => 10_000, 'ippon_ms' => 20_000, 'waza_ari_for_ippon' => 2, 'shido_limit' => 3];
 
-    /** Rejoue « seconde => 'action côté' » puis avance jusqu'à $until. @param list<array{float|int, string}> $actions */
-    private function play(array $actions, float|int $until = 0): ContestEngine
+    /** Rejoue « seconde => 'action côté' » puis avance jusqu'à $until. @param list<array{float|int, string}> $actions @param array<string, int|null> $rules */
+    private function play(array $actions, float|int $until = 0, array $rules = []): ContestEngine
     {
-        $engine = new ContestEngine(self::RULES);
+        $engine = new ContestEngine([...self::RULES, ...$rules]);
         foreach ($actions as $i => [$second, $action]) {
             [$type, $side] = [...explode(' ', $action), null];
             $engine->apply($i, Action::from($type), $side, (int) (1_000_000 + $second * 1000));
@@ -34,6 +34,41 @@ class ContestEngineTest extends TestCase
         $this->assertFalse($engine->state()['running']);
 
         return $engine;
+    }
+
+    public function test_without_golden_score_the_referees_decide_a_draw(): void
+    {
+        $rules = ['golden_ms' => 0];
+        $this->assertNull($this->play([[0, 'hajime']], 100, $rules)->obstacle(Action::Matte));
+        $this->assertNotNull($this->play([[0, 'hajime']], 100, $rules)->obstacle(Action::Decision, 'white'));
+
+        $draw = $this->play([[0, 'hajime']], 300, $rules);
+        $this->assertSame([true, false, false, 240_000, null], [$draw->awaitsDecision(), $draw->state()['golden'], $draw->state()['running'], $draw->state()['elapsed'], $draw->nextChange()]);
+        $this->assertSame(1_240_000, $draw->stoppedAt());
+        $this->assertNotNull($draw->obstacle(Action::Hajime));
+
+        $end = $this->play([[0, 'hajime'], [300, 'decision blue']], 400, $rules);
+        $this->assertSame(['winner' => 'blue', 'reason' => WinReason::Decision], $end->state()['end']);
+        $this->assertFalse($end->awaitsDecision());
+        // Annulée, la décision est de nouveau attendue.
+        $this->assertTrue($this->play([[0, 'hajime'], [300, 'decision blue'], [310, 'undo']], 320, $rules)->awaitsDecision());
+        // Un avantage, même donné au signal, l'emporte sans décision.
+        $this->assertSame(WinReason::Score, $this->play([[0, 'hajime'], [50, 'yuko white']], 300, $rules)->state()['end']['reason']);
+        $this->assertSame(WinReason::Score, $this->play([[0, 'hajime'], [241, 'yuko white']], 300, $rules)->state()['end']['reason']);
+        $this->assertTrue($this->play([[0, 'hajime'], [50, 'yuko white'], [241, 'yuko blue']], 300, $rules)->awaitsDecision());
+    }
+
+    public function test_a_golden_score_can_have_a_limit(): void
+    {
+        $rules = ['golden_ms' => 60_000];
+        $golden = $this->play([[0, 'hajime'], [250, 'hajime']], 280, $rules);
+        $this->assertSame([true, 30_000, 30_000, false], [$golden->state()['golden'], $golden->state()['elapsed'], $golden->nextChange(), $golden->awaitsDecision()]);
+        $this->assertTrue($this->play([[0, 'hajime'], [250, 'hajime']], 320, $rules)->awaitsDecision());
+        // Une immobilisation commencée à temps va au bout.
+        $this->assertSame(['winner' => 'white', 'reason' => WinReason::Score], $this->play([[0, 'hajime'], [250, 'hajime'], [308, 'osaekomi white']], 320, $rules)->state()['end']);
+        $this->assertTrue($this->play([[0, 'hajime'], [250, 'hajime'], [308, 'osaekomi white'], [311, 'toketa']], 312, $rules)->awaitsDecision());
+        // Sans limite, comme pour un combat enregistré avant cette règle.
+        $this->assertFalse($this->play([[0, 'hajime'], [250, 'hajime']], 5000)->awaitsDecision());
     }
 
     public function test_the_clock_counts_only_between_hajime_and_matte(): void

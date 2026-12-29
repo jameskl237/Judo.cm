@@ -2,6 +2,7 @@
 
 /**
  * Règles de combat FIJ 2025-2028 (articles 7, 13, 15, 16 et 18). La durée du combat se règle dans l'organisation des combats.
+ * L'administrateur peut les adapter à chaque catégorie d'âge dans Paramètres > Règles de combat (CMP-16).
  * Un combat commencé garde les règles de son premier hajime.
  */
 return [

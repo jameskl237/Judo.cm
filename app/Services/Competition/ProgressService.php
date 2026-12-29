@@ -149,6 +149,11 @@ class ProgressService
             return 0;
         }
 
+        // Désigné par les arbitres à égalité : le plus petit avantage.
+        if ($contest->win_reason === WinReason::Decision) {
+            return self::POINTS['yuko'];
+        }
+
         if ($contest->win_reason !== WinReason::Score) {
             return self::POINTS['ippon'];
         }

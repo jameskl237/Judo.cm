@@ -235,7 +235,7 @@ class ScheduleService
     /** Combats à disputer, sans les exempts. @return Builder<Contest> */
     public function contests(Event $event): Builder
     {
-        return Contest::with('draw.category')->whereNotNull('number')->whereIn('draw_id', Draw::published()->where('event_id', $event->id)->select('id'));
+        return Contest::with('draw.category.weightCategory.ageCategory')->whereNotNull('number')->whereIn('draw_id', Draw::published()->where('event_id', $event->id)->select('id'));
     }
 
     /** Catégories pesées dont le tirage n'est pas publié : leurs combats manquent. @return Collection<int, EventCategory> */
@@ -255,7 +255,13 @@ class ScheduleService
 
     public function minutes(Event $event, EventCategory $category): int
     {
-        return $category->contest_minutes ?? $this->settings($event)['minutes'];
+        return $category->contest_minutes ?? $this->usualMinutes($event, $category);
+    }
+
+    /** Sans durée propre à la catégorie : celle de sa catégorie d'âge (CMP-16), sinon celle de la compétition. */
+    public function usualMinutes(Event $event, EventCategory $category): int
+    {
+        return $category->weightCategory->ageCategory->contest_rules['minutes'] ?? $this->settings($event)['minutes'];
     }
 
     /** @return list<array<string, mixed>> */

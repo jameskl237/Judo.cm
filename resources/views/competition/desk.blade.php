@@ -26,8 +26,13 @@
                     <template x-if="state.osaekomi"><div class="flex items-center justify-between gap-3"><b class="count" x-bind:class="state.osaekomi.side" x-text="hold"></b><button type="button" x-on:click="act('toketa')" class="rounded-md border-2 border-current px-[.6em] pt-[.45em] pb-[.3em] text-[calc(var(--u)*2.6)]">{{ __('Toketa') }}<kbd aria-hidden="true">T</kbd></button></div></template>
                     <template x-if="!state.osaekomi"><small>{{ __('Aucune immobilisation.') }}<br>{{ __('Yuko à :value s · waza-ari à :value_2 s · ippon à :value_3 s.', ['value' => $contest->rules['yuko_ms'] / 1000, 'value_2' => $contest->rules['waza_ari_ms'] / 1000, 'value_3' => $contest->rules['ippon_ms'] / 1000]) }}</small></template>
                 </div>
-                <div class="text-center"><p class="label" x-bind:class="state.golden && 'text-flag-yellow!'" x-text="(state.golden ? @js(__('Golden score').' · ') : '') + (state.end ? (state.end.winner ? @js(__('Victoire :').' ') + @js(collect(App\Enums\WinReason::cases())->mapWithKeys(fn ($reason) => [$reason->value => $reason->label()]))[state.end.reason] : @js(__('Aucun vainqueur'))) : state.running ? @js(__('En cours')) : state.frozen ? @js(__('Sono-mama')) : @js(__('Arrêté')))"></p><x-hall-clock /></div>
-                <div class="orders">
+                <div class="text-center"><p class="label" x-bind:class="state.golden && 'text-flag-yellow!'" x-text="(state.golden ? @js(__('Golden score').' · ') : '') + (state.end ? (state.end.winner ? @js(__('Victoire :').' ') + @js(collect(App\Enums\WinReason::cases())->mapWithKeys(fn ($reason) => [$reason->value => $reason->label()]))[state.end.reason] : @js(__('Aucun vainqueur'))) : state.awaiting ? @js(__('Décision des arbitres')) : state.running ? @js(__('En cours')) : state.frozen ? @js(__('Sono-mama')) : @js(__('Arrêté')))"></p><x-hall-clock /></div>
+                <div class="orders" x-show="state.awaiting">
+                    @foreach (['white' => __('Blanc'), 'blue' => __('Bleu')] as $side => $color)
+                        <button type="button" class="hantei {{ $side }}" x-on:click="act('decision:{{ $side }}')" x-bind:disabled="!can('decision:{{ $side }}')">{{ __('Hantei') }} {{ $color }}</button>
+                    @endforeach
+                </div>
+                <div class="orders" x-show="!state.awaiting">
                     <button type="button" class="main" x-bind:class="state.running && 'stop'" x-on:click="act(main)" x-bind:disabled="!can(main)"><span x-text="@js(['hajime' => __('Hajime'), 'matte' => __('Matte'), 'yoshi' => __('Yoshi')])[main]"></span><kbd aria-hidden="true">{{ __('Espace') }}</kbd></button>
                     <button type="button" class="side" x-show="!state.frozen" x-on:click="act('sono_mama')" x-bind:disabled="!can('sono_mama')">{{ __('Sono-mama') }}<kbd aria-hidden="true">S</kbd></button>
                     <button type="button" class="side" x-show="state.frozen" x-on:click="act('matte')">{{ __('Matte') }}</button>

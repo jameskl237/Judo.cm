@@ -7,6 +7,8 @@ use App\Enums\Role;
 use App\Events\ContestUpdated;
 use App\Livewire\Competition\Contests;
 use App\Livewire\Competition\Desk;
+use App\Livewire\Federation\Settings;
+use App\Models\AgeCategory;
 use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\Club;
@@ -20,11 +22,13 @@ use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
 use App\Services\Competition\CallService;
+use App\Services\Competition\ContestRulesService;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ScheduleService;
 use App\Services\Events\EventService;
 use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event as Events;
@@ -136,6 +140,17 @@ class DeskTest extends TestCase
         $this->calls->call($this->staff, $contest);
 
         return $contest->refresh();
+    }
+
+    /** @param array<string, mixed> $values */
+    private function rules(array $values, string $age = 'Seniors'): void
+    {
+        app(ContestRulesService::class)->save($this->admin(), [AgeCategory::where('name', 'like', "$age%")->sole()->id => $values]);
+    }
+
+    private function admin(): User
+    {
+        return User::firstWhere('email', 'admin-regles@judo.test') ?? User::factory()->role(Role::Administrator)->create(['email' => 'admin-regles@judo.test']);
     }
 
     /** @return array<string, mixed> */
@@ -511,5 +526,73 @@ class DeskTest extends TestCase
         // Une fois la compétition annulée, plus rien ne se corrige.
         app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
         $this->postJson("$url/reopen", ['reason' => 'Erreur'], ['Idempotency-Key' => 'd'])->assertUnprocessable();
+    }
+
+    public function test_each_age_category_has_its_own_rules(): void
+    {
+        $this->rules(['minutes' => '3', 'golden_minutes' => '0', 'yuko_seconds' => '', 'waza_ari_seconds' => '8', 'ippon_seconds' => '15', 'shido_limit' => '2']);
+        $this->rules(['minutes' => '2'], 'Juniors');
+        $this->assertSame(['minutes' => 3, 'golden_minutes' => 0, 'waza_ari_seconds' => 8, 'ippon_seconds' => 15, 'shido_limit' => 2], AgeCategory::firstWhere('name', 'Seniors')->contest_rules);
+        $contest = $this->called();
+        $state = $this->act($contest, 'hajime');
+        $this->assertSame([180_000, 2, 15_000], [$state['duration_ms'], $state['shido_limit'], $state['hold_ms']]);
+        $this->assertEquals(['duration_ms' => 180_000, 'golden_ms' => 0, 'yuko_ms' => 5000, 'waza_ari_ms' => 8000, 'ippon_ms' => 15_000, 'waza_ari_for_ippon' => 2, 'shido_limit' => 2], $contest->fresh()->rules);
+
+        // Le combat commencé garde ses règles, et la compétition commencée son ordre.
+        $this->rules(['minutes' => null, 'golden_minutes' => null, 'shido_limit' => null]);
+        $this->assertNotNull($this->event->fresh()->contests_planned_at);
+        $this->assertInvalid('action', fn () => $this->act($contest, 'decision white'));
+        $this->travel(4)->minutes();
+        $state = $this->desk->show($this->staff, $contest->fresh());
+        $this->assertTrue($state['awaiting']);
+        $this->assertContains('decision:white', $state['possible']);
+        $this->assertNotContains('hajime', $state['possible']);
+        $this->assertNull($state['end']);
+
+        $state = $this->act($contest, 'decision white');
+        $this->assertSame(['winner' => 'white', 'reason' => 'decision', 'label' => 'décision des arbitres'], $state['end']);
+        // Mauvais combattant : la décision se corrige comme les autres.
+        $state = $this->correct($contest, $state['sequence'], 'decision blue');
+        $this->assertSame('blue', $state['end']['winner']);
+        $this->desk->confirm($this->staff, $contest, $state['sequence']);
+        $contest->refresh();
+        $this->assertSame([$contest->blue_entry_id, 'decision'], [$contest->winner_entry_id, $contest->win_reason->value]);
+    }
+
+    public function test_a_new_duration_asks_for_a_new_plan_before_the_competition(): void
+    {
+        $this->draw(73, 4);
+        $this->schedule->plan($this->staff, $this->event);
+        $category = $this->event->categories()->find($this->category(73));
+        $this->rules(['shido_limit' => 2]);
+        $this->rules(['minutes' => 2], 'Juniors');
+        $this->assertNotNull($this->event->fresh()->contests_planned_at);
+        $this->rules(['minutes' => 3]);
+        $this->assertNull($this->event->fresh()->contests_planned_at);
+        $this->assertSame(3, $this->schedule->minutes($this->event->fresh(), $category->fresh()));
+        // La durée choisie par l'organisateur pour cette catégorie passe avant.
+        $this->schedule->configure($this->staff, $this->event->fresh(), ['categories' => [$category->id => ['minutes' => 5]]]);
+        $this->assertSame(5, $this->schedule->minutes($this->event->fresh(), $category->fresh()));
+        Livewire::actingAs($this->staff)->test(Contests::class, ['event' => $this->event->fresh()])->assertSeeHtml('placeholder="3"');
+    }
+
+    public function test_only_an_administrator_sets_the_rules(): void
+    {
+        $age = AgeCategory::firstWhere('name', 'Minimes')->id;
+        $screen = Livewire::actingAs($this->admin())->test(Settings::class, ['section' => 'regles-combat'])->assertSee('Règles de combat')->assertSee('Minimes');
+        foreach (['minutes' => 11, 'golden_minutes' => -1, 'shido_limit' => 1, 'yuko_seconds' => 'x'] as $field => $value) {
+            $screen->set("rules.$age.$field", $value)->call('saveRules')->assertHasErrors("rules.$age.$field")->set("rules.$age.$field", '');
+        }
+        $screen->set("rules.$age.yuko_seconds", 10)->call('saveRules')->assertHasErrors("rules.$age.ippon_seconds")->set("rules.$age.yuko_seconds", '');
+        $this->assertNull(AgeCategory::find($age)->contest_rules);
+        $screen->set("rules.$age.golden_minutes", '0')->call('saveRules')->assertHasNoErrors()->assertSet("rules.$age.golden_minutes", 0);
+        $this->assertSame(['golden_minutes' => 0], AgeCategory::find($age)->contest_rules);
+        $this->assertSame(1, AuditLog::where('action', 'parametres.modification')->count());
+        $screen->call('saveRules');
+        $this->assertSame(1, AuditLog::where('action', 'parametres.modification')->count());
+
+        $this->assertInvalid('rules', fn () => app(ContestRulesService::class)->save($this->admin(), ['inconnue' => ['minutes' => 3]]));
+        $this->expectException(AuthorizationException::class);
+        app(ContestRulesService::class)->save($this->agent, [$age => ['minutes' => 3]]);
     }
 }

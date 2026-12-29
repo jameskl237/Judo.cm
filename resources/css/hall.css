@@ -112,6 +112,10 @@
 .desk .orders { display: grid; grid-template-rows: 1fr auto; gap: calc(var(--u) * .7); height: 100%; }
 .desk .orders .main { border-radius: calc(var(--u) * .5); background: #007a5e; font-size: calc(var(--u) * 6); letter-spacing: .08em; }
 .desk .orders .main.stop { background: #ce1126; }
+.desk .orders:has(.hantei) { grid-template-rows: 1fr 1fr; }
+.desk .orders .hantei { min-height: 44px; border-radius: calc(var(--u) * .5); font-size: calc(var(--u) * 3); letter-spacing: .06em; }
+.desk .orders .hantei.white { background: #fff; color: #000; }
+.desk .orders .hantei.blue { background: var(--blue); color: #fff; }
 .desk .orders .side { border: 2px solid #666; border-radius: calc(var(--u) * .4); padding: calc(var(--u) * .7) 0 calc(var(--u) * .5); font-size: calc(var(--u) * 2); letter-spacing: .06em; }
 .desk .foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 15.5) calc(var(--u) * 11.5) calc(var(--u) * 16.5); gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); background: #1a1a1a; }
 .desk .foot > button { border-radius: calc(var(--u) * .4); font-size: calc(var(--u) * 2.1); letter-spacing: .05em; line-height: 1.05; }

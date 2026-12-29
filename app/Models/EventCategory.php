@@ -7,6 +7,7 @@ use App\Notifications\Phrase;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Aucun champ en affectation de masse : tout passe par EventService.
@@ -18,6 +19,12 @@ class EventCategory extends Model
     protected function casts(): array
     {
         return ['sex' => Sex::class, 'min_age' => 'integer', 'max_age' => 'integer', 'limit_kg' => 'integer', 'over_kg' => 'integer', 'is_over' => 'boolean', 'contest_minutes' => 'integer', 'contest_day' => 'immutable_date'];
+    }
+
+    /** @return BelongsTo<WeightCategory, $this> */
+    public function weightCategory(): BelongsTo
+    {
+        return $this->belongsTo(WeightCategory::class);
     }
 
     /** @return HasMany<Entry, $this> */

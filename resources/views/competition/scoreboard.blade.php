@@ -15,7 +15,7 @@
                     <template x-if="state.end"><div><p class="label" x-text="state.state === 'finished' ? @js(__('Résultat validé')) : @js(__('Fin du combat'))"></p><p class="big text-flag-yellow" x-text="state.end.winner ? @js(collect(App\Enums\WinReason::cases())->mapWithKeys(fn ($reason) => [$reason->value => $reason->label()]))[state.end.reason] : @js(__('Aucun vainqueur'))"></p></div></template>
                     <template x-if="!state.end"><div><p class="label">{{ __('Combat') }}</p><p class="big">{{ $contest->number }}</p></div></template>
                 </div>
-                <div class="text-center"><p class="label" x-show="state.golden || state.frozen" x-text="state.golden ? @js(__('Golden score')) : @js(__('Sono-mama'))" x-bind:class="state.golden && 'text-flag-yellow!'"></p><x-hall-clock /></div>
+                <div class="text-center"><p class="label" x-show="state.golden || state.frozen || state.awaiting" x-text="state.awaiting ? @js(__('Hantei')) : state.golden ? @js(__('Golden score')) : @js(__('Sono-mama'))" x-bind:class="(state.golden || state.awaiting) && 'text-flag-yellow!'"></p><x-hall-clock /></div>
                 <div class="text-right" x-show="$wire.nextNumber && !state.osaekomi"><p class="label" x-text="@js(__('Suivant').' · ') + $wire.nextCategory"></p><p class="big text-flag-yellow" x-text="@js(__('Combat').' ') + $wire.nextNumber"></p></div>
                 <template x-if="state.osaekomi"><div class="flex items-center justify-end gap-[2vw]"><p class="label">{{ __('Osaekomi') }}</p><b class="count" x-bind:class="state.osaekomi.side" x-text="hold"></b></div></template>
             </footer>

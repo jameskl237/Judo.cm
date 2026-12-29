@@ -33,13 +33,13 @@
                 </div>
                 <p class="text-sm text-muted">{{ __('Le repos compte entre deux combats d’un même athlète. Le temps entre deux combats couvre l’appel, le salut et un golden score.') }}</p>
                 @if ($categories->isNotEmpty())
-                    <div><h3 class="text-sm font-semibold">{{ __('Durée:choice par catégorie', ['choice' => $days->count() > 1 ? ' '.__('et jour') : '']) }}</h3><p class="mt-1 text-sm text-muted">{{ __('Vide : la durée ci-dessus.') }}</p>
+                    <div><h3 class="text-sm font-semibold">{{ __('Durée:choice par catégorie', ['choice' => $days->count() > 1 ? ' '.__('et jour') : '']) }}</h3><p class="mt-1 text-sm text-muted">{{ __('Vide : la durée affichée en gris, celle de la catégorie d’âge ou, sans règle, la durée ci-dessus.') }}</p>
                         <x-form-errors name="categories" />
                         <ul class="mt-2 divide-y divide-line">
                             @foreach ($categories as $category)
                                 <li wire:key="{{ $category->id }}" class="py-2.5">
                                     <div class="flex flex-wrap items-center gap-2"><span class="min-w-32 flex-1 text-sm font-semibold">{{ $category->label }}</span>
-                                        <input wire:model="rows.{{ $category->id }}.minutes" inputmode="numeric" placeholder="{{ $settings['minutes'] ?? '' }}" aria-label="{{ __('Durée en minutes, :category', ['category' => $category->label]) }}" class="input w-16! px-2! text-center">
+                                        <input wire:model="rows.{{ $category->id }}.minutes" inputmode="numeric" placeholder="{{ $usual($category) }}" aria-label="{{ __('Durée en minutes, :category', ['category' => $category->label]) }}" class="input w-16! px-2! text-center">
                                         @if ($days->count() > 1) <select wire:model="rows.{{ $category->id }}.day" aria-label="{{ __('Jour, :category', ['category' => $category->label]) }}" class="input w-28! px-2!">@foreach ($days as $date) <option value="{{ $date->toDateString() }}">{{ $date->isoFormat(__('ddd D MMM')) }}</option> @endforeach</select> @endif</div>
                                     @foreach (['minutes', 'day'] as $name) @error("categories.{$category->id}.{$name}") <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror @endforeach
                                 </li>

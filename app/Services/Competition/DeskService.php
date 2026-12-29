@@ -34,6 +34,7 @@ class DeskService
         private AuditLogger $audit,
         private ScheduleService $schedule,
         private ProgressService $progress,
+        private ContestRulesService $rules,
     ) {}
 
     /**
@@ -327,7 +328,7 @@ class DeskService
         $last = $actions->firstWhere('sequence', $engine->lastId());
 
         return [
-            'state' => $contest->state->value, 'started' => $state['started'], 'golden' => $state['golden'], 'running' => $state['running'], 'frozen' => $state['frozen'],
+            'state' => $contest->state->value, 'started' => $state['started'], 'golden' => $state['golden'], 'running' => $state['running'], 'frozen' => $state['frozen'], 'awaiting' => $engine->awaitsDecision(),
             'clock_ms' => $state['elapsed'], 'duration_ms' => $contest->rules['duration_ms'], 'shido_limit' => $contest->rules['shido_limit'], 'osaekomi' => $state['osaekomi'],
             // Durée qui remplit la jauge d'immobilisation : celle de l'ippon.
             'hold_ms' => $contest->rules['ippon_ms'],
@@ -451,13 +452,16 @@ class DeskService
         };
     }
 
-    /** Les durées viennent des réglages, pas du code. @return array<string, int> */
+    /** Les règles viennent des réglages, pas du code (CMP-16). @return array<string, int|null> */
     private function rules(Contest $contest): array
     {
-        $rules = config('contest');
+        $category = $contest->draw->category;
+        $rules = $this->rules->for($category->weightCategory->ageCategory);
+        $golden = $rules['golden_minutes'] ?? null;
 
         return [
-            'duration_ms' => $this->schedule->minutes($contest->draw->event, $contest->draw->category) * 60_000,
+            'duration_ms' => $this->schedule->minutes($contest->draw->event, $category) * 60_000,
+            'golden_ms' => $golden === null ? null : $golden * 60_000,
             'yuko_ms' => $rules['yuko_seconds'] * 1000, 'waza_ari_ms' => $rules['waza_ari_seconds'] * 1000, 'ippon_ms' => $rules['ippon_seconds'] * 1000,
             'waza_ari_for_ippon' => $rules['waza_ari_for_ippon'], 'shido_limit' => $rules['shido_limit'],
         ];
