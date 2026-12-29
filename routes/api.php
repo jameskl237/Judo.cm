@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\LicenceController;
 use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TransferController;
+use App\Http\Controllers\DeskController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
@@ -75,6 +76,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('contests/{contest}/call', [ScheduleController::class, 'call']);
     Route::delete('contests/{contest}/call', [ScheduleController::class, 'cancelCall']);
     Route::patch('contests/{contest}', [ScheduleController::class, 'move']);
+    Route::get('contests/{contest}/actions', [DeskController::class, 'show']);
+    Route::post('contests/{contest}/actions', [DeskController::class, 'store']);
+    Route::post('contests/{contest}/confirm', [DeskController::class, 'confirm']);
 
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);

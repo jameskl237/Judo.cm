@@ -1,0 +1,1 @@
+<svg viewBox="0 0 3 2" preserveAspectRatio="none" role="img" aria-label="Cameroun" {{ $attributes->class('hall-flag') }}><path fill="#007a5e" d="M0 0h1v2H0z"/><path fill="#ce1126" d="M1 0h1v2H1z"/><path fill="#fcd116" d="M2 0h1v2H2zM1.5.62l.089.273h.287l-.232.169.088.273L1.5 1.166l-.232.169.088-.273-.232-.169h.287z"/></svg>

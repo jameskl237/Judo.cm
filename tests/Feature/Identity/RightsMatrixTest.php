@@ -24,6 +24,7 @@ use App\Models\WeightCategory;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
 use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
@@ -103,7 +104,7 @@ class RightsMatrixTest extends TestCase
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
         $badges = app(AccreditationService::class);
-        [$draws, $schedule, $referees, $calls] = [app(DrawService::class), app(ScheduleService::class), app(RefereeService::class), app(CallService::class)];
+        [$draws, $schedule, $referees, $calls, $desk] = [app(DrawService::class), app(ScheduleService::class), app(RefereeService::class), app(CallService::class), app(DeskService::class)];
         [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
@@ -182,6 +183,10 @@ class RightsMatrixTest extends TestCase
             'CMP-09 appeler dans un autre événement' => [self::FEDERATION, fn ($u) => $calls->call($u, $this->contest($otherEvent))],
             'CMP-09 annuler un appel, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $calls->cancel($u, $this->contest($event))],
             'CMP-09 annuler dans un autre événement' => [self::FEDERATION, fn ($u) => $calls->cancel($u, $this->contest($otherEvent))],
+            'CMP-10 à 13 agir au pupitre, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $desk->act($u, $this->contest($event), [], null)],
+            'CMP-10 à 13 dans un autre événement' => [self::FEDERATION, fn ($u) => $desk->act($u, $this->contest($otherEvent), [], null)],
+            'CMP-13 confirmer un résultat, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $desk->confirm($u, $this->contest($event), null)],
+            'CMP-13 confirmer dans un autre événement' => [self::FEDERATION, fn ($u) => $desk->confirm($u, $this->contest($otherEvent), null)],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];
@@ -208,8 +213,9 @@ class RightsMatrixTest extends TestCase
             "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/accreditations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
             "/evenements/{$this->event()->id}/pesee" => self::FEDERATION, '/mes-designations' => ['technical_staff'], '/recherche' => array_keys($this->users),
             "/evenements/{$event->id}/tirages" => self::FEDERATION, "/calendrier/{$event->id}/tirages" => array_keys($this->users),
-            "/calendrier/{$event->id}/passage" => array_keys($this->users), "/ecrans/{$event->id}/appel" => array_keys($this->users),
+            "/calendrier/{$event->id}/passage" => array_keys($this->users), "/ecrans/{$event->id}/appel" => array_keys($this->users), "/tableau/{$event->id}/1" => array_keys($this->users),
             "/evenements/{$event->id}/combats" => [...self::FEDERATION, 'technical_staff'], "/evenements/{$this->event()->id}/combats" => self::FEDERATION,
+            "/pupitre/{$event->id}/1" => [...self::FEDERATION, 'technical_staff'], "/pupitre/{$this->event()->id}/1" => self::FEDERATION,
             '/evenements/nouveau' => self::FEDERATION, "/evenements/{$event->id}/modifier" => self::FEDERATION,
             '/calendrier' => array_keys($this->users), "/calendrier/{$event->id}" => array_keys($this->users),
             '/comptes' => self::FEDERATION, '/comptes/inviter' => self::FEDERATION, '/clubs' => self::FEDERATION, '/clubs/nouveau' => self::FEDERATION,

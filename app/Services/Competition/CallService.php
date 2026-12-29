@@ -2,6 +2,7 @@
 
 namespace App\Services\Competition;
 
+use App\Enums\ContestState;
 use App\Enums\EventStatus;
 use App\Events\ContestCalled;
 use App\Models\Contest;
@@ -28,20 +29,25 @@ class CallService
     public function call(User $actor, Contest $contest): void
     {
         $this->change($actor, $contest, function (Event $event, Collection $contests, Contest $contest) use ($actor): void {
-            $next = $contests->where('tatami', $contest->tatami)->whereNull('called_at')->first();
+            $next = $contests->where('tatami', $contest->tatami)->first(fn (Contest $other): bool => $other->isWaiting());
 
             if ($contest->called_at !== null || ! $contest->is($next)) {
                 $this->refuse($contest->called_at ? 'Ce combat est déjà appelé.' : "Ce n'est pas le prochain combat du tatami {$contest->tatami}.");
+            }
+
+            if ($running = $this->schedule->contests($event)->where(['tatami' => $contest->tatami, 'state' => ContestState::InProgress])->first()) {
+                $this->refuse("Le combat {$running->number} est en cours au pupitre : confirmez d'abord son résultat.");
             }
 
             if ($this->schedule->day($event, $contest->draw->category) > Event::today()) {
                 $this->refuse('Les combats s\'appellent le jour prévu, pas avant.');
             }
 
-            $waiting = $contests->first(fn (Contest $other): bool => $other->called_at === null && $other->draw_id === $contest->draw_id && $contest->comesFrom($other));
-
-            if ($waiting) {
-                $this->refuse("Le combat {$waiting->number}, sur le tatami {$waiting->tatami}, doit passer avant : il désigne un des combattants.");
+            if (! $contest->white_entry_id || ! $contest->blue_entry_id) {
+                $waiting = $this->schedule->contests($event)->where('draw_id', $contest->draw_id)->where('state', '!=', ContestState::Finished)->orderBy('number')->get()
+                    ->first(fn (Contest $other): bool => $contest->comesFrom($other));
+                $this->refuse($waiting ? "Le résultat du combat {$waiting->number}".($waiting->tatami ? ", sur le tatami {$waiting->tatami}," : '').' doit être validé avant : il désigne un des combattants.'
+                    : 'Les deux combattants ne sont pas encore connus.');
             }
 
             $contest->forceFill(['called_at' => now()])->save();
@@ -60,6 +66,13 @@ class CallService
 
             if ($contests->contains(fn (Contest $other): bool => $other->called_at !== null && $other->draw_id === $contest->draw_id && $other->comesFrom($contest))) {
                 $this->refuse('Un combat qui dépend de celui-ci est déjà appelé.');
+            }
+
+            // Le pupitre a pu lancer le combat entre-temps.
+            $contest = Contest::lockForUpdate()->with('draw.category')->findOrFail($contest->id);
+
+            if ($contest->state !== ContestState::Pending) {
+                $this->refuse('Ce combat a commencé au pupitre : son appel ne s\'annule plus.');
             }
 
             $contest->forceFill(['called_at' => null])->save();
@@ -93,7 +106,7 @@ class CallService
 
         foreach ($byDay[$day]->groupBy('tatami')->sortKeys() as $number => $queue) {
             $current = $queue->whereNotNull('called_at')->last();
-            $next = $queue->whereNull('called_at')->values();
+            $next = $queue->filter(fn (Contest $contest): bool => $contest->isWaiting())->values();
             $tatamis[$number] = ['current' => $current, 'next' => $next];
             $expected += $this->expected($day, $current, $next);
         }

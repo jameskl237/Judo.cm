@@ -84,13 +84,15 @@
                 <x-tabs action="showTatami" label="Choisir un tatami" :current="$tatami" :options="$tatamis->map(fn ($rows, $number) => ['Tatami '.$number, $rows->count()])->all()" />
                 @if ($queue->isNotEmpty()) <p class="mb-2 text-sm text-muted">De {{ $hour($queue->first()->planned_at) }} à {{ $hour($ends[$queue->last()->id]) }} environ. Fin de la journée vers {{ $hour($tatamis->flatten()->map(fn ($contest) => $ends[$contest->id])->max()) }}.</p> @endif
                 @php($current = $queue->whereNotNull('called_at')->last())
-                @php($upcoming = $queue->whereNull('called_at')->first())
+                @php($upcoming = $queue->first(fn ($contest) => $contest->isWaiting()))
                 @if ($open && $queue->isNotEmpty())
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft p-4">
                         <p class="text-sm">{!! $current ? 'En cours : <strong>combat '.$current->number.' · '.e($current->draw->category->label).'</strong>' : '<strong>Aucun combat appelé</strong>' !!}<br>
                             {{ $upcoming ? "Prochain : combat {$upcoming->number} · {$upcoming->draw->category->label}" : 'Tous les combats de ce tatami sont appelés.' }}{{ $upcoming && ! $callable ? ', à appeler le jour prévu.' : '' }}</p>
                         <div class="flex flex-wrap gap-2">
-                            @if ($current) <button type="button" wire:click="cancelCall('{{ $current->id }}')" wire:confirm="Annuler l’appel du combat {{ $current->number }} ?" wire:loading.attr="disabled" class="btn btn-light">Annuler l’appel</button> @endif
+                            <a href="{{ route('desk', [$event, $tatami]) }}" class="btn btn-light">Pupitre</a>
+                            <a href="{{ route('scoreboard', [$event, $tatami]) }}" target="_blank" class="btn btn-light">Tableau pour la télé</a>
+                            @if ($current?->state === App\Enums\ContestState::Pending) <button type="button" wire:click="cancelCall('{{ $current->id }}')" wire:confirm="Annuler l’appel du combat {{ $current->number }} ?" wire:loading.attr="disabled" class="btn btn-light">Annuler l’appel</button> @endif
                             @if ($upcoming && $callable) <button type="button" wire:click="callContest('{{ $upcoming->id }}')" wire:loading.attr="disabled" class="btn btn-primary"><x-icon name="megaphone" />Appeler le combat {{ $upcoming->number }}</button> @endif
                         </div>
                     </div>
@@ -101,25 +103,26 @@
                         <li wire:key="{{ $contest->id }}" @class(['flex flex-wrap items-center gap-x-4 gap-y-2 py-3', 'opacity-55' => $contest->called_at && ! $contest->is($current)])>
                             <p class="w-14 shrink-0"><strong class="block text-lg leading-tight tabular-nums">{{ $hour($contest->planned_at) }}</strong><span class="text-xs text-muted">n° {{ $contest->running_order }}</span></p>
                             <div class="min-w-52 flex-1">
-                                <p class="text-sm text-muted"><strong class="text-ink">{{ $contest->draw->category->label }}</strong> · {{ $contest->label() }} · combat {{ $contest->number }}@if ($contest->called_at) <x-badge :tone="$contest->is($current) ? 'green' : 'gray'" class="ml-1">{{ $contest->is($current) ? 'En cours' : 'Appelé' }} · {{ $hour($contest->called_at) }}</x-badge>@endif</p>
+                                <p class="text-sm text-muted"><strong class="text-ink">{{ $contest->draw->category->label }}</strong> · {{ $contest->label() }} · combat {{ $contest->number }}@if ($contest->called_at || $contest->finished_at) <x-badge :tone="$contest->is($current) ? 'green' : 'gray'" class="ml-1">{{ $contest->state === App\Enums\ContestState::Finished ? 'Terminé' : ($contest->is($current) ? 'En cours' : 'Appelé') }} · {{ $hour($contest->finished_at ?? $contest->called_at) }}</x-badge>@endif</p>
                                 @foreach ([['Blanc', $contest->white, $contest->white_from, 'bg-white'], ['Bleu', $contest->blue, $contest->blue_from, 'bg-blue-800']] as [$color, $entry, $from, $class])
                                     <p class="mt-1 flex items-center gap-2 text-sm"><i class="size-3 shrink-0 rounded-sm border border-muted/60 {{ $class }}"></i><span class="sr-only">{{ $color }} : </span>
                                         @if ($entry) <span><span class="font-semibold">{{ $entry->person_name }}</span> <span class="text-muted">{{ $entry->club->name }}</span></span> @else <span class="text-muted">{{ App\Models\Contest::sourceLabel($from) }}</span> @endif</p>
                                 @endforeach
+                                @if ($contest->win_reason) <p class="mt-1.5 text-sm font-semibold">{{ $contest->winner_entry_id ? 'Vainqueur : '.$contest->{$contest->winner_entry_id === $contest->white_entry_id ? 'white' : 'blue'}->person_name : 'Aucun vainqueur' }} · {{ $contest->win_reason->label() }}</p> @endif
                                 @if ($contest->referees->isNotEmpty()) <p class="mt-1.5 text-sm text-muted">{{ $contest->referees->count() > 1 ? 'Arbitres' : 'Arbitre' }} : {{ $contest->referees->pluck('user.full_name')->join(', ') }}</p> @endif
                                 @foreach ($referees['problems'][$contest->id] ?? [] as $problem) <p class="mt-1 text-sm font-medium text-flag-red">{{ $problem }}</p> @endforeach
                             </div>
                             @if ($movable)
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if ($referees['people']->isNotEmpty()) <button type="button" wire:click="askReferees('{{ $contest->id }}')" aria-expanded="{{ $refereeing === $contest->id ? 'true' : 'false' }}" aria-label="Choisir les arbitres du {{ $name }}" class="btn btn-light px-3! py-2! text-sm!">Arbitres</button> @endif
-                                    @unless ($contest->called_at)
+                                    @if ($contest->isWaiting())
                                     <button type="button" wire:click="move('{{ $contest->id }}', 'up')" wire:loading.attr="disabled" @disabled($loop->first || $contest->is($upcoming)) aria-label="Avancer le {{ $name }}" class="btn btn-light px-3! py-2!">↑</button>
                                     <button type="button" wire:click="move('{{ $contest->id }}', 'down')" wire:loading.attr="disabled" @disabled($loop->last) aria-label="Reculer le {{ $name }}" class="btn btn-light px-3! py-2!">↓</button>
                                     @if ($count > 1)
                                         <select x-on:change="$wire.move('{{ $contest->id }}', $event.target.value); $event.target.value = ''" aria-label="Changer de tatami le {{ $name }}" class="input w-28! px-2! py-2!"><option value="">Déplacer</option>
                                             @foreach (range(1, $count) as $number) @if ($number !== $contest->tatami) <option value="{{ $number }}">Tatami {{ $number }}</option> @endif @endforeach</select>
                                     @endif
-                                    @endunless
+                                    @endif
                                 </div>
                                 @if ($refereeing === $contest->id)
                                     <div class="grid w-full gap-3 rounded-xl bg-paper p-4 sm:grid-cols-3">

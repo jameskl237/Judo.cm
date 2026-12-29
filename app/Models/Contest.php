@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContestPhase;
 use App\Enums\ContestState;
+use App\Enums\WinReason;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ class Contest extends Model
         return [
             'phase' => ContestPhase::class, 'state' => ContestState::class, 'number' => 'integer', 'round' => 'integer', 'position' => 'integer',
             'tatami' => 'integer', 'running_order' => 'integer', 'planned_at' => 'immutable_datetime', 'called_at' => 'immutable_datetime',
+            'rules' => 'array', 'win_reason' => WinReason::class, 'finished_at' => 'immutable_datetime', 'result' => 'array',
         ];
     }
 
@@ -41,6 +43,18 @@ class Contest extends Model
         return $this->belongsTo(Entry::class, 'blue_entry_id');
     }
 
+    /** @return BelongsTo<Entry, $this> */
+    public function winner(): BelongsTo
+    {
+        return $this->belongsTo(Entry::class, 'winner_entry_id');
+    }
+
+    /** Journal du pupitre. @return HasMany<ContestAction, $this> */
+    public function actions(): HasMany
+    {
+        return $this->hasMany(ContestAction::class);
+    }
+
     /** @return HasMany<ContestReferee, $this> */
     public function referees(): HasMany
     {
@@ -60,6 +74,12 @@ class Contest extends Model
         return false;
     }
 
+    /** Encore à appeler. Un combat gagné sans adversaire est déjà terminé. */
+    public function isWaiting(): bool
+    {
+        return $this->called_at === null && $this->state === ContestState::Pending;
+    }
+
     public function isBye(): bool
     {
         return $this->state === ContestState::Bye;
@@ -73,6 +93,12 @@ class Contest extends Model
             ContestPhase::Repechage => "Repêchage {$this->position}",
             ContestPhase::Bronze => "Bronze {$this->position}",
         };
+    }
+
+    /** « Demi-finale » : le tour d'un seul combat, pour les écrans de salle. */
+    public function stage(): string
+    {
+        return str_replace(['Demi-finales', 'Quarts', 'Huitièmes'], ['Demi-finale', 'Quart', 'Huitième'], $this->label());
     }
 
     /** « Vainqueur combat 3 », tant que l'athlète n'est pas connu. */

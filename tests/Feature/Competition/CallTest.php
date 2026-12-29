@@ -22,11 +22,13 @@ use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
 use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
 use App\Services\Events\EventService;
 use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event as Events;
@@ -170,20 +172,30 @@ class CallTest extends TestCase
         $this->assertSame([2, 1], [AuditLog::where('action', 'combats.appel')->count(), AuditLog::where('action', 'combats.appel_annule')->count()]);
     }
 
-    public function test_a_contest_waits_for_those_that_name_its_fighters(): void
+    /** Le combat appelé se termine : Bleu ne se présente pas. */
+    private function finish(Contest $contest): void
+    {
+        $desk = app(DeskService::class);
+        $desk->confirm($this->staff, $contest, $desk->act($this->staff, $contest->refresh(), ['type' => 'forfeit', 'side' => 'blue'], 'forfait')['sequence']);
+    }
+
+    public function test_a_contest_waits_for_the_results_that_name_its_fighters(): void
     {
         $this->draw(73, 8);
         $this->start();
-        while ($this->next(1)->white_from === null) {
-            $this->calls->call($this->staff, $this->next(1));
+        while (($first = $this->next(1))->white_entry_id && $first->blue_entry_id) {
+            $this->calls->call($this->staff, $first);
+            $this->finish($first);
         }
-        // Rien n'est appelé sur le tatami 2 : la suite du tatami 1 attend.
+        // Rien n'est joué sur le tatami 2 : la suite du tatami 1 attend.
         $this->assertInvalid('schedule', fn () => $this->calls->call($this->staff, $this->next(1)));
         for ($i = 0; $i < 11 && $this->schedule->contests($this->event)->whereNull('called_at')->exists(); $i++) {
             foreach ([1, 2] as $tatami) {
                 try {
-                    $this->calls->call($this->staff, $this->next($tatami));
-                } catch (\Throwable) {
+                    $contest = $this->next($tatami);
+                    $this->calls->call($this->staff, $contest);
+                    $this->finish($contest);
+                } catch (ValidationException|ModelNotFoundException) {
                 }
             }
         }

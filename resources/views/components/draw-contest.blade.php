@@ -1,7 +1,14 @@
 @props(['contest', 'seeds', 'named' => false])
 {{-- named : ajoute le nom du combat, quand la colonne ne le dit pas. --}}
-<div {{ $attributes->class(['w-full overflow-hidden rounded-lg border bg-white', 'border-line shadow-xs' => $contest->white, 'border-dashed border-muted/50' => ! $contest->white]) }}>
-    <x-draw-side :entry="$contest->white" :from="$contest->white_from" :$seeds />
-    @unless ($contest->isBye()) <x-draw-side :entry="$contest->blue" :from="$contest->blue_from" :$seeds blue /> @endunless
-    <p class="bg-paper px-3 py-1.5 text-xs font-semibold text-muted">{{ $named ? $contest->label().' · ' : '' }}{{ $contest->isBye() ? ($contest->phase === App\Enums\ContestPhase::Bronze ? 'médaille sans combat' : ($contest->round === 2 ? 'Vainqueur sans combat' : 'Exempt')) : 'Combat '.$contest->number }}</p>
+@php
+    use App\Enums\ContestState;
+    $finished = $contest->state === ContestState::Finished;
+    $live = ! $finished && $contest->called_at;
+    $result = match ($contest->win_reason) { App\Enums\WinReason::Score => 'score', App\Enums\WinReason::TwoWazaAri => '2 waza-ari', default => $contest->win_reason?->label() };
+    $won = fn ($id) => $finished && $id && $contest->winner_entry_id === $id;
+@endphp
+<div {{ $attributes->class(['w-full overflow-hidden rounded-lg border bg-white', 'border-flag-red ring-1 ring-flag-red' => $live, 'border-line shadow-xs' => ! $live && $contest->white, 'border-dashed border-muted/50' => ! $live && ! $contest->white]) }}>
+    <x-draw-side :entry="$contest->white" :from="$contest->white_from" :$seeds :result="$won($contest->white_entry_id) ? $result : null" :lost="$finished && ! $won($contest->white_entry_id)" />
+    @unless ($contest->isBye()) <x-draw-side :entry="$contest->blue" :from="$contest->blue_from" :$seeds blue :result="$won($contest->blue_entry_id) ? $result : null" :lost="$finished && ! $won($contest->blue_entry_id)" /> @endunless
+    <p @class(['px-3 py-1.5 text-xs font-semibold', 'bg-flag-red text-white' => $live, 'bg-paper text-muted' => ! $live])>{{ $live ? 'En cours · ' : '' }}{{ $named ? $contest->label().' · ' : '' }}{{ $contest->isBye() ? ($contest->phase === App\Enums\ContestPhase::Bronze ? 'médaille sans combat' : ($contest->round === 2 ? 'Vainqueur sans combat' : 'Exempt')) : 'Combat '.$contest->number }}{{ $contest->tatami && ($live || $finished) ? " · tatami {$contest->tatami}" : '' }}{{ $finished ? ($contest->winner_entry_id ? ' · terminé' : ' · aucun vainqueur') : '' }}</p>
 </div>

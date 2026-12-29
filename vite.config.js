@@ -12,6 +12,8 @@ export default defineConfig({
                 bunny('Plus Jakarta Sans', {
                     weights: [400, 500, 600, 700, 800],
                 }),
+                // Écrans de salle : pupitre et tableau d'affichage.
+                bunny('Bebas Neue', { weights: [400] }),
             ],
         }),
         tailwindcss(),

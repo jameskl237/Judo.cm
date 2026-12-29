@@ -49,6 +49,12 @@ class EventCategory extends Model
         };
     }
 
+    /** « Hommes −73 kg », pour les écrans de salle. */
+    public function weightLabel(): string
+    {
+        return ($this->sex === Sex::Male ? 'Hommes' : 'Femmes').' '.($this->is_over ? '+' : '−').$this->limit_kg.' kg';
+    }
+
     /** « Seniors · H −73 kg » @return Attribute<string, never> */
     protected function label(): Attribute
     {

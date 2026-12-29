@@ -95,7 +95,7 @@ class AccessService
         return $this->canDesignate($actor);
     }
 
-    /** EVT-10, CMP-06 à CMP-09, puis le pupitre : le staff désigné pour cet événement, et la fédération. */
+    /** EVT-10, CMP-06 à CMP-13 : le staff désigné pour cet événement, et la fédération. */
     public function canRunCompetition(User $actor, string $eventId): bool
     {
         return $this->allows($actor, Module::Competition, AccessLevel::Manage, ScopeType::Event, $eventId);

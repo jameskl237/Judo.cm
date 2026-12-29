@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\DrawStatus;
+use App\Models\Contest;
+use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** Actions du pupitre (CMP-10 à CMP-13), pour la page de la salle et pour l'API. */
+class DeskController extends Controller
+{
+    public function __construct(private DeskService $desk) {}
+
+    public function show(Request $request, Contest $contest): JsonResponse
+    {
+        return response()->json(['data' => $this->desk->show($request->user(), $contest)]);
+    }
+
+    /** Public : ce qu'affiche le tableau de la salle. Rien avant l'appel du combat. */
+    public function watch(string $contest, CallService $calls): JsonResponse
+    {
+        $contest = Contest::whereNotNull('called_at')->whereRelation('draw', 'status', DrawStatus::Published)->findOrFail($contest);
+        abort_unless($calls->isVisible($contest->draw->event), 404);
+
+        return response()->json(['data' => $this->desk->watch($contest)]);
+    }
+
+    /** type, side et sequence ; en-tête Idempotency-Key. */
+    public function store(Request $request, Contest $contest): JsonResponse
+    {
+        return response()->json(['data' => $this->desk->act($request->user(), $contest, $request->only(['type', 'side', 'sequence']), $request->header('Idempotency-Key'))]);
+    }
+
+    /** sequence : dernière action vue par l'opérateur. */
+    public function confirm(Request $request, Contest $contest): JsonResponse
+    {
+        ['sequence' => $sequence] = $request->validate(['sequence' => ['required', 'integer']]);
+
+        return response()->json(['data' => $this->desk->confirm($request->user(), $contest, (int) $sequence)]);
+    }
+}

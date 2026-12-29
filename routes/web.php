@@ -2,6 +2,7 @@
 
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
+use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
@@ -35,6 +36,12 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier/{event}/tirages/impression', [DrawPrintController::class, 'public'])->name('calendar.draws.print');
     Route::get('/calendrier/{event}/passage', Competition\RunningOrder::class)->name('calendar.order');
     Route::get('/ecrans/{event}/appel', Competition\CallScreen::class)->name('screens.call');
+});
+
+// Tableau d'affichage (CMP-15) : plusieurs télévisions partagent l'adresse de la salle.
+Route::middleware('throttle:1200,1')->group(function () {
+    Route::get('/tableau/{event}/{tatami}', Competition\Scoreboard::class)->whereNumber('tatami')->name('scoreboard');
+    Route::get('/tableau/combats/{contest}', [DeskController::class, 'watch'])->name('scoreboard.state');
 });
 
 // Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.
@@ -117,6 +124,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/mes-designations', Events\Designations::class)->middleware('can:view-designations')->name('designations');
     Route::get('/evenements/{event}/pesee', Events\WeighIns::class)->name('events.weigh-ins');
     Route::get('/evenements/{event}/combats', Competition\Contests::class)->name('events.contests');
+    Route::get('/pupitre/{event}/{tatami}', Competition\Desk::class)->whereNumber('tatami')->name('desk');
+    Route::controller(DeskController::class)->prefix('/pupitre/combats/{contest}')->group(function () {
+        Route::get('/', 'show')->name('desk.state');
+        Route::post('/actions', 'store')->name('desk.act');
+        Route::post('/resultat', 'confirm')->name('desk.confirm');
+    });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');
     Route::get('/journal', Federation\Journal::class)->middleware('can:view-audit')->name('audit');
