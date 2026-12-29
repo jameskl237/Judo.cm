@@ -18,8 +18,40 @@
             @endforeach
         </dl>
     </section>
-    <section class="card">
-        <h2 class="text-xl font-extrabold">{{ __('Palmarès, classement et derniers combats') }}</h2>
-        <p class="mt-2 text-muted">{{ __('Aucun résultat enregistré pour le moment.') }}</p>
+    <section class="card" aria-labelledby="record-title">
+        <h2 id="record-title" class="text-xl font-extrabold">{{ __('Palmarès') }}</h2>
+        @if ($competitions->isEmpty())
+            <p class="mt-2 text-muted">{{ __('Aucun résultat enregistré pour le moment.') }}</p>
+        @else
+            <dl class="mt-4 grid grid-cols-3 gap-3 text-center">
+                @foreach ([1 => __('Or'), 2 => __('Argent'), 3 => __('Bronze')] as $medal => $name)
+                    <div class="flex flex-col-reverse rounded-xl bg-paper px-2 py-3"><dt class="text-sm text-muted">{{ $name }}</dt><dd class="text-2xl font-extrabold tabular-nums">{{ $medals[$medal] }}</dd></div>
+                @endforeach
+            </dl>
+            <ol class="mt-4 divide-y divide-line">
+                @foreach ($competitions as ['event' => $event, 'draw' => $draw, 'entry' => $entry, 'place' => $place, 'complete' => $complete])
+                    <li class="flex items-center gap-3 py-3">
+                        <x-place :$place />
+                        <span class="min-w-0 flex-1 leading-tight"><a href="{{ route('calendar.results', $event) }}#c-{{ $draw->event_category_id }}" class="font-bold hover:underline">{{ $event->title }}</a>
+                            <span class="mt-0.5 block text-sm text-muted">{{ $draw->category->label }} · {{ $event->dates }} · {{ $entry->club->name }}</span></span>
+                        @if ($place === null) <x-badge :tone="$complete ? 'gray' : 'yellow'">{{ $complete ? __('Non classé') : __('En cours') }}</x-badge> @endif
+                    </li>
+                @endforeach
+            </ol>
+        @endif
     </section>
+    @if ($contests->isNotEmpty())
+        <section class="card" aria-labelledby="contests-title">
+            <h2 id="contests-title" class="text-xl font-extrabold">{{ __('Derniers combats') }}</h2>
+            <ol class="mt-2 divide-y divide-line">
+                @foreach ($contests as ['contest' => $contest, 'opponent' => $opponent, 'won' => $won])
+                    <li class="py-3">
+                        <p class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span class="min-w-0">{{ __('contre') }} <a href="{{ route('judokas.show', $opponent->athlete_id) }}" class="font-bold hover:underline">{{ $opponent->person_name }}</a> <span class="text-sm text-muted">{{ $opponent->club->name }}</span></span>
+                            <x-badge :tone="$won ? 'green' : 'gray'">{{ $won === null ? __('Aucun vainqueur') : ($won ? __('Victoire') : __('Défaite')).' · '.$contest->win_reason->label() }}</x-badge></p>
+                        <p class="mt-0.5 text-sm text-muted">{{ $contest->finished_at->timezone('Africa/Douala')->format(__('d/m/Y')) }} · {{ $contest->draw->event->title }} · {{ $contest->stage() }}</p>
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    @endif
 </div>

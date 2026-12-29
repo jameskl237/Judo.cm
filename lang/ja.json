@@ -959,7 +959,6 @@
     "Palmarès officiel": "公式成績表",
     "Palmarès officiel (PDF)": "公式成績表（PDF）",
     "Palmarès provisoire": "暫定成績表",
-    "Palmarès, classement et derniers combats": "戦績、ランキング、最近の試合",
     "Par athlète.": "選手1名あたり。",
     "Par club": "クラブ別",
     "Par défaut, modifiable par événement": "標準額（行事ごとに変更可）",
@@ -1634,5 +1633,14 @@
     "Tarifs, saisons, catégories et grades": "料金、シーズン、階級、段級位",
     "Vainqueur": "優勝",
     "Classement final": "最終順位",
-    "À déterminer": "未定"
+    "À déterminer": "未定",
+    "Palmarès": "戦績",
+    "Or": "金メダル",
+    "Argent": "銀メダル",
+    "Non classé": "入賞なし",
+    "Derniers combats": "最近の試合",
+    "contre": "対戦相手:",
+    "Victoire": "勝ち",
+    "Défaite": "負け",
+    "Sans place": "順位なし"
 }

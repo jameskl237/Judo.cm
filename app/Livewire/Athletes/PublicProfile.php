@@ -4,12 +4,13 @@ namespace App\Livewire\Athletes;
 
 use App\Models\Athlete;
 use App\Services\Athletes\AthleteService;
+use App\Services\Competition\AthleteHistoryService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** Fiche publique (ATH-03) : ni date de naissance, ni tuteur, ni photo d'un mineur. */
+/** Fiche publique (ATH-03), avec le palmarès et les derniers combats (ATH-04) : ni date de naissance, ni tuteur, ni photo d'un mineur. */
 #[Layout('layouts.public')]
 class PublicProfile extends Component
 {
@@ -22,11 +23,16 @@ class PublicProfile extends Component
         $this->athleteId = $athlete->id;
     }
 
-    public function render(AthleteService $service): View
+    public function render(AthleteService $service, AthleteHistoryService $history): View
     {
         $athlete = Athlete::with(['club.region', 'grade', 'weightCategory'])->findOrFail($this->athleteId);
 
-        return view('athletes.public-profile', ['athlete' => $athlete, 'ageCategory' => $service->ageCategory($athlete)])
+        $competitions = $history->competitions($athlete);
+
+        return view('athletes.public-profile', [
+            'athlete' => $athlete, 'ageCategory' => $service->ageCategory($athlete),
+            'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete),
+        ])
             ->title($athlete->full_name);
     }
 }

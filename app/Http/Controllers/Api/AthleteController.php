@@ -7,6 +7,8 @@ use App\Http\Resources\AthleteResource;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Services\Athletes\AthleteService;
+use App\Services\Competition\AthleteHistoryService;
+use App\Services\Competition\ResultsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -40,6 +42,26 @@ class AthleteController extends Controller
     public function show(Athlete $athlete): AthleteResource
     {
         return new AthleteResource($athlete->load(self::RELATIONS));
+    }
+
+    /** Palmarès et derniers combats (ATH-04). */
+    public function results(Athlete $athlete, AthleteHistoryService $history): JsonResponse
+    {
+        $competitions = $history->competitions($athlete);
+        [1 => $gold, 2 => $silver, 3 => $bronze] = AthleteHistoryService::medals($competitions);
+
+        return response()->json(['data' => [
+            'medals' => ['gold' => $gold, 'silver' => $silver, 'bronze' => $bronze],
+            'competitions' => $competitions->map(fn (array $line): array => [
+                'event' => ['id' => $line['event']->id, 'title' => $line['event']->title, 'starts_on' => $line['event']->starts_on->toDateString(), 'ends_on' => $line['event']->ends_on->toDateString()],
+                'category' => ['id' => $line['draw']->event_category_id, 'label' => $line['draw']->category->label], 'club' => $line['entry']->club->only(['id', 'name']),
+                'place' => $line['place'], 'complete' => $line['complete'],
+            ])->all(),
+            'contests' => $history->contests($athlete)->map(fn (array $fight): array => [
+                'id' => $fight['contest']->id, 'event_id' => $fight['contest']->draw->event_id, 'stage' => $fight['contest']->stage(), 'opponent' => ResultsService::fighter($fight['opponent']),
+                'won' => $fight['won'], 'win_reason' => $fight['contest']->win_reason?->value, 'finished_at' => $fight['contest']->finished_at->toIso8601String(),
+            ])->all(),
+        ]]);
     }
 
     public function store(Request $request): JsonResponse

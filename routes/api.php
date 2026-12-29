@@ -38,6 +38,7 @@ Route::get('clubs', [ClubController::class, 'index'])->middleware('throttle:60,1
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('athletes', [AthleteController::class, 'index']);
     Route::get('athletes/{athlete}', [AthleteController::class, 'show']);
+    Route::get('athletes/{athlete}/results', [AthleteController::class, 'results']);
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);

@@ -959,7 +959,6 @@
     "Palmarès officiel": "Official results",
     "Palmarès officiel (PDF)": "Official results (PDF)",
     "Palmarès provisoire": "Provisional results",
-    "Palmarès, classement et derniers combats": "Titles, ranking and latest contests",
     "Par athlète.": "Per athlete.",
     "Par club": "By club",
     "Par défaut, modifiable par événement": "Default, can be changed per event",
@@ -1634,5 +1633,14 @@
     "Tarifs, saisons, catégories et grades": "Fees, seasons, categories and grades",
     "Vainqueur": "Winner",
     "Classement final": "Final ranking",
-    "À déterminer": "To be decided"
+    "À déterminer": "To be decided",
+    "Palmarès": "Honours",
+    "Or": "Gold",
+    "Argent": "Silver",
+    "Non classé": "Unplaced",
+    "Derniers combats": "Latest contests",
+    "contre": "against",
+    "Victoire": "Win",
+    "Défaite": "Loss",
+    "Sans place": "No place"
 }

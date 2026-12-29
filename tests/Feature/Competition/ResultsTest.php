@@ -189,6 +189,56 @@ class ResultsTest extends TestCase
         $this->assertSame($expected, $manager->notifications()->count());
     }
 
+    public function test_the_results_enter_the_athlete_history_by_themselves(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $alone = $this->draw(81, 1)->contests->first()->white->athlete;
+        // Un tirage publié avant le jour J ne donne encore aucun titre.
+        $this->get("/judokas/{$alone->id}")->assertOk()->assertSee('Aucun résultat enregistré');
+        $this->start();
+        $first = $this->play(['ippon white']);
+        $results = fn (Athlete $athlete): array => $this->getJson("/api/v1/athletes/{$athlete->id}/results")->assertOk()->json('data');
+        $line = $results($first->white->athlete)['competitions'][0];
+        $this->assertSame([null, false], [$line['place'], $line['complete']]);
+        $this->get("/judokas/{$first->white->athlete_id}")->assertSee('En cours')->assertSee('Victoire · ippon')->assertSee($first->blue->person_name);
+        $this->get("/judokas/{$first->blue->athlete_id}")->assertSee('Défaite · ippon');
+        $this->finish();
+
+        // La fiche dit la même chose que le podium, pour chaque athlète.
+        foreach ($this->category73()['places'] as $row) {
+            $this->assertSame($row['place'], $results(Athlete::find($row['athlete']['id']))['competitions'][0]['place']);
+        }
+        $this->assertSame([1, []], [$results($alone)['competitions'][0]['place'], $results($alone)['contests']]);
+
+        // Un athlète transféré garde le club de sa médaille ; une finale corrigée corrige les deux fiches.
+        $final = $this->contest(11);
+        [$white, $blue] = [$final->white->athlete, $final->blue->athlete];
+        $club = $final->white->club->name;
+        $white->forceFill(['club_id' => Club::factory()->create()->id])->save();
+        $this->assertSame([['gold' => 1, 'silver' => 0, 'bronze' => 0], $club], [$results($white)['medals'], $results($white)['competitions'][0]['club']['name']]);
+        $state = $this->desk->reopen($this->staff, $final, 'Mauvais combattant', 'h1');
+        $this->assertNull($results($white)['competitions'][0]['place']);
+        $state = $this->desk->correct($this->staff, $final->refresh(), ['target' => 2, 'decision' => 'ippon', 'side' => 'blue', 'sequence' => $state['sequence']], 'h2');
+        $this->desk->confirm($this->staff, $final, $state['sequence']);
+        $this->assertSame([2, 1], [$results($white)['competitions'][0]['place'], $results($blue)['competitions'][0]['place']]);
+        $this->assertSame([false, true], [$results($white)['contests'][0]['won'], $results($blue)['contests'][0]['won']]);
+
+        app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
+        $this->assertSame([[], []], [$results($white)['competitions'], $results($white)['contests']]);
+    }
+
+    public function test_an_athlete_out_of_the_places_is_shown_unranked(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 9);
+        $this->start();
+        $this->finish();
+        $placed = array_column(array_column($this->category73()['places'], 'athlete'), 'id');
+        $out = Athlete::whereNotIn('id', $placed)->sole();
+        $this->get("/judokas/{$out->id}")->assertOk()->assertSee('Non classé')->assertDontSee('En cours');
+    }
+
     public function test_a_corrected_final_corrects_the_podium(): void
     {
         $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
