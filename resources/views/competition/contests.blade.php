@@ -83,7 +83,7 @@
                 @endif
                 <x-tabs action="showTatami" :label="__('Choisir un tatami')" :current="$tatami" :options="$tatamis->map(fn ($rows, $number) => [__('Tatami :number', ['number' => $number]), $rows->count()])->all()" />
                 @if ($queue->isNotEmpty()) <p class="mb-2 text-sm text-muted">{{ __('De :hour à :hour_2 environ. Fin de la journée vers :hour_3.', ['hour' => $hour($queue->first()->planned_at), 'hour_2' => $hour($ends[$queue->last()->id]), 'hour_3' => $hour($tatamis->flatten()->map(fn ($contest) => $ends[$contest->id])->max())]) }}</p> @endif
-                @php($current = $queue->whereNotNull('called_at')->last())
+                @php($current = $queue->firstWhere('state', App\Enums\ContestState::InProgress) ?? $queue->whereNotNull('called_at')->last())
                 @php($upcoming = $queue->first(fn ($contest) => $contest->isWaiting()))
                 @if ($open && $queue->isNotEmpty())
                     <div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-soft p-4">
@@ -112,6 +112,17 @@
                                 @if ($contest->referees->isNotEmpty()) <p class="mt-1.5 text-sm text-muted">{{ $contest->referees->count() > 1 ? __('Arbitres') : __('Arbitre') }} : {{ $contest->referees->pluck('user.full_name')->join(', ') }}</p> @endif
                                 @foreach ($referees['problems'][$contest->id] ?? [] as $problem) <p class="mt-1 text-sm font-medium text-flag-red">{{ $problem }}</p> @endforeach
                             </div>
+                            @if ($open && $contest->state === App\Enums\ContestState::Finished && $contest->actions_exists)
+                                <button type="button" wire:click="askReopen('{{ $contest->id }}')" aria-expanded="{{ $reopening === $contest->id ? 'true' : 'false' }}" aria-label="{{ __('Corriger le résultat du :name', ['name' => $name]) }}" class="btn btn-light px-3! py-2! text-sm!">{{ __('Corriger le résultat') }}</button>
+                                @if ($reopening === $contest->id)
+                                    <form wire:submit="reopen" class="grid w-full gap-3 rounded-xl bg-paper p-4">
+                                        <p class="text-sm text-muted">{{ __('Le combat redevient modifiable. Les combattants placés dans la suite du tirage en sortent, jusqu’à la nouvelle validation.') }}</p>
+                                        <x-field name="reason" :label="__('Motif, gardé dans l’historique')" maxlength="150" required />
+                                        <x-form-errors name="action" />
+                                        <button class="btn btn-primary justify-self-start" wire:loading.attr="disabled">{{ __('Rouvrir et aller au pupitre') }}</button>
+                                    </form>
+                                @endif
+                            @endif
                             @if ($movable)
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if ($referees['people']->isNotEmpty()) <button type="button" wire:click="askReferees('{{ $contest->id }}')" aria-expanded="{{ $refereeing === $contest->id ? 'true' : 'false' }}" aria-label="{{ __('Choisir les arbitres du :name', ['name' => $name]) }}" class="btn btn-light px-3! py-2! text-sm!">{{ __('Arbitres') }}</button> @endif

@@ -33,7 +33,7 @@ use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** Pupitre : temps, immobilisations, scores et fins de combat (CMP-10 à CMP-13). */
+/** Pupitre : temps, immobilisations, scores et fins de combat (CMP-10 à CMP-14). */
 class DeskTest extends TestCase
 {
     use RefreshDatabase;
@@ -269,7 +269,7 @@ class DeskTest extends TestCase
         auth()->forgetGuards();
         $this->actingAs($this->staff);
         $this->postJson("/pupitre/combats/{$contest->id}/actions", ['type' => 'ippon', 'side' => 'blue'], ['Idempotency-Key' => 'b'])->assertOk()->assertJsonPath('data.end.winner', 'blue');
-        $this->postJson("/pupitre/combats/{$contest->id}/resultat", ['sequence' => 2])->assertOk()->assertJsonPath('data.possible', []);
+        $this->postJson("/pupitre/combats/{$contest->id}/resultat", ['sequence' => 2])->assertOk()->assertJsonPath('data.possible', ['reopen']);
         $this->getJson("/pupitre/combats/{$contest->id}")->assertOk()->assertJsonPath('data.state', 'finished');
     }
 
@@ -380,5 +380,136 @@ class DeskTest extends TestCase
                 $this->assertSame(3 - (int) $rank, $wins[$pool][$contest->{"{$side}_entry_id"}]);
             }
         }
+    }
+
+    /** @param array<string, mixed> $input @return array<string, mixed> */
+    private function correct(Contest $contest, int $target, ?string $decision = null, array $input = []): array
+    {
+        [$type, $side] = [...explode(' ', (string) $decision), null];
+
+        return $this->desk->correct($this->staff, $contest, ['target' => $target, 'decision' => $type ?: null, 'side' => $side, ...$input], 'correction-'.ContestAction::count());
+    }
+
+    public function test_a_past_decision_is_corrected_at_its_own_time(): void
+    {
+        $contest = $this->called();
+        $this->act($contest, 'hajime');
+        $this->act($contest, 'waza_ari blue', 10);
+        $this->act($contest, 'shido white', 5);
+        // Le temps tourne : l'arbitre arrête d'abord le combat.
+        $this->assertInvalid('action', fn () => $this->correct($contest, 2, 'yuko blue'));
+        $this->act($contest, 'matte', 5);
+        $this->assertInvalid('action', fn () => $this->correct($contest, 2, 'waza_ari blue'));
+        $this->assertInvalid('action', fn () => $this->correct($contest, 2, 'shido blue'));
+        $this->assertInvalid('action', fn () => $this->correct($contest, 1));
+        $this->assertInvalid('action', fn () => $this->correct($contest, 2, 'yuko blue', ['sequence' => 3]));
+
+        // Mauvais combattant : les autres actions et le temps restent.
+        $this->travel(30)->seconds();
+        $state = $this->correct($contest, 2, 'yuko white');
+        $this->assertSame([0, 1, 1, 20_000, false], [$state['blue']['waza_ari'], $state['white']['yuko'], $state['white']['shido'], $state['clock_ms'], $state['running']]);
+        $line = end($state['actions']);
+        $this->assertSame(['Corrigé : Waza-ari bleu → Yuko blanc', '0:10'], [$line['label'], $line['time']]);
+        $this->assertTrue($state['actions'][1]['cancelled']);
+
+        // La correction se corrige aussi ; retirée, la décision ne compte plus.
+        $state = $this->correct($contest, 5);
+        $this->assertSame([0, 0], [$state['white']['yuko'], $state['blue']['waza_ari']]);
+        $this->assertSame('Retiré : Yuko blanc', end($state['actions'])['label']);
+        $this->assertSame(['Waza-ari bleu', 'Yuko blanc'], [AuditLog::where('action', 'combats.decision')->oldest('id')->first()->details['avant'], AuditLog::where('action', 'combats.decision')->oldest('id')->first()->details['apres']]);
+        // Le combat reprend là où il s'était arrêté.
+        $this->act($contest, 'hajime');
+        $this->assertSame(25_000, $this->act($contest, 'matte', 5)['clock_ms']);
+    }
+
+    public function test_a_corrected_ippon_puts_the_contest_back_in_play_and_a_shido_can_end_it(): void
+    {
+        $contest = $this->called();
+        $this->act($contest, 'hajime');
+        $this->assertSame('blue', $this->act($contest, 'ippon blue', 20)['end']['winner']);
+        $state = $this->correct($contest, 2, 'waza_ari blue');
+        $this->assertSame([null, 1, 20_000], [$state['end'], $state['blue']['waza_ari'], $state['clock_ms']]);
+        $this->assertContains('hajime', $state['possible']);
+        $this->act($contest, 'hajime');
+        $this->act($contest, 'shido white', 5);
+        $this->act($contest, 'matte');
+        $this->assertSame(['winner' => 'blue', 'reason' => 'penalties'], array_diff_key($this->correct($contest, 5, 'hansoku_make white')['end'], ['label' => 1]));
+    }
+
+    public function test_a_confirmed_result_is_reopened_and_the_draw_follows(): void
+    {
+        Events::fake([ContestUpdated::class]);
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $draw = $this->draw(73, 8);
+        $this->start();
+        $contest = $this->play(['ippon white']);
+        [$white, $blue] = [$contest->white_entry_id, $contest->blue_entry_id];
+        $placed = fn (string $entry): int => $this->schedule->contests($this->event)->whereKeyNot($contest->id)->where(fn ($query) => $query->where('white_entry_id', $entry)->orWhere('blue_entry_id', $entry))->count();
+        $this->assertSame([1, 1], [$placed($white), $placed($blue)]);
+
+        $this->assertInvalid('reason', fn () => $this->desk->reopen($this->staff, $contest, ' ', 'r1'));
+        $state = $this->desk->reopen($this->staff, $contest, 'Mauvais combattant', 'r1');
+        $this->assertSame(['in_progress', true, 'white'], [$state['state'], $state['reopened'], $state['end']['winner']]);
+        $this->assertSame([0, 0], [$placed($white), $placed($blue)]);
+        $this->assertStringContainsString('Motif : Mauvais combattant', end($state['actions'])['label']);
+        // La même demande, envoyée deux fois, ne compte qu'une fois.
+        $this->assertSame($state['sequence'], $this->desk->reopen($this->staff, $contest, 'Mauvais combattant', 'r1')['sequence']);
+        Events::assertDispatchedTimes(ContestUpdated::class, 4);
+
+        // Rien d'autre ne s'appelle avant la nouvelle validation.
+        $this->assertInvalid('schedule', fn () => $this->calls->call($this->staff, $this->next()));
+        $this->desk->confirm($this->staff, $contest, $this->correct($contest, 2, 'ippon blue')['sequence']);
+        $this->assertSame($blue, $contest->refresh()->winner_entry_id);
+        $following = $this->schedule->contests($this->event)->get()->first(fn (Contest $row): bool => in_array("winner:{$contest->number}", [$row->white_from, $row->blue_from], true));
+        $this->assertContains($blue, [$following->white_entry_id, $following->blue_entry_id]);
+        $this->assertTrue($this->draws->verify($draw->fresh('contests')));
+        $this->assertSame(1, AuditLog::where('action', 'combats.reouverture')->count());
+    }
+
+    public function test_a_result_stays_when_the_next_contest_is_already_called(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->start();
+        $first = $this->play(['ippon white']);
+        while (! $this->next()->comesFrom($first)) {
+            $this->play(['ippon white']);
+        }
+        $next = $this->next();
+        $this->calls->call($this->staff, $next);
+        $this->assertInvalid('action', fn () => $this->desk->reopen($this->staff, $first, 'Erreur de saisie', 'r1'));
+        // L'appel annulé, le résultat se corrige.
+        $this->calls->cancel($this->staff, $next->refresh());
+        $this->assertSame('in_progress', $this->desk->reopen($this->staff, $first, 'Erreur de saisie', 'r1')['state']);
+    }
+
+    public function test_corrections_from_the_pages_and_the_api(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->start();
+        $old = $this->play(['ippon white']);
+        $this->play(['yuko blue', 'forfeit white']);
+
+        Livewire::actingAs($this->staff)->test(Contests::class, ['event' => $this->event])->assertSee('Corriger le résultat')
+            ->call('askReopen', $old->id)->call('reopen')->assertHasErrors('reason')
+            ->set('reason', 'Ippon donné au mauvais combattant')->call('reopen')->assertRedirect(route('desk', [$this->event, 1]));
+        // Le pupitre et l'écran d'appel reviennent au combat rouvert, même si un autre a été appelé après.
+        $this->assertTrue($this->desk->current($this->event, 1)->is($old));
+        $this->assertTrue($this->calls->board($this->event)['tatamis'][1]['current']->is($old));
+        $this->actingAs($this->staff)->get("/pupitre/{$this->event->id}/1")->assertOk()->assertSee('Combat '.$old->number)->assertSee('Quelle décision corriger');
+
+        $url = "/api/v1/contests/{$old->id}";
+        $body = ['target' => 2, 'decision' => 'ippon', 'side' => 'blue', 'sequence' => 3];
+        Sanctum::actingAs(User::factory()->role(Role::Coach, $this->clubs[0]->id)->create());
+        $this->postJson("$url/corrections", $body, ['Idempotency-Key' => 'c'])->assertForbidden();
+        $this->postJson("$url/reopen", ['reason' => 'Erreur'], ['Idempotency-Key' => 'c'])->assertForbidden();
+        Sanctum::actingAs($this->staff);
+        $this->postJson("$url/corrections", $body)->assertJsonValidationErrors('key');
+        $this->postJson("$url/corrections", $body, ['Idempotency-Key' => 'c'])->assertOk()->assertJsonPath('data.end.winner', 'blue');
+        $this->postJson("$url/confirm", ['sequence' => 4])->assertOk()->assertJsonPath('data.state', 'finished');
+        // Une fois la compétition annulée, plus rien ne se corrige.
+        app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
+        $this->postJson("$url/reopen", ['reason' => 'Erreur'], ['Idempotency-Key' => 'd'])->assertUnprocessable();
     }
 }

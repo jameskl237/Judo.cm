@@ -106,7 +106,8 @@ class CallService
         [$tatamis, $expected] = [[], []];
 
         foreach ($byDay[$day]->groupBy('tatami')->sortKeys() as $number => $queue) {
-            $current = $queue->whereNotNull('called_at')->last();
+            // Un résultat rouvert redevient le combat en cours.
+            $current = $queue->firstWhere('state', ContestState::InProgress) ?? $queue->whereNotNull('called_at')->last();
             $next = $queue->filter(fn (Contest $contest): bool => $contest->isWaiting())->values();
             $tatamis[$number] = ['current' => $current, 'next' => $next];
             $expected += $this->expected($day, $current, $next);

@@ -39,6 +39,7 @@ class Scoreboard extends Component
     }
 
     #[On('echo:competition.{eventId},.contest.called')]
+    #[On('echo:competition.{eventId},.contest.reopened')]
     public function called(): void {}
 
     public function render(DeskService $desk, CallService $calls): View

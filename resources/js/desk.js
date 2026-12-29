@@ -2,7 +2,7 @@ import { clockText, holdSeconds, holdShare } from './clock';
 import { victory } from './victory';
 
 /**
- * Pupitre (CMP-10 à CMP-13). Le serveur date chaque action et applique les règles ; cette page envoie, puis affiche.
+ * Pupitre (CMP-10 à CMP-14). Le serveur date chaque action et applique les règles ; cette page envoie, puis affiche.
  * Entre deux réponses, elle fait seulement avancer les secondes.
  */
 const KEYS = {
@@ -19,6 +19,10 @@ document.addEventListener('alpine:init', () => {
         error: '',
         offline: false,
         pending: 0,
+        // Correction (CMP-14) : la décision choisie, et le dernier numéro vu à l'ouverture de la fenêtre.
+        fixing: null,
+        seen: 0,
+        reason: '',
         now: performance.now(),
         received: performance.now(),
         queue: Promise.resolve(),
@@ -45,14 +49,16 @@ document.addEventListener('alpine:init', () => {
 
         receive(next) {
             // Une réponse en retard ne remplace pas une plus récente.
-            if (next.sequence < this.state.sequence) return;
-            const finished = next.state === 'finished' && this.state.state !== 'finished';
+            // À numéro égal, le résultat validé l'emporte ; un résultat rouvert a un numéro de plus.
+            const { sequence, state } = this.state;
+            if (next.sequence < sequence || (next.sequence === sequence && state === 'finished' && next.state !== 'finished')) return;
+            const changed = (next.state === 'finished') !== (state === 'finished');
             this.state = next;
             this.celebrate(next);
             this.received = this.now = performance.now();
             clearTimeout(this.alarm);
             if (next.next_ms !== null) this.alarm = setTimeout(() => this.refresh(), next.next_ms + 20);
-            if (finished) this.$wire.$refresh();
+            if (changed) this.$wire.$refresh();
         },
 
         /** Millisecondes passées depuis la dernière réponse, si le temps tourne. */
@@ -97,6 +103,29 @@ document.addEventListener('alpine:init', () => {
 
         confirmResult() {
             if (this.state.end && this.state.state !== 'finished') this.send(urls.confirm, { sequence: this.state.sequence });
+        },
+
+        /** Les décisions qui peuvent encore être corrigées, la plus récente d'abord. */
+        get correctable() {
+            return this.state.actions.filter((row) => row.choices.length).reverse();
+        },
+
+        openFix() {
+            this.fixing = null;
+            this.reason = '';
+            this.seen = this.state.sequence;
+            this.$refs.fix.showModal();
+        },
+
+        /** Sans décision : elle est retirée. */
+        correct(decision = null, side = null) {
+            this.$refs.fix.close();
+            this.send(urls.correct, { target: this.fixing.sequence, decision, side, sequence: this.seen });
+        },
+
+        reopen() {
+            this.$refs.fix.close();
+            this.send(urls.reopen, { reason: this.reason });
         },
 
         /** Une action à la fois, dans l'ordre. La même clé à chaque essai : le serveur ne compte l'action qu'une fois. */
@@ -145,7 +174,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         key(event) {
-            if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
+            if (this.$refs.fix.open || event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
             const digit = event.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
             const action = digit ? KEYS[digit] : { Space: this.main, KeyT: 'toketa', KeyS: 'sono_mama', Backspace: 'undo' }[event.code];
             if (action) {

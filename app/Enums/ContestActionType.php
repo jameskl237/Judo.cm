@@ -20,6 +20,10 @@ enum ContestActionType: string
     case Forfeit = 'forfeit';
     /** Annule la dernière action, qui reste dans l'historique. */
     case Undo = 'undo';
+    /** Remplace ou retire une décision passée, à son instant (CMP-14). */
+    case Correction = 'correction';
+    /** Rouvre un résultat validé, avec un motif (CMP-14). */
+    case Reopen = 'reopen';
 
     /** L'action vise un combattant : celui qui marque, immobilise, est pénalisé ou déclare forfait. */
     public function hasSide(): bool
@@ -42,6 +46,23 @@ enum ContestActionType: string
         return in_array($this, [self::Shido, self::HansokuMake, self::Forfeit], true);
     }
 
+    /** Les décisions qui peuvent remplacer celle-ci. @return list<self> */
+    public function alternatives(): array
+    {
+        return match (true) {
+            $this->isScore() => [self::Ippon, self::WazaAri, self::Yuko],
+            $this->isFault() => [self::Shido, self::HansokuMake, self::Forfeit],
+            $this === self::Osaekomi => [self::Osaekomi],
+            default => [],
+        };
+    }
+
+    /** Ne s'enregistre pas comme une action de combat ordinaire. */
+    public function isCorrection(): bool
+    {
+        return in_array($this, [self::Correction, self::Reopen], true);
+    }
+
     public function label(): string
     {
         return match ($this) {
@@ -58,6 +79,8 @@ enum ContestActionType: string
             self::HansokuMake => __('Hansoku-make'),
             self::Forfeit => __('Forfait'),
             self::Undo => __('Annulation'),
+            self::Correction => __('Correction'),
+            self::Reopen => __('Résultat rouvert'),
         };
     }
 }

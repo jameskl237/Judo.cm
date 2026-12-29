@@ -9,7 +9,7 @@ use App\Services\Competition\DeskService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-/** Actions du pupitre (CMP-10 à CMP-13), pour la page de la salle et pour l'API. */
+/** Actions du pupitre (CMP-10 à CMP-14), pour la page de la salle et pour l'API. */
 class DeskController extends Controller
 {
     public function __construct(private DeskService $desk) {}
@@ -32,6 +32,18 @@ class DeskController extends Controller
     public function store(Request $request, Contest $contest): JsonResponse
     {
         return response()->json(['data' => $this->desk->act($request->user(), $contest, $request->only(['type', 'side', 'sequence']), $request->header('Idempotency-Key'))]);
+    }
+
+    /** target, decision, side et sequence ; en-tête Idempotency-Key. */
+    public function correct(Request $request, Contest $contest): JsonResponse
+    {
+        return response()->json(['data' => $this->desk->correct($request->user(), $contest, $request->only(['target', 'decision', 'side', 'sequence']), $request->header('Idempotency-Key'))]);
+    }
+
+    /** reason ; en-tête Idempotency-Key. */
+    public function reopen(Request $request, Contest $contest): JsonResponse
+    {
+        return response()->json(['data' => $this->desk->reopen($request->user(), $contest, $request->string('reason')->value(), $request->header('Idempotency-Key'))]);
     }
 
     /** sequence : dernière action vue par l'opérateur. */

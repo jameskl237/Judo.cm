@@ -24,6 +24,8 @@ class ContestEngine
     /** @var list<array{id: int, type: Action, before: State}> actions encore valables, avec l'état qui les précède */
     private array $history = [];
 
+    private ?int $stoppedAt = null;
+
     /** @param Rules $rules */
     public function __construct(private array $rules)
     {
@@ -39,6 +41,24 @@ class ContestEngine
         return $this->state;
     }
 
+    /** L'instant où le temps s'est arrêté pour la dernière fois. */
+    public function stoppedAt(): int
+    {
+        return $this->stoppedAt ?? $this->state['at'];
+    }
+
+    /** Arrête le temps à cet instant, s'il tourne encore : une décision corrigée ne relance pas un combat arrêté. */
+    public function halt(int $at): void
+    {
+        $this->advance($at);
+
+        if ($this->state['running']) {
+            $this->stop();
+            $this->stoppedAt = $this->state['at'];
+            $this->settle();
+        }
+    }
+
     /** L'action que « annuler » retirerait. */
     public function lastId(): ?int
     {
@@ -48,7 +68,8 @@ class ContestEngine
     /** Le temps passe jusqu'à cet instant : fin du temps ou immobilisation menée au bout. */
     public function advance(int $at): void
     {
-        $delta = max(0, $at - $this->state['at']);
+        $from = $this->state['at'];
+        $delta = max(0, $at - $from);
         $this->state['at'] = max($at, $this->state['at']);
 
         if (! $this->state['running']) {
@@ -66,9 +87,14 @@ class ContestEngine
                 $this->release();
             }
         } else {
-            $this->state['elapsed'] += min($delta, $left);
+            $step = min($delta, $left);
+            $this->state['elapsed'] += $step;
         }
         $this->settle();
+
+        if (! $this->state['running']) {
+            $this->stoppedAt = $from + $step;
+        }
     }
 
     /** @throws DomainException si l'action n'a pas de sens à cet instant */
@@ -100,12 +126,20 @@ class ContestEngine
             default => $this->state[$side][$type->value]++,
         };
         $this->settle();
+
+        if (! $this->state['running'] && end($this->history)['before']['running']) {
+            $this->stoppedAt = $this->state['at'];
+        }
     }
 
     /** Pourquoi cette action est impossible maintenant, ou null. */
     public function obstacle(Action $type, ?string $side = null): ?string
     {
         $state = $this->state;
+
+        if ($type->isCorrection()) {
+            return 'Une correction ne s\'enregistre pas comme une action de combat.';
+        }
 
         if ($type === Action::Undo) {
             return $this->history === [] ? 'Aucune action à annuler.' : null;

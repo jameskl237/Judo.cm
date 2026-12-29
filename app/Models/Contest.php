@@ -64,14 +64,17 @@ class Contest extends Model
     /** Un des combattants sort de cet autre combat du même tirage, ou de sa poule. */
     public function comesFrom(Contest $other): bool
     {
-        foreach (array_filter([$this->white_from, $this->blue_from]) as $from) {
-            [$kind, $target] = explode(':', $from);
-            if ($kind === 'pool' ? $other->pool === $target : (string) $other->number === $target) {
-                return true;
-            }
-        }
+        return $this->sidesFrom($other) !== [];
+    }
 
-        return false;
+    /** Les places que cet autre combat désigne. @return list<string> white, blue */
+    public function sidesFrom(Contest $other): array
+    {
+        return array_values(array_filter(['white', 'blue'], function (string $side) use ($other): bool {
+            [$kind, $target] = [...explode(':', (string) $this->{"{$side}_from"}), null];
+
+            return $target !== null && ($kind === 'pool' ? $other->pool === $target : (string) $other->number === $target);
+        }));
     }
 
     /** Encore à appeler. Un combat gagné sans adversaire est déjà terminé. */

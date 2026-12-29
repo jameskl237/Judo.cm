@@ -17,7 +17,7 @@ document.addEventListener('alpine:init', () => {
             this.poller = setInterval(() => this.refresh(), 3000);
             this.onUpdate = (update) => update.contest_id === contest && this.receive(update);
             this.live = window.Echo?.channel(channel);
-            for (const name of ['clock', 'score', 'ended']) this.live?.listen(`.contest.${name}`, this.onUpdate);
+            for (const name of ['clock', 'score', 'ended', 'reopened']) this.live?.listen(`.contest.${name}`, this.onUpdate);
         },
 
         destroy() {
@@ -25,12 +25,14 @@ document.addEventListener('alpine:init', () => {
             clearInterval(this.poller);
             clearTimeout(this.alarm);
             clearTimeout(this.scene);
-            for (const name of ['clock', 'score', 'ended']) this.live?.stopListening(`.contest.${name}`, this.onUpdate);
+            for (const name of ['clock', 'score', 'ended', 'reopened']) this.live?.stopListening(`.contest.${name}`, this.onUpdate);
         },
 
         receive(next) {
             // Une réponse en retard ne remplace pas une plus récente.
-            if (next.sequence < this.state.sequence || (this.state.state === 'finished' && next.state !== 'finished')) return;
+            // À numéro égal, le résultat validé l'emporte ; un résultat rouvert a un numéro de plus.
+            const { sequence, state } = this.state;
+            if (next.sequence < sequence || (next.sequence === sequence && state === 'finished' && next.state !== 'finished')) return;
             this.state = next;
             this.celebrate(next);
             this.received = this.now = performance.now();

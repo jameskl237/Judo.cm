@@ -133,6 +133,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/', 'show')->name('desk.state');
         Route::post('/actions', 'store')->name('desk.act');
         Route::post('/resultat', 'confirm')->name('desk.confirm');
+        Route::post('/corrections', 'correct')->name('desk.correct');
+        Route::post('/reouverture', 'reopen')->name('desk.reopen');
     });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');

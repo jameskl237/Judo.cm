@@ -79,6 +79,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::get('contests/{contest}/actions', [DeskController::class, 'show']);
     Route::post('contests/{contest}/actions', [DeskController::class, 'store']);
     Route::post('contests/{contest}/confirm', [DeskController::class, 'confirm']);
+    Route::post('contests/{contest}/corrections', [DeskController::class, 'correct']);
+    Route::post('contests/{contest}/reopen', [DeskController::class, 'reopen']);
 
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);

@@ -7,12 +7,14 @@ use App\Models\Contest;
 use App\Models\Draw;
 use App\Models\Event;
 use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\RefereeService;
 use App\Services\Competition\ScheduleService;
 use App\Services\Identity\AccessService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -39,6 +41,11 @@ class Contests extends Component
 
     /** Combat dont on choisit les arbitres. */
     public ?string $refereeing = null;
+
+    /** Combat dont on rouvre le résultat (CMP-14). */
+    public ?string $reopening = null;
+
+    public string $reason = '';
 
     public function mount(Event $event, ScheduleService $schedule): void
     {
@@ -108,6 +115,22 @@ class Contests extends Component
             : __('Arbitres affectés. :empty :choice : aucun arbitre libre, hors du club des combattants.', ['empty' => $empty, 'choice' => $empty > 1 ? __('places restent vides') : __('place reste vide')]));
     }
 
+    public function askReopen(string $contestId): void
+    {
+        $this->resetErrorBag();
+        $this->reason = '';
+        $this->reopening = $this->reopening === $contestId ? null : $contestId;
+    }
+
+    /** Un combat rouvert se corrige au pupitre de son tatami. */
+    public function reopen(ScheduleService $schedule, DeskService $desk): void
+    {
+        $this->resetErrorBag();
+        $contest = $schedule->contests($this->event())->findOrFail($this->reopening);
+        $desk->reopen(Auth::user(), $contest, $this->reason, (string) Str::uuid());
+        $this->redirectRoute('desk', [$this->eventId, $contest->tatami]);
+    }
+
     public function askReferees(string $contestId): void
     {
         $this->resetErrorBag();
@@ -126,7 +149,7 @@ class Contests extends Component
     {
         $event = $this->event();
         abort_unless($access->canRunCompetition(Auth::user(), $event->id), 403);
-        $contests = $schedule->contests($event)->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club', 'referees.user'])->orderBy('running_order')->get();
+        $contests = $schedule->contests($event)->withExists('actions')->with(['white.athlete', 'white.club', 'blue.athlete', 'blue.club', 'referees.user'])->orderBy('running_order')->get();
         $planned = $contests->whereNotNull('tatami')->groupBy(fn (Contest $contest): string => $schedule->day($event, $contest->draw->category))->sortKeys();
         $day = $planned->has($this->day) ? $this->day : (string) ($planned->keys()->first(fn (string $date): bool => $date >= Event::today()) ?? $planned->keys()->last());
 

@@ -47,6 +47,7 @@ class Desk extends Component
     }
 
     #[On('echo:competition.{eventId},.contest.called')]
+    #[On('echo:competition.{eventId},.contest.reopened')]
     public function called(): void {}
 
     public function callNext(string $contestId, ScheduleService $schedule, CallService $calls): void

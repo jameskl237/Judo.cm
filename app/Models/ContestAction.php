@@ -20,7 +20,13 @@ class ContestAction extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['type' => ContestActionType::class, 'sequence' => 'integer', 'clock_ms' => 'integer', 'golden' => 'boolean', 'occurred_at' => 'immutable_datetime'];
+        return ['type' => ContestActionType::class, 'decision' => ContestActionType::class, 'sequence' => 'integer', 'clock_ms' => 'integer', 'golden' => 'boolean', 'occurred_at' => 'immutable_datetime'];
+    }
+
+    /** Ce qui compte au tableau : la décision corrigée, ou l'action elle-même ; rien si la décision est retirée. */
+    public function decided(): ?ContestActionType
+    {
+        return $this->type === ContestActionType::Correction ? $this->decision : $this->type;
     }
 
     /** @return BelongsTo<User, $this> */

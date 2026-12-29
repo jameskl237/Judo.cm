@@ -2,7 +2,7 @@
 <div wire:poll.15s>
     @error('schedule') <p role="alert" class="fixed top-3 left-1/2 z-30 w-max max-w-[92vw] -translate-x-1/2 rounded-xl bg-rose px-4 py-3 font-semibold text-rose-ink shadow-lg">{{ $message }}</p> @enderror
     @if ($desk)
-        <main wire:key="desk-{{ $contest->id }}" wire:ignore class="hall desk" x-data="desk(@js(['state' => $desk, 'channel' => "tatami.{$event->id}.{$tatami}", 'urls' => ['contest' => $contest->id, 'token' => csrf_token(), 'state' => route('desk.state', $contest), 'act' => route('desk.act', $contest), 'confirm' => route('desk.confirm', $contest)], 'texts' => ['offline' => __('Action non enregistrée : le serveur ne répond pas. Vérifiez le réseau, puis recommencez.'), 'expired' => __('Votre session a expiré : rechargez la page et reconnectez-vous. Le combat reprendra où il en est.'), 'refused' => __('Action refusée.')]]))"
+        <main wire:key="desk-{{ $contest->id }}" wire:ignore class="hall desk" x-data="desk(@js(['state' => $desk, 'channel' => "tatami.{$event->id}.{$tatami}", 'urls' => ['contest' => $contest->id, 'token' => csrf_token(), 'state' => route('desk.state', $contest), 'act' => route('desk.act', $contest), 'confirm' => route('desk.confirm', $contest), 'correct' => route('desk.correct', $contest), 'reopen' => route('desk.reopen', $contest)], 'texts' => ['offline' => __('Action non enregistrée : le serveur ne répond pas. Vérifiez le réseau, puis recommencez.'), 'expired' => __('Votre session a expiré : rechargez la page et reconnectez-vous. Le combat reprendra où il en est.'), 'refused' => __('Action refusée.')]]))"
             x-on:keydown.window="key($event)" x-on:keyup.window="$event.code === 'Space' && !$event.target.closest('input, select, textarea') && $event.preventDefault()">
             <header class="hall-head"><x-cm-flag style="width: 1.6em; height: 1.05em" /><a href="{{ route('events.contests', $event) }}" class="shrink-0" aria-label="{{ __('Judo.cm, retour aux combats') }}">Judo<span class="text-flag-yellow">.cm</span></a>
                 <h1 class="hall-chip bg-flag-yellow text-black">{{ __('Pupitre') }}</h1><span class="hall-chip bg-flag-red">{{ __('Tatami :tatami', ['tatami' => $tatami]) }}</span>
@@ -36,13 +36,37 @@
             <section class="foot" aria-label="{{ __('Résultat') }}">
                 <p class="notice bg-rose text-rose-ink" x-show="error" x-text="error" role="alert"></p>
                 <p class="notice bg-warm text-warm-ink" x-show="offline && !error" role="status">{{ __('Connexion perdue. Nouvel essai en cours…') }}</p>
-                <div class="journal"><p class="label">{{ __('Dernières actions') }}</p>
+                <div class="journal"><div class="flex items-center justify-between gap-3"><p class="label">{{ __('Dernières actions') }}</p>
+                        <button type="button" class="fix" x-show="can('correct') || can('reopen')" x-on:click="openFix()" x-bind:disabled="pending > 0" x-text="can('reopen') ? @js(__('Rouvrir le résultat')) : @js(__('Corriger une décision'))"></button></div>
                     <p class="plain mt-1 text-[max(11px,calc(var(--u)*1.15))]" x-show="!state.actions.length">{{ __('Aucune action pour l’instant : appuyez sur Hajime.') }}</p>
                     <ol><template x-for="row in state.actions.slice(-6).reverse()" x-bind:key="row.sequence"><li x-bind:class="row.cancelled && 'line-through opacity-50'" x-text="row.time + ' · ' + row.label"></li></template></ol></div>
                 <button type="button" class="undo" x-on:click="act('undo')" x-bind:disabled="!can('undo') || pending > 0">{{ __('Annuler la dernière action') }}<small x-show="state.last" x-text="state.last"></small></button>
                 <button type="button" class="following" x-on:click="$wire.callNext($wire.nextId)" x-bind:disabled="state.state !== 'finished' || !$wire.nextId">{{ __('Nouveau combat') }}<span x-show="$wire.nextNumber" x-text="' ' + $wire.nextNumber"></span><small x-show="$wire.nextCategory" x-text="$wire.nextCategory"></small></button>
                 <button type="button" class="validate" x-on:click="confirmResult()" x-bind:disabled="!state.end || state.state === 'finished' || pending > 0" x-text="state.state === 'finished' ? @js(__('Résultat validé')) : @js(__('Valider le résultat'))"></button>
             </section>
+            <dialog x-ref="fix" class="fix-box" aria-labelledby="fix-title">
+                <template x-if="can('reopen')"><form x-on:submit.prevent="reopen()">
+                    <h2 id="fix-title">{{ __('Rouvrir le résultat') }}</h2>
+                    <p>{{ __('Le combat redevient modifiable. Les combattants placés dans la suite du tirage en sortent, jusqu’à la nouvelle validation.') }}</p>
+                    <label for="fix-reason">{{ __('Motif, gardé dans l’historique') }}</label>
+                    <input id="fix-reason" x-model="reason" required minlength="3" maxlength="150" class="input">
+                    <div class="choices"><button type="submit" class="strong" x-bind:disabled="reason.trim().length < 3">{{ __('Rouvrir le résultat') }}</button></div>
+                </form></template>
+                <template x-if="can('correct') && !fixing"><div>
+                    <h2 id="fix-title">{{ __('Quelle décision corriger ?') }}</h2>
+                    <div class="lines"><template x-for="row in correctable" x-bind:key="row.sequence"><button type="button" x-on:click="fixing = row" x-text="row.time + ' · ' + row.label"></button></template></div>
+                </div></template>
+                <template x-if="can('correct') && fixing"><div>
+                    <h2 id="fix-title" x-text="fixing.time + ' · ' + fixing.label"></h2>
+                    <p>{{ __('Remplacer par :') }}</p>
+                    @foreach (['white' => __('Blanc'), 'blue' => __('Bleu')] as $side => $color)
+                        <div class="choices {{ $side }}"><b>{{ $color }}</b><template x-for="choice in fixing.choices" x-bind:key="choice.value"><button type="button" x-on:click="correct(choice.value, '{{ $side }}')" x-bind:disabled="choice.value === fixing.decision && fixing.side === '{{ $side }}'" x-bind:aria-label="choice.label + ' ' + @js($color)" x-text="choice.label"></button></template></div>
+                    @endforeach
+                    <div class="choices"><button type="button" class="danger" x-on:click="correct()">{{ __('Retirer cette décision') }}</button><button type="button" x-on:click="fixing = null">{{ __('Choisir une autre décision') }}</button></div>
+                </div></template>
+                <p x-show="!can('correct') && !can('reopen')">{{ __('Le combat a changé : fermez cette fenêtre.') }}</p>
+                <button type="button" class="close" x-on:click="$refs.fix.close()">{{ __('Fermer') }}</button>
+            </dialog>
         </main>
     @else
         <main class="hall place-content-center justify-items-center gap-6 px-6 text-center">

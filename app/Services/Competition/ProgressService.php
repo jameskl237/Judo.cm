@@ -57,6 +57,45 @@ class ProgressService
     }
 
     /**
+     * Retire de la suite du tirage ceux que ce combat y a placés : son résultat va être corrigé (CMP-14).
+     * Rien ne change si un combat suivant est déjà appelé : il est rendu à l'appelant, qui refuse.
+     *
+     * @return array{blocking: ?Contest, emptied: list<int>}
+     */
+    public function retract(Contest $contest): array
+    {
+        $contests = Contest::where('draw_id', $contest->draw_id)->orderBy('id')->lockForUpdate()->get();
+        [$queue, $places] = [[$contest], []];
+
+        while ($source = array_shift($queue)) {
+            foreach ($contests as $row) {
+                $filled = array_filter($row->sidesFrom($source), fn (string $side): bool => $row->{"{$side}_entry_id"} !== null);
+                // Terminé sans combattant à cette place : gagné sans adversaire, à cause de ce résultat.
+                if ($filled === [] && ! ($row->comesFrom($source) && $row->state === ContestState::Finished)) {
+                    continue;
+                }
+                if ($row->called_at !== null) {
+                    return ['blocking' => $row, 'emptied' => []];
+                }
+                if ($row->state === ContestState::Finished || $row->isBye()) {
+                    $queue[$row->id] = $row;
+                }
+                $places[$row->id] = array_unique([...$places[$row->id] ?? [], ...$filled]);
+            }
+        }
+
+        foreach ($places as $id => $sides) {
+            $row = $contests->find($id);
+            $row->forceFill([
+                ...array_fill_keys(array_map(fn (string $side): string => "{$side}_entry_id", $sides), null), 'winner_entry_id' => null, 'win_reason' => null, 'finished_at' => null,
+                'state' => $row->isBye() ? ContestState::Bye : ContestState::Pending,
+            ])->save();
+        }
+
+        return ['blocking' => null, 'emptied' => $contests->only(array_keys($places))->pluck('number')->filter()->sort()->values()->all()];
+    }
+
+    /**
      * Le combattant attendu à cette place.
      *
      * @param  Collection<int, Contest>  $contests

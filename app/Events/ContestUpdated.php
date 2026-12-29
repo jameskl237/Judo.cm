@@ -10,7 +10,7 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * Le pupitre vient d'enregistrer une action : contest.clock, contest.score ou contest.ended.
+ * Le pupitre vient d'enregistrer une action : contest.clock, contest.score, contest.ended ou contest.reopened.
  * Si Reverb ne répond pas, l'action reste enregistrée et les pages la lisent à leur prochaine actualisation.
  */
 class ContestUpdated implements ShouldBroadcastNow, ShouldDispatchAfterCommit, ShouldRescue

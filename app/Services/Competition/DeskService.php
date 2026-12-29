@@ -22,7 +22,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Pupitre (CMP-10 à CMP-13) : le staff désigné enregistre chaque action, à l'heure du serveur.
+ * Pupitre (CMP-10 à CMP-14) : le staff désigné enregistre chaque action, à l'heure du serveur.
  * L'état du combat n'est pas stocké : il se recalcule depuis le journal, sur n'importe quel appareil.
  */
 class DeskService
@@ -70,12 +70,11 @@ class DeskService
             $this->assertPlayable($contest);
             $this->assertCurrent($data['sequence'] ?? null, $actions);
             $contest->rules = $actions->isEmpty() ? $this->rules($contest) : $contest->rules;
-            // Deux postes ne peuvent pas faire reculer l'heure.
-            $at = $actions->isEmpty() ? $at : $at->max($actions->last()->occurred_at);
+            $at = $this->after($actions, $at);
             $engine = $this->replay($contest, $actions, $at);
             ['elapsed' => $elapsed, 'golden' => $golden] = $engine->state();
             $cancelled = $type === ContestActionType::Undo ? $actions->firstWhere('sequence', $engine->lastId()) : null;
-            $sequence = ($actions->last()?->sequence ?? 0) + 1;
+            $sequence = $this->sequence($actions) + 1;
 
             try {
                 $engine->apply($sequence, $type, $side, $at->getTimestampMs());
@@ -83,21 +82,19 @@ class DeskService
                 $this->refuse(__($e->getMessage()));
             }
 
-            $action = (new ContestAction)->forceFill([
-                'contest_id' => $contest->id, 'sequence' => $sequence, 'type' => $type, 'side' => $side, 'occurred_at' => $at, 'clock_ms' => $elapsed, 'golden' => $golden,
-                'operator_id' => $actor->id, 'cancels_id' => $cancelled?->id, 'idempotency_key' => $data['key'],
+            $this->add($actions, $contest, $actor, $data['key'], [
+                'type' => $type, 'side' => $side, 'occurred_at' => $at, 'clock_ms' => $elapsed, 'golden' => $golden, 'cancels_id' => $cancelled?->id,
             ]);
-            $action->save();
-            $contest->state = $engine->lastId() === null ? ContestState::Pending : ContestState::InProgress;
+            // Un combat rouvert reste celui du pupitre, même si tout y est annulé.
+            $contest->state = $engine->lastId() === null && ! $this->isReopened($actions) ? ContestState::Pending : ContestState::InProgress;
             $contest->save();
 
             if ($cancelled) {
                 $this->audit->record('combats.correction', $actor, $contest->draw->event, [
-                    ...$this->details($contest), 'action' => Phrase::french(fn (): string => $cancelled->type->label()), 'combattant' => self::SIDES[$cancelled->side] ?? null, 'temps' => self::time($cancelled->clock_ms),
+                    ...$this->details($contest), 'action' => Phrase::french(fn (): string => $cancelled->decided()->label()), 'combattant' => self::SIDES[$cancelled->side] ?? null, 'temps' => self::time($cancelled->clock_ms),
                 ]);
             }
 
-            $actions->push($action->setRelation('operator', $actor));
             $state = $this->describe($contest, $actions, $at);
             ContestUpdated::dispatch($type->isClock() ? 'contest.clock' : 'contest.score', $contest->draw->event_id, $contest, $this->public($state));
 
@@ -106,7 +103,7 @@ class DeskService
     }
 
     /**
-     * L'opérateur confirme le vainqueur proposé par les règles : il avance dans le tirage (CMP-19), et le combat ne change plus.
+     * L'opérateur confirme le vainqueur proposé par les règles : il avance dans le tirage (CMP-19). Ensuite, seul reopen() permet de corriger.
      *
      * @param  int|null  $sequence  dernière action vue par l'opérateur : il ne confirme pas un résultat qui vient de changer
      * @return array<string, mixed>
@@ -144,6 +141,133 @@ class DeskService
         });
     }
 
+    /**
+     * Remplace une décision passée par une autre, ou la retire (CMP-14). Le combat se recalcule comme si l'arbitre l'avait
+     * rendue ainsi, à son instant ; la décision d'origine reste dans l'historique.
+     *
+     * @param  array<string, mixed>  $input  target : numéro de la décision ; decision et side : ce qui la remplace, rien pour la retirer ; sequence
+     * @return array<string, mixed>
+     */
+    public function correct(User $actor, Contest $contest, array $input, ?string $key): array
+    {
+        $this->authorize($actor, $contest);
+        $data = Validator::make([...$input, 'key' => $key], [
+            'target' => ['required', 'integer'],
+            'decision' => ['nullable', Rule::enum(ContestActionType::class)],
+            'side' => ['required_with:decision', 'nullable', Rule::in(ContestEngine::SIDES)],
+            'sequence' => ['nullable', 'integer'],
+            'key' => ['required', 'string', 'max:64'],
+        ], ['key.required' => __('L\'en-tête Idempotency-Key est obligatoire.')], ['side' => __('combattant'), 'target' => __('décision à corriger'), 'decision' => __('nouvelle décision')])->validate();
+        $decision = ContestActionType::tryFrom((string) ($data['decision'] ?? ''));
+
+        return DB::transaction(function () use ($actor, $contest, $data, $decision) {
+            $contest = Contest::with('draw.category', 'draw.event')->lockForUpdate()->findOrFail($contest->id);
+            $actions = $this->actions($contest);
+
+            if ($actions->contains('idempotency_key', $data['key'])) {
+                return $this->describe($contest, $actions);
+            }
+
+            $this->assertPlayable($contest);
+            $this->assertCurrent($data['sequence'] ?? null, $actions);
+            $target = $this->correctable($actions)->firstWhere('sequence', (int) $data['target']) ?? $this->refuse(__('Cette décision ne peut plus être corrigée.'));
+            $engine = $this->replay($contest, $actions);
+
+            if ($engine->state()['running']) {
+                $this->refuse(__('Arrêtez le temps avant de corriger une décision.'));
+            }
+
+            if ($decision && ! in_array($decision, $target->decided()->alternatives(), true)) {
+                $this->refuse(__('Cette décision ne peut pas remplacer la précédente.'));
+            }
+
+            if ($decision === $target->decided() && $data['side'] === $target->side) {
+                $this->refuse(__('Choisissez une autre décision ou l\'autre combattant.'));
+            }
+
+            // occurred_at : l'instant où le temps était arrêté. La correction ne fait pas courir le chronomètre après lui.
+            $action = $this->add($actions, $contest, $actor, $data['key'], [
+                'type' => ContestActionType::Correction, 'decision' => $decision, 'side' => $decision ? $data['side'] : null, 'cancels_id' => $target->id,
+                'occurred_at' => CarbonImmutable::createFromTimestampMs($engine->stoppedAt()), 'clock_ms' => $target->clock_ms, 'golden' => $target->golden,
+            ]);
+            $contest->forceFill(['state' => ContestState::InProgress])->save();
+            $this->audit->record('combats.decision', $actor, $contest->draw->event, [
+                ...$this->details($contest), 'temps' => self::time($target->clock_ms), 'avant' => Phrase::french(fn (): string => self::name($target)), 'apres' => $decision ? Phrase::french(fn (): string => self::name($action)) : 'retirée',
+            ]);
+            $state = $this->describe($contest, $actions);
+            ContestUpdated::dispatch('contest.score', $contest->draw->event_id, $contest, $this->public($state));
+
+            return $state;
+        });
+    }
+
+    /**
+     * Rouvre un résultat validé pour le corriger (CMP-14). Les combattants qu'il a placés quittent la suite du tirage,
+     * tant qu'aucun de leurs combats n'est appelé ; la nouvelle validation les y replace.
+     *
+     * @return array<string, mixed>
+     */
+    public function reopen(User $actor, Contest $contest, ?string $reason, ?string $key): array
+    {
+        $this->authorize($actor, $contest);
+        ['reason' => $reason, 'key' => $key] = Validator::make(['reason' => trim((string) $reason), 'key' => $key], [
+            'reason' => ['required', 'string', 'min:3', 'max:150'], 'key' => ['required', 'string', 'max:64'],
+        ], ['key.required' => __('L\'en-tête Idempotency-Key est obligatoire.')], ['reason' => __('motif')])->validate();
+
+        return DB::transaction(function () use ($actor, $contest, $reason, $key) {
+            // Même verrou que l'appel des combats : personne n'appelle la suite pendant ce temps.
+            $event = Event::lockForUpdate()->findOrFail($contest->draw->event_id);
+            $contest = Contest::with('draw.category', 'draw.event', 'winner')->lockForUpdate()->findOrFail($contest->id);
+            $actions = $this->actions($contest);
+
+            if ($actions->contains('idempotency_key', $key)) {
+                return $this->describe($contest, $actions);
+            }
+
+            if (! DrawService::isOpen($event)) {
+                $this->refuse(__('Un résultat ne se corrige que pendant la compétition.'));
+            }
+
+            if ($contest->state !== ContestState::Finished) {
+                $this->refuse(__('Ce combat n\'a pas de résultat validé.'));
+            }
+
+            if ($actions->isEmpty()) {
+                $this->refuse(__('Ce combat est gagné sans adversaire : corrigez le combat qui le précède.'));
+            }
+
+            $running = Contest::with('draw.category')->whereIn('id', $this->schedule->contests($event)->where('tatami', $contest->tatami)->whereNotNull('called_at')->select('id'))
+                ->where('state', ContestState::InProgress)->lockForUpdate()->first();
+
+            if ($running) {
+                $this->refuse(__('Le combat :number (:category) est en cours sur ce tatami : validez d\'abord son résultat.', ['number' => $running->number, 'category' => $running->draw->category->label]));
+            }
+
+            ['blocking' => $blocking, 'emptied' => $emptied] = $this->progress->retract($contest);
+
+            if ($blocking) {
+                $this->refuse($blocking->state === ContestState::Pending
+                    ? __('Le combat :number, qui dépend de ce résultat, est déjà appelé : annulez d\'abord son appel.', ['number' => $blocking->number])
+                    : __('Trop tard : le combat :number, qui dépend de ce résultat, a déjà commencé.', ['number' => $blocking->number]));
+            }
+
+            $engine = $this->replay($contest, $actions);
+            $old = ['vainqueur' => $contest->winner?->person_name ?? 'aucun', 'motif' => Phrase::french(fn (): string => $contest->win_reason->label())];
+            $this->add($actions, $contest, $actor, $key, [
+                'type' => ContestActionType::Reopen, 'occurred_at' => $this->after($actions, CarbonImmutable::now()), 'note' => "{$old['vainqueur']}, {$old['motif']}. Motif : {$reason}",
+                'clock_ms' => $engine->state()['elapsed'], 'golden' => $engine->state()['golden'],
+            ]);
+            $contest->forceFill(['state' => ContestState::InProgress, 'winner_entry_id' => null, 'win_reason' => null, 'finished_at' => null, 'confirmed_by_id' => null, 'result' => null])->save();
+            $this->audit->record('combats.reouverture', $actor, $event, [
+                ...$this->details($contest), ...$old, 'raison' => $reason, 'suite' => $emptied ? 'combat '.implode(', ', $emptied) : null,
+            ]);
+            $state = $this->describe($contest, $actions);
+            ContestUpdated::dispatch('contest.reopened', $event->id, $contest, $this->public($state));
+
+            return $state;
+        });
+    }
+
     /** L'état à cet instant, avec le journal et les actions possibles. @return array<string, mixed> */
     public function show(User $actor, Contest $contest): array
     {
@@ -164,10 +288,11 @@ class DeskService
         return max($this->schedule->settings($event)['tatamis'], (int) $this->schedule->contests($event)->max('tatami'));
     }
 
-    /** Le combat en cours d'un tatami : le dernier appelé, aujourd'hui de préférence. */
+    /** Le combat en cours d'un tatami : celui qui se joue ou se corrige, sinon le dernier appelé. */
     public function current(Event $event, int $tatami): ?Contest
     {
-        return $this->schedule->contests($event)->where('tatami', $tatami)->whereNotNull('called_at')->latest('called_at')->latest('running_order')->first();
+        return $this->schedule->contests($event)->where('tatami', $tatami)->whereNotNull('called_at')
+            ->orderByRaw('case when state = ? then 0 else 1 end', [ContestState::InProgress->value])->latest('called_at')->latest('running_order')->first();
     }
 
     public static function time(int $ms): string
@@ -183,7 +308,8 @@ class DeskService
         $engine = $this->replay($contest, $actions, $at ?? CarbonImmutable::now());
         $state = $engine->state();
         $end = $state['end'];
-        $possible = [];
+        $possible = $finished && $actions->isNotEmpty() ? ['reopen'] : [];
+        $correctable = $finished ? collect() : $this->correctable($actions)->pluck('sequence')->flip();
 
         foreach ($finished ? [] : ContestActionType::cases() as $type) {
             foreach ($type->hasSide() ? ContestEngine::SIDES : [null] as $side) {
@@ -191,6 +317,10 @@ class DeskService
                     $possible[] = $type->value.($side ? ":{$side}" : '');
                 }
             }
+        }
+
+        if ($correctable->isNotEmpty() && ! $state['running']) {
+            $possible[] = 'correct';
         }
 
         $cancelled = $actions->pluck('cancels_id')->filter()->flip();
@@ -205,10 +335,11 @@ class DeskService
             'next_ms' => $engine->nextChange(),
             'white' => $engine->score('white'), 'blue' => $engine->score('blue'),
             'end' => $end ? ['winner' => $end['winner'], 'reason' => $end['reason']->value, 'label' => $end['reason']->label()] : null,
-            'sequence' => $actions->last()?->sequence ?? 0, 'possible' => $possible, 'last' => $last && ! $finished ? self::name($last) : null,
+            'reopened' => ! $finished && $this->isReopened($actions),
+            'sequence' => $this->sequence($actions), 'possible' => $possible, 'last' => $last && ! $finished ? self::name($last) : null,
             'actions' => $actions->map(fn (ContestAction $action): array => [
-                'sequence' => $action->sequence, 'type' => $action->type->value, 'side' => $action->side, 'label' => $action->type === ContestActionType::Undo
-                    ? __('Annulé : :name', ['name' => self::name($actions->firstWhere('id', $action->cancels_id))]) : self::name($action),
+                'sequence' => $action->sequence, 'type' => $action->type->value, 'side' => $action->side, 'label' => $this->line($action, $actions),
+                'decision' => $action->decided()?->value, 'choices' => $correctable->has($action->sequence) ? array_map(fn (ContestActionType $type): array => ['value' => $type->value, 'label' => $type->label()], $action->decided()->alternatives()) : [],
                 'time' => ($action->golden ? __('GS').' ' : '').self::time($action->clock_ms), 'occurred_at' => $action->occurred_at->toIso8601ZuluString('millisecond'), 'operator' => $action->operator->full_name, 'cancelled' => $cancelled->has($action->id),
             ])->values()->all(),
         ];
@@ -221,13 +352,103 @@ class DeskService
     }
 
     /** @param Collection<int, ContestAction> $actions */
-    private function replay(Contest $contest, Collection $actions, ?CarbonImmutable $at = null): ContestEngine
+    private function replay(Contest $contest, Collection $actions, ?CarbonImmutable $until = null): ContestEngine
     {
         $engine = new ContestEngine($contest->rules ?? $this->rules($contest));
-        $actions->each(fn (ContestAction $action) => $engine->apply($action->sequence, $action->type, $action->side, $action->occurred_at->getTimestampMs()));
-        $engine->advance(($at ?? CarbonImmutable::now())->getTimestampMs());
+        $corrections = $actions->where('type', ContestActionType::Correction)->keyBy('cancels_id');
+
+        foreach ($actions as $action) {
+            $at = $action->occurred_at->getTimestampMs();
+
+            if ($action->type === ContestActionType::Reopen) {
+                continue;
+            }
+
+            if ($action->type === ContestActionType::Correction) {
+                $engine->halt($at);
+
+                continue;
+            }
+
+            // La dernière correction de cette décision, jouée à l'instant de l'original.
+            $played = $action;
+            while ($correction = $corrections->get($played->id)) {
+                $played = $correction;
+            }
+
+            if ($played->decided() === null) {
+                continue;
+            }
+
+            // Une décision corrigée peut finir le combat plus tôt : ce qui suivait n'a plus lieu, son annulation non plus.
+            if ($corrections->isNotEmpty() && ($action->type === ContestActionType::Undo
+                ? $engine->lastId() !== $actions->firstWhere('id', $action->cancels_id)?->sequence
+                : $this->isRefused($engine, $played, $at))) {
+                continue;
+            }
+
+            $engine->apply($played->sequence, $played->decided(), $played->side, $at);
+        }
+
+        $engine->advance(($until ?? CarbonImmutable::now())->getTimestampMs());
 
         return $engine;
+    }
+
+    private function isRefused(ContestEngine $engine, ContestAction $action, int $at): bool
+    {
+        $engine->advance($at);
+
+        return $engine->obstacle($action->decided(), $action->side) !== null;
+    }
+
+    /** Les décisions en vigueur qui se corrigent : scores, pénalités et immobilisations. @param Collection<int, ContestAction> $actions @return Collection<int, ContestAction> */
+    private function correctable(Collection $actions): Collection
+    {
+        $replaced = $actions->pluck('cancels_id')->filter()->flip();
+
+        return $actions->filter(fn (ContestAction $action): bool => ! $replaced->has($action->id) && (bool) $action->decided()?->alternatives());
+    }
+
+    /** @param Collection<int, ContestAction> $actions */
+    private function isReopened(Collection $actions): bool
+    {
+        return $actions->contains('type', ContestActionType::Reopen);
+    }
+
+    /** @param Collection<int, ContestAction> $actions */
+    private function sequence(Collection $actions): int
+    {
+        return $actions->last()?->sequence ?? 0;
+    }
+
+    /** Deux postes ne peuvent pas faire reculer l'heure. @param Collection<int, ContestAction> $actions */
+    private function after(Collection $actions, CarbonImmutable $at): CarbonImmutable
+    {
+        return $actions->isEmpty() ? $at : $at->max($actions->max('occurred_at'));
+    }
+
+    /** Ajoute une ligne au journal. @param Collection<int, ContestAction> $actions @param array<string, mixed> $values */
+    private function add(Collection $actions, Contest $contest, User $actor, string $key, array $values): ContestAction
+    {
+        $action = (new ContestAction)->forceFill([...$values, 'contest_id' => $contest->id, 'sequence' => $this->sequence($actions) + 1, 'operator_id' => $actor->id, 'idempotency_key' => $key]);
+        $action->save();
+        $actions->push($action->setRelation('operator', $actor));
+
+        return $action;
+    }
+
+    /** Ce que l'historique écrit pour cette ligne. @param Collection<int, ContestAction> $actions */
+    private function line(ContestAction $action, Collection $actions): string
+    {
+        $target = $action->cancels_id ? $actions->firstWhere('id', $action->cancels_id) : null;
+
+        return match ($action->type) {
+            ContestActionType::Undo => __('Annulé : :name', ['name' => self::name($target)]),
+            ContestActionType::Correction => $action->decision ? __('Corrigé : :name → :name_2', ['name' => self::name($target), 'name_2' => self::name($action)]) : __('Retiré : :name', ['name' => self::name($target)]),
+            ContestActionType::Reopen => __('Résultat rouvert : :note', ['note' => $action->note]),
+            default => self::name($action),
+        };
     }
 
     /** Les durées viennent des réglages, pas du code. @return array<string, int> */
@@ -255,7 +476,7 @@ class DeskService
         }
 
         if ($contest->state === ContestState::Finished) {
-            $this->refuse(__('Le résultat est confirmé : ce combat ne change plus.'));
+            $this->refuse(__('Le résultat est validé : rouvrez-le pour le corriger.'));
         }
 
         if ($contest->called_at === null || ! $contest->is($this->current($contest->draw->event, $contest->tatami))) {
@@ -270,14 +491,14 @@ class DeskService
     /** @param Collection<int, ContestAction> $actions */
     private function assertCurrent(?int $sequence, Collection $actions): void
     {
-        if ($sequence !== null && $sequence !== ($actions->last()?->sequence ?? 0)) {
+        if ($sequence !== null && $sequence !== $this->sequence($actions)) {
             $this->refuse(__('Le combat a changé sur un autre poste. Vérifiez l\'écran, puis recommencez.'));
         }
     }
 
     private static function name(ContestAction $action): string
     {
-        return $action->type->label().($action->side ? ' '.mb_strtolower(__(self::SIDES[$action->side])) : '');
+        return $action->decided()->label().($action->side ? ' '.mb_strtolower(__(self::SIDES[$action->side])) : '');
     }
 
     /** @return array<string, mixed> */
