@@ -18,6 +18,18 @@
             @endforeach
         </dl>
     </section>
+    @if ($rankings->isNotEmpty())
+        <section class="card" aria-labelledby="ranking-title">
+            <h2 id="ranking-title" class="text-xl font-extrabold">{{ __('Classement national') }}</h2>
+            <ul class="mt-2 divide-y divide-line">
+                @foreach ($rankings as ['category' => $category, 'rank' => $rank, 'points' => $points])
+                    <li class="flex items-center gap-3 py-3"><strong class="text-2xl font-extrabold tabular-nums">{{ __('N° :rank', ['rank' => $rank]) }}</strong>
+                        <a href="{{ route('rankings', ['categorie' => $category->id]) }}" class="min-w-0 flex-1 font-semibold hover:underline">{{ __($category->ageCategory->name) }} · {{ $category->sex->label() }} {{ $category->label }}</a>
+                        <span class="shrink-0 text-muted">{{ $points }} {{ __('points') }}</span></li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
     <section class="card" aria-labelledby="record-title">
         <h2 id="record-title" class="text-xl font-extrabold">{{ __('Palmarès') }}</h2>
         @if ($competitions->isEmpty())

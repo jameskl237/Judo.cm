@@ -16,7 +16,7 @@ use Livewire\Component;
 
 class EventForm extends Component
 {
-    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description', 'categories'];
+    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description', 'competition_level_id', 'categories'];
 
     #[Locked]
     public ?string $eventId = null;
@@ -43,6 +43,8 @@ class EventForm extends Component
 
     public string $description = '';
 
+    public string $competition_level_id = '';
+
     /** @var list<string> */
     public array $categories = [];
 
@@ -66,7 +68,7 @@ class EventForm extends Component
         if ($event?->exists) {
             $this->eventId = $event->id;
             $this->fill([
-                ...array_map(strval(...), $event->only(['title', 'region_id', 'city', 'venue', 'min_grade_id', 'entry_fee', 'description'])),
+                ...array_map(strval(...), $event->only(['title', 'region_id', 'city', 'venue', 'min_grade_id', 'entry_fee', 'description', 'competition_level_id'])),
                 'type' => $event->type->value, 'starts_on' => $event->starts_on->toDateString(), 'ends_on' => $event->ends_on->toDateString(),
                 'entry_deadline' => (string) $event->entry_deadline?->toDateString(),
                 'categories' => $event->categories()->pluck('weight_category_id')->all(),
@@ -97,6 +99,7 @@ class EventForm extends Component
             'types' => EventType::cases(),
             'regions' => $settings->entries(ReferenceList::Regions)->filter(fn ($region) => $region->active || $region->id === $event?->region_id),
             'grades' => $settings->entries(ReferenceList::Grades)->filter(fn ($grade) => $grade->active || $grade->id === $event?->min_grade_id),
+            'levels' => $settings->entries(ReferenceList::CompetitionLevels)->filter(fn ($level) => $level->active || $level->id === $event?->competition_level_id),
             'weights' => WeightCategory::with('ageCategory')->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $kept))
                 ->orderBy('position')->orderBy('id')->get()->sortBy('ageCategory.position')
                 ->groupBy([fn ($weight) => __($weight->ageCategory->name), fn ($weight) => $weight->sex->label()]),

@@ -5,8 +5,10 @@ namespace App\Livewire\Federation;
 use App\Enums\FeeType;
 use App\Enums\ReferenceList;
 use App\Models\AgeCategory;
+use App\Models\Event;
 use App\Models\Season;
 use App\Services\Competition\ContestRulesService;
+use App\Services\Competition\RankingService;
 use App\Services\Federation\SettingsService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,13 +42,17 @@ class Settings extends Component
     /** @var array<string, array<string, int|string|null>> par catégorie d'âge */
     public array $rules = [];
 
-    public function mount(SettingsService $settings, string $section = 'saisons'): void
+    /** @var array<string, string|null> compétition => niveau (ATH-06) */
+    public array $levels = [];
+
+    public function mount(SettingsService $settings, RankingService $ranking, string $section = 'saisons'): void
     {
         abort_unless(in_array($section, ['saisons', self::RULES], true) || ReferenceList::tryFrom($section), 404);
         $this->section = $section;
 
         if ($list = ReferenceList::tryFrom($section)) {
             $this->loadRows($settings, $list);
+            $this->levels = $list === ReferenceList::CompetitionLevels ? $ranking->competitions()->mapWithKeys(fn (Event $event): array => [$event->id => (string) $event->competition_level_id])->all() : [];
         } elseif ($section === self::RULES) {
             $this->loadRules();
         } elseif ($season = $settings->currentSeason() ?? Season::orderByDesc('starts_on')->first()) {
@@ -128,7 +134,14 @@ class Settings extends Component
         session()->flash('status', __('Règles de combat enregistrées.'));
     }
 
-    public function render(SettingsService $settings): View
+    public function saveLevels(RankingService $ranking): void
+    {
+        $this->resetErrorBag();
+        $ranking->assignLevels(Auth::user(), $this->levels);
+        session()->flash('status', __('Niveaux enregistrés. Le classement est à jour.'));
+    }
+
+    public function render(SettingsService $settings, RankingService $ranking): View
     {
         $this->authorize('view-settings');
         $list = ReferenceList::tryFrom($this->section);
@@ -138,6 +151,8 @@ class Settings extends Component
             'columns' => $list ? array_keys($list->rules()) : [],
             'ageCategories' => $list === ReferenceList::WeightCategories ? $settings->entries(ReferenceList::AgeCategories) : collect(),
             'ages' => $this->section === self::RULES ? $this->ages() : collect(),
+            'competitions' => $list === ReferenceList::CompetitionLevels ? $ranking->competitions() : collect(),
+            'levelOptions' => $list === ReferenceList::CompetitionLevels ? $settings->entries($list) : collect(),
             'defaults' => config('contest'),
             'seasons' => $this->section !== 'saisons' ? collect() : Season::orderByDesc('starts_on')->get(),
             'editable' => Auth::user()->can('manage-settings'),

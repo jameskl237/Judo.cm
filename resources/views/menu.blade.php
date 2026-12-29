@@ -4,6 +4,7 @@
         $groups[__('Partout')] = [
             ['route' => 'notifications', 'label' => __('Notifications'), 'icon' => 'bell', 'hint' => __('Les décisions et rappels reçus')],
             ['route' => 'calendar', 'label' => __('Calendrier public'), 'icon' => 'calendar', 'hint' => __('Tous les événements publiés')],
+            ['route' => 'rankings', 'label' => __('Classement national'), 'icon' => 'medal', 'hint' => __('Les points gagnés, par catégorie')],
             ['route' => 'judokas', 'label' => __('Judokas'), 'icon' => 'search', 'hint' => __('Fiches publiques des athlètes')],
         ];
     @endphp

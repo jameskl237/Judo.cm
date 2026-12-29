@@ -148,7 +148,7 @@ class SettingsService
             $rules["rows.*.{$column}"] = $columnRules;
         }
 
-        $rows = Validator::make(['rows' => $rows], $rules)->validate()['rows'] ?? [];
+        $rows = Validator::make(['rows' => $rows], $rules, $list === ReferenceList::CompetitionLevels ? ['rows.*.*.lte' => __('Une moins bonne place ne peut pas donner plus de points.')] : [])->validate()['rows'] ?? [];
 
         DB::transaction(function () use ($actor, $list, $rows) {
             $existing = $list->model()::query()->lockForUpdate()->get()->keyBy('id');

@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 
 class EventController extends Controller
 {
-    private const RELATIONS = ['region', 'minGrade', 'categories'];
+    private const RELATIONS = ['competitionLevel', 'region', 'minGrade', 'categories'];
 
     public function __construct(private EventService $events) {}
 

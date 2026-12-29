@@ -2,8 +2,10 @@
     $labels = [
         'name' => __('Nom'), 'code' => __('Code'), 'belt' => __('Ceinture'), 'min_age' => __('Âge min.'), 'max_age' => __('Âge max.'), 'ranked' => __('Classement national'),
         'age_category_id' => __('Catégorie d\'âge'), 'sex' => __('Sexe'), 'limit_kg' => __('Limite (kg)'), 'is_over' => __('Au-dessus (+)'),
+        'points_1' => __('1er'), 'points_2' => __('2e'), 'points_3' => __('3e'), 'points_5' => __('5e'), 'points_7' => __('7e'), 'valid_months' => __('Validité (mois)'),
     ];
     $menu = ['saisons' => __('Saisons et tarifs')] + array_column(array_map(fn ($l) => [$l->value, $l->label()], App\Enums\ReferenceList::cases()), 1, 0) + [App\Livewire\Federation\Settings::RULES => __('Règles de combat')];
+    $scale = $list === App\Enums\ReferenceList::CompetitionLevels;
 @endphp
 <div class="space-y-6">
     <div>
@@ -23,12 +25,14 @@
             @endforeach
         </nav>
         @if ($list)
+            <div class="min-w-0 space-y-6">
             <form wire:submit="saveRows" class="card min-w-0">
                 <h2 class="text-xl font-extrabold">{{ $list->label() }}</h2>
                 <p class="mt-1 mb-5 text-sm text-muted">{{ __('Une ligne ne se supprime pas : désactivez-la pour ne plus la proposer.') }}</p>
+                @if ($scale) <p class="-mt-3 mb-5 text-sm text-muted">{{ __('Points gagnés selon la place, et combien de mois ils comptent après la compétition. Un changement s’applique tout de suite au classement, y compris aux compétitions passées.') }}</p> @endif
                 @error('rows') <p role="alert" class="mb-3 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
                 <fieldset @disabled(! $editable) class="table-box">
-                    <table class="table-form">
+                    <table @class(['table-form', 'sm:[&_td]:px-1! sm:[&_th]:px-1!' => $scale])>
                         <thead class="eyebrow border-b border-line"><tr>
                             @foreach ($columns as $column) <th>{{ $labels[$column] }}</th> @endforeach
                             <th>{{ __('Active') }}</th><th><span class="sr-only">{{ __('Retirer') }}</span></th>
@@ -39,7 +43,7 @@
                                     @foreach ([...$columns, 'active'] as $column)
                                         @php($model = "rows.$index.$column")
                                         @php($aria = __(':value, ligne :value_2', ['value' => $labels[$column] ?? __('Active'), 'value_2' => $index + 1]))
-                                        <td data-label="{{ $labels[$column] ?? __('Active') }}">
+                                        <td data-label="{{ $labels[$column] ?? __('Active') }}" @class(['max-sm:col-span-2' => $wide = $scale && $column === 'name'])>
                                             @if (in_array($column, ['ranked', 'is_over', 'active'], true))
                                                 <input type="checkbox" wire:model="{{ $model }}" aria-label="{{ $aria }}" class="mt-3 ml-1 size-5 accent-brand">
                                             @elseif ($column === 'age_category_id')
@@ -52,7 +56,7 @@
                                                     @foreach (App\Enums\Sex::cases() as $sex) <option value="{{ $sex->value }}">{{ $sex->label() }}</option> @endforeach
                                                 </select>
                                             @else
-                                                <input type="{{ in_array($column, ['min_age', 'max_age', 'limit_kg'], true) ? 'number' : 'text' }}" wire:model="{{ $model }}" aria-label="{{ $aria }}" class="input min-w-24">
+                                                <input type="{{ in_array($column, ['min_age', 'max_age', 'limit_kg', 'points_1', 'points_2', 'points_3', 'points_5', 'points_7', 'valid_months'], true) ? 'number' : 'text' }}" wire:model="{{ $model }}" aria-label="{{ $aria }}" @class(['input', 'min-w-48 sm:px-2.5!' => $wide, 'min-w-24' => ! $scale, 'sm:w-15 sm:px-1! sm:text-center sm:[appearance:textfield]' => $scale && ! $wide])>
                                             @endif
                                             @error($model) <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror
                                         </td>
@@ -74,6 +78,8 @@
                     </div>
                 @endif
             </form>
+            @if ($scale) @include('federation.competition-levels') @endif
+            </div>
         @elseif ($section === App\Livewire\Federation\Settings::RULES)
             @include('federation.contest-rules')
         @else

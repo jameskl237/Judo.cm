@@ -3,6 +3,7 @@
 namespace App\Enums;
 
 use App\Models\AgeCategory;
+use App\Models\CompetitionLevel;
 use App\Models\Grade;
 use App\Models\Region;
 use App\Models\WeightCategory;
@@ -15,6 +16,8 @@ enum ReferenceList: string
     case WeightCategories = 'categories-poids';
     case Grades = 'grades';
     case Regions = 'regions';
+    /** Barème du classement national (ATH-06). */
+    case CompetitionLevels = 'points-classement';
 
     public function label(): string
     {
@@ -23,6 +26,7 @@ enum ReferenceList: string
             self::WeightCategories => __('Catégories de poids'),
             self::Grades => __('Grades'),
             self::Regions => __('Régions'),
+            self::CompetitionLevels => __('Points du classement'),
         };
     }
 
@@ -34,6 +38,7 @@ enum ReferenceList: string
             self::WeightCategories => WeightCategory::class,
             self::Grades => Grade::class,
             self::Regions => Region::class,
+            self::CompetitionLevels => CompetitionLevel::class,
         };
     }
 
@@ -61,6 +66,16 @@ enum ReferenceList: string
                 'code' => ['required', 'string', 'alpha_num:ascii', 'max:5'],
                 'name' => ['required', 'string', 'max:50'],
             ],
+            // Une moins bonne place ne rapporte jamais plus.
+            self::CompetitionLevels => [
+                'name' => ['required', 'string', 'max:50'],
+                'points_1' => ['required', 'integer', 'between:0,10000'],
+                'points_2' => ['required', 'integer', 'min:0', 'lte:rows.*.points_1'],
+                'points_3' => ['required', 'integer', 'min:0', 'lte:rows.*.points_2'],
+                'points_5' => ['required', 'integer', 'min:0', 'lte:rows.*.points_3'],
+                'points_7' => ['required', 'integer', 'min:0', 'lte:rows.*.points_5'],
+                'valid_months' => ['required', 'integer', 'between:1,60'],
+            ],
         };
     }
 
@@ -68,7 +83,7 @@ enum ReferenceList: string
     public function uniqueKeys(): array
     {
         return match ($this) {
-            self::AgeCategories, self::Grades => [['name']],
+            self::AgeCategories, self::Grades, self::CompetitionLevels => [['name']],
             self::WeightCategories => [['age_category_id', 'sex', 'limit_kg', 'is_over']],
             self::Regions => [['code'], ['name']],
         };

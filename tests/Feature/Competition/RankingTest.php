@@ -1,0 +1,211 @@
+<?php
+
+namespace Tests\Feature\Competition;
+
+use App\Enums\EntryStatus;
+use App\Enums\ReferenceList;
+use App\Enums\Role;
+use App\Livewire\Events\EventForm;
+use App\Livewire\Federation\Settings;
+use App\Models\Athlete;
+use App\Models\AuditLog;
+use App\Models\Club;
+use App\Models\CompetitionLevel;
+use App\Models\Contest;
+use App\Models\Entry;
+use App\Models\Event;
+use App\Models\Region;
+use App\Models\User;
+use App\Models\WeighIn;
+use App\Models\WeightCategory;
+use App\Services\Competition\DrawService;
+use App\Services\Competition\ProgressService;
+use App\Services\Competition\RankingService;
+use App\Services\Events\EventService;
+use App\Services\Federation\SettingsService;
+use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Classement national (ATH-05) et son barème (ATH-06). */
+class RankingTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $agent;
+
+    private User $admin;
+
+    private WeightCategory $weight;
+
+    private RankingService $ranking;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->travelTo('2027-03-01 12:00');
+        $this->seed(ReferenceDataSeeder::class);
+        $this->agent = User::factory()->role(Role::FederationAgent)->create();
+        $this->admin = User::factory()->role(Role::Administrator)->create();
+        $this->weight = WeightCategory::where(['sex' => 'M', 'limit_kg' => 73, 'is_over' => false])->sole();
+        $this->ranking = app(RankingService::class);
+    }
+
+    private function level(string $name): CompetitionLevel
+    {
+        return CompetitionLevel::firstWhere('name', $name);
+    }
+
+    private function competition(?string $level, string $day = '2027-03-01'): Event
+    {
+        $events = app(EventService::class);
+
+        return $events->publish($this->agent, $events->create($this->agent, [
+            'type' => 'competition', 'title' => 'Compétition du '.$day, 'region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé',
+            'starts_on' => $day, 'ends_on' => $day, 'entry_deadline' => $day, 'categories' => [$this->weight->id], 'competition_level_id' => $level ? $this->level($level)->id : null,
+        ]));
+    }
+
+    /** @return list<Athlete> */
+    private function athletes(int $count): array
+    {
+        return array_map(fn (): Athlete => Athlete::factory()->for(Club::factory())->create(['sex' => 'M', 'birth_date' => '2000-01-01']), range(1, $count));
+    }
+
+    /** Joue toute la catégorie : le premier de la liste gagne toujours. @param list<Athlete> $athletes */
+    private function play(Event $event, array $athletes, bool $finish = true): void
+    {
+        $category = $event->categories()->sole();
+        $order = [];
+
+        foreach ($athletes as $index => $athlete) {
+            $entry = (new Entry)->forceFill([
+                'event_id' => $event->id, 'event_category_id' => $category->id, 'club_id' => $athlete->club_id, 'athlete_id' => $athlete->id,
+                'function' => 'athlete', 'status' => EntryStatus::Validated, 'video_consented_at' => now(),
+            ]);
+            $entry->save();
+            $order[$entry->id] = $index;
+            (new WeighIn)->forceFill(['entry_id' => $entry->id, 'event_category_id' => $category->id, 'weighed_by_id' => $this->agent->id, 'weight_kg' => 72, 'decision' => 'compliant'])->save();
+        }
+
+        $draws = app(DrawService::class);
+        $draw = $draws->publish($this->agent, $draws->generate($this->agent, $event, $category->id));
+
+        while ($contest = Contest::where(['draw_id' => $draw->id, 'state' => 'pending'])->whereNotNull('white_entry_id')->whereNotNull('blue_entry_id')->orderBy('number')->first()) {
+            $winner = $order[$contest->white_entry_id] < $order[$contest->blue_entry_id] ? $contest->white_entry_id : $contest->blue_entry_id;
+            $contest->forceFill(['state' => 'finished', 'winner_entry_id' => $winner, 'win_reason' => 'ippon', 'called_at' => now(), 'finished_at' => now()])->save();
+            app(ProgressService::class)->advance($draw->id);
+
+            if (! $finish) {
+                return;
+            }
+        }
+    }
+
+    /** @return array<string, array{int, int}> athlète => rang et points */
+    private function scores(): array
+    {
+        return $this->ranking->table($this->weight->id)->mapWithKeys(fn (array $row): array => [$row['athlete']->id => [$row['rank'], $row['points']]])->all();
+    }
+
+    public function test_points_add_up_by_level_and_place(): void
+    {
+        [$a, $b, $c, $d] = $this->athletes(4);
+        $this->play($this->competition('Championnat national'), [$a, $b, $c, $d]);
+        // Une poule de quatre donne deux troisièmes, à égalité.
+        $this->assertSame([$a->id => [1, 100], $b->id => [2, 70]], array_slice($this->scores(), 0, 2));
+        $this->assertSame([[3, 50], [3, 50]], [$this->scores()[$c->id], $this->scores()[$d->id]]);
+
+        $this->travelTo('2027-04-10 12:00');
+        $this->play($this->competition('Compétition régionale', '2027-04-10'), [$b, $a]);
+        $this->assertSame([[1, 135], [2, 120]], [$this->scores()[$a->id], $this->scores()[$b->id]]);
+        // Sans niveau, aucun point.
+        $this->play($this->competition(null, '2027-04-10'), [$d, $c]);
+        $this->assertSame([3, 50], $this->scores()[$d->id]);
+
+        $this->get('/classement')->assertOk()->assertSeeInOrder([$a->full_name, $b->full_name])->assertSee('+100')->assertSee('135');
+        $this->get("/judokas/{$b->id}")->assertOk()->assertSee('N° 2')->assertSee('120 points');
+        $this->getJson("/api/v1/rankings?categorie={$this->weight->id}")->assertOk()->assertJsonPath('data.athletes.0.points', 135)->assertJsonPath('data.athletes.0.athlete.id', $a->id)->assertJsonPath('data.athletes.0.medals', ['gold' => 1, 'silver' => 1, 'bronze' => 0]);
+        $this->getJson('/api/v1/rankings?categorie=inconnue')->assertNotFound();
+    }
+
+    public function test_points_expire_after_their_validity(): void
+    {
+        [$a, $b] = $this->athletes(2);
+        $this->play($this->competition('Championnat national'), [$a, $b]);
+        $this->travelTo('2028-03-01 12:00');
+        $this->assertCount(2, $this->scores());
+        $this->travelTo('2028-03-02 12:00');
+        $this->assertSame([], $this->scores());
+    }
+
+    public function test_unfinished_cancelled_or_uncontested_categories_give_nothing(): void
+    {
+        [$a, $b, $c] = $this->athletes(3);
+        $running = $this->competition('Championnat national');
+        $this->play($running, [$a, $b, $c], finish: false);
+        $this->assertSame([], $this->scores());
+        $this->play($this->competition('Championnat national'), [$a]);
+        $this->assertSame([], $this->scores());
+        $cancelled = $this->competition('Championnat national');
+        $this->play($cancelled, [$a, $b]);
+        $this->assertCount(2, $this->scores());
+        app(EventService::class)->cancel($this->agent, $cancelled, 'Motif');
+        $this->assertSame([], $this->scores());
+        $this->get('/classement')->assertOk()->assertSee('Aucun athlète n’a encore de points');
+    }
+
+    public function test_the_administrator_changes_the_points_and_the_ranking_follows(): void
+    {
+        [$a, $b] = $this->athletes(2);
+        $this->play($this->competition('Championnat national'), [$a, $b]);
+
+        Livewire::actingAs($this->admin)->test(Settings::class, ['section' => 'points-classement'])->assertSee('Points du classement')->assertSet('rows.0.points_1', 100)
+            ->set('rows.0.points_1', 200)->set('rows.0.points_2', 120)->call('saveRows')->assertHasNoErrors()
+            ->call('addRow')->set('rows.3', ['id' => null, 'name' => 'Coupe du Cameroun', 'points_1' => 80, 'points_2' => 60, 'points_3' => 40, 'points_5' => 20, 'points_7' => 10, 'valid_months' => 24, 'active' => true])->call('saveRows')->assertHasNoErrors()
+            ->set('rows.0.points_3', 150)->call('saveRows')->assertHasErrors('rows.0.points_3')->assertSee('Une moins bonne place ne peut pas donner plus de points.');
+
+        $this->assertSame([[1, 200], [2, 120]], array_values($this->scores()));
+        $this->assertSame(24, $this->level('Coupe du Cameroun')->valid_months);
+        $this->assertSame(2, AuditLog::where('action', 'parametres.modification')->count());
+        $president = User::factory()->role(Role::President)->create();
+        $this->assertThrows(fn () => app(SettingsService::class)->saveEntries($president, ReferenceList::CompetitionLevels, []), AuthorizationException::class);
+    }
+
+    public function test_the_administrator_corrects_the_level_of_a_finished_competition(): void
+    {
+        [$a, $b] = $this->athletes(2);
+        $event = $this->competition(null);
+        $this->play($event, [$a, $b]);
+        $this->travelTo('2027-03-10 12:00');
+        $this->assertSame([], $this->scores());
+        $level = $this->level('Autre tournoi');
+
+        Livewire::actingAs($this->admin)->test(Settings::class, ['section' => 'points-classement'])->assertSee($event->title)
+            ->set("levels.{$event->id}", $level->id)->call('saveLevels')->assertHasNoErrors();
+        $this->assertSame([[1, 30], [2, 21]], array_values($this->scores()));
+        $this->assertSame(['avant' => null, 'apres' => 'Autre tournoi'], AuditLog::where('action', 'evenement.niveau')->sole()->details);
+        $this->assertThrows(fn () => $this->ranking->assignLevels($this->agent, [$event->id => null]), AuthorizationException::class);
+
+        $other = $this->level('Championnat national');
+        $other->update(['active' => false]);
+        $this->assertThrows(fn () => $this->ranking->assignLevels($this->admin, [$event->id => $other->id]), ValidationException::class);
+        $this->ranking->assignLevels($this->admin, [$event->id => '']);
+        $this->assertSame([], $this->scores());
+    }
+
+    public function test_the_level_is_chosen_in_the_competition_form_only(): void
+    {
+        $level = $this->level('Championnat national');
+        $form = ['title' => 'Coupe', 'region_id' => Region::first()->id, 'city' => 'Douala', 'starts_on' => '2027-05-01', 'ends_on' => '2027-05-01', 'entry_deadline' => '2027-04-20', 'categories' => [$this->weight->id], 'competition_level_id' => $level->id];
+        Livewire::actingAs($this->agent)->test(EventForm::class)->assertSee('100 points au premier')->set($form)->call('submit')->assertHasNoErrors();
+        $event = Event::sole();
+        $this->assertSame($level->id, $event->competition_level_id);
+        Livewire::actingAs($this->agent)->test(EventForm::class, ['event' => $event])->assertSet('competition_level_id', $level->id);
+        $this->assertNull(app(EventService::class)->update($this->agent, $event, ['type' => 'seminar'])->competition_level_id);
+    }
+}

@@ -19,6 +19,8 @@ class ReferenceDataSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(CompetitionLevelSeeder::class);
+
         $regions = [
             'ADA' => 'Adamaoua', 'CEN' => 'Centre', 'EST' => 'Est', 'EXN' => 'Extrême-Nord', 'LIT' => 'Littoral',
             'NOR' => 'Nord', 'NOU' => 'Nord-Ouest', 'OUE' => 'Ouest', 'SUD' => 'Sud', 'SOU' => 'Sud-Ouest',

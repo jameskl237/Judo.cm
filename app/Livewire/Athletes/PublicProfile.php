@@ -5,6 +5,7 @@ namespace App\Livewire\Athletes;
 use App\Models\Athlete;
 use App\Services\Athletes\AthleteService;
 use App\Services\Competition\AthleteHistoryService;
+use App\Services\Competition\RankingService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -23,7 +24,7 @@ class PublicProfile extends Component
         $this->athleteId = $athlete->id;
     }
 
-    public function render(AthleteService $service, AthleteHistoryService $history): View
+    public function render(AthleteService $service, AthleteHistoryService $history, RankingService $ranking): View
     {
         $athlete = Athlete::with(['club.region', 'grade', 'weightCategory'])->findOrFail($this->athleteId);
 
@@ -31,7 +32,7 @@ class PublicProfile extends Component
 
         return view('athletes.public-profile', [
             'athlete' => $athlete, 'ageCategory' => $service->ageCategory($athlete),
-            'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete),
+            'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete), 'rankings' => $ranking->of($athlete),
         ])
             ->title($athlete->full_name);
     }

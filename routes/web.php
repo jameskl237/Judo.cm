@@ -34,6 +34,7 @@ Route::middleware('throttle:60,1')->group(function () {
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/classement', Competition\Rankings::class)->name('rankings');
     Route::get('/recherche', Search::class)->name('search');
     Route::get('/calendrier', Events\Calendar::class)->name('calendar');
     Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');

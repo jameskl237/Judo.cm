@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 /** Événements de la fédération (EVT-01, EVT-02) : brouillon, publication, annulation. */
 class EventService
 {
-    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description'];
+    private const FIELDS = ['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description', 'competition_level_id'];
 
     public function __construct(
         private AccessService $access,
@@ -121,6 +121,10 @@ class EventService
             throw ValidationException::withMessages(['type' => __('Le type d\'un événement publié ne change plus.')]);
         }
 
+        if ($data['type'] !== EventType::Competition->value) {
+            $data['competition_level_id'] = null;
+        }
+
         $isNew = ! $event->exists;
         $event->fill(collect($data)->only(self::FIELDS)->all());
         $changed = array_keys($event->getDirty());
@@ -209,6 +213,8 @@ class EventService
             // Vide : gratuit.
             'entry_fee' => ['nullable', 'integer', 'between:100,1000000'],
             'description' => ['nullable', 'string', 'max:2000'],
+            // Vide : aucun point au classement national.
+            'competition_level_id' => ['nullable', 'string', $orKept('competition_levels', $event->competition_level_id)],
             'categories' => $competition ? ['required', 'array', 'max:200'] : ['array'],
             'categories.*' => ['string', 'distinct', Rule::exists('weight_categories', 'id')
                 ->where(fn ($query) => $query->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $kept)))],

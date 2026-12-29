@@ -28,6 +28,8 @@ class EventResource extends JsonResource
             'accepts_entries' => $this->resource->acceptsEntries(),
             'min_grade' => $this->minGrade?->only(['id', 'name']),
             'description' => $this->description,
+            // Niveau au classement national ; null : aucun point.
+            'competition_level' => $this->competitionLevel?->only(['id', 'name']),
             'status' => $this->status->value,
             'cancellation_reason' => $this->cancellation_reason,
             'categories' => $this->categories->map(fn (EventCategory $category): array => [

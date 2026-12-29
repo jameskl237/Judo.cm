@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 // Le statut et les publications ne passent que par les services Events.
-#[Fillable(['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description'])]
+#[Fillable(['type', 'title', 'region_id', 'city', 'venue', 'starts_on', 'ends_on', 'entry_deadline', 'min_grade_id', 'entry_fee', 'description', 'competition_level_id'])]
 class Event extends Model
 {
     use HasUlids;
@@ -74,6 +74,12 @@ class Event extends Model
     public static function today(): string
     {
         return now('Africa/Douala')->toDateString();
+    }
+
+    /** Ses points au classement national ; sans niveau, elle n'en donne aucun. @return BelongsTo<CompetitionLevel, $this> */
+    public function competitionLevel(): BelongsTo
+    {
+        return $this->belongsTo(CompetitionLevel::class);
     }
 
     public function isOver(): bool

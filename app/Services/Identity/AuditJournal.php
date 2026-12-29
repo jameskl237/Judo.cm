@@ -43,7 +43,7 @@ class AuditJournal
         'transfert.demande' => 'Transfert demandé', 'transfert.accord_club' => 'Transfert accepté par le club d\'arrivée', 'transfert.refus_club' => 'Transfert refusé par le club d\'arrivée',
         'transfert.validation' => 'Transfert validé', 'transfert.refus' => 'Transfert refusé',
         'evenement.creation' => 'Événement créé', 'evenement.modification' => 'Événement modifié', 'evenement.publication' => 'Événement publié',
-        'evenement.surclassement' => 'Surclassement : décision du président', 'evenement.annulation' => 'Événement annulé', 'evenement.liste_publiee' => 'Liste des engagés publiée',
+        'evenement.surclassement' => 'Surclassement : décision du président', 'evenement.annulation' => 'Événement annulé', 'evenement.niveau' => 'Niveau de la compétition modifié', 'evenement.liste_publiee' => 'Liste des engagés publiée',
         'evenement.rappel_limite' => 'Rappel avant la date limite', 'evenement.rappel_jour' => 'Rappel du jour de l\'événement',
         'engagement.demande' => 'Engagement demandé', 'engagement.validation' => 'Engagement validé', 'engagement.refus' => 'Engagement refusé', 'engagement.retrait' => 'Engagement retiré',
         'engagement.paye' => 'Engagement payé', 'engagement.paiement_a_rembourser' => 'Frais d\'engagement à rembourser',

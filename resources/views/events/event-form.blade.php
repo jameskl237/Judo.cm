@@ -7,6 +7,12 @@
             <x-select name="type" :label="__('Type')" wire:model.live="type" :disabled="(bool) $event?->published_at">
                 @foreach ($types as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
             </x-select>
+            @if ($type === 'competition')
+                <x-select name="competition_level_id" :label="__('Niveau (classement national)')">
+                    <option value="">{{ __('Aucun point') }}</option>
+                    @foreach ($levels as $option) <option value="{{ $option->id }}">{{ __($option->name) }} · {{ __(':points points au premier', ['points' => $option->points_1]) }}</option> @endforeach
+                </x-select>
+            @endif
             <x-field name="title" :label="__('Nom de l’événement')" maxlength="150" required />
             <x-select name="region_id" :label="__('Région')" required>
                 <option value="">{{ __('Choisir…') }}</option>

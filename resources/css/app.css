@@ -45,7 +45,7 @@
     .filters-fold:not(.filters-open) > select { @apply max-sm:hidden; }
 
     /* Tableaux : une fiche par ligne quand la place manque. On mesure la place du tableau, pas celle de l'écran. */
-    .table-box { @apply @container overflow-x-auto; }
+    .table-box { @apply @container relative overflow-x-auto; }
     .table-list, .table-form { @apply w-full text-left; }
     .table-list th, .table-list td { @apply px-2 py-3 first:pl-3 last:pr-3 sm:px-3; }
     .table-list .cell-main { @apply min-w-52; }
