@@ -6,6 +6,7 @@ use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LicenceCardController;
+use App\Http\Controllers\ResultsPrintController;
 use App\Livewire\Athletes;
 use App\Livewire\Competition;
 use App\Livewire\Events;
@@ -40,6 +41,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier/{event}/tirages/impression', [DrawPrintController::class, 'public'])->name('calendar.draws.print');
     Route::get('/calendrier/{event}/passage', Competition\RunningOrder::class)->name('calendar.order');
     Route::get('/calendrier/{event}/resultats', Competition\Results::class)->name('calendar.results');
+    Route::get('/calendrier/{event}/resultats/impression', [ResultsPrintController::class, 'public'])->name('calendar.results.print');
     Route::get('/ecrans/{event}/appel', Competition\CallScreen::class)->name('screens.call');
 });
 
@@ -119,6 +121,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
     Route::get('/evenements/{event}/tirages', Competition\Draws::class)->middleware('can:manage-draws')->name('events.draws');
     Route::get('/evenements/{event}/tirages/impression', [DrawPrintController::class, 'federation'])->middleware('can:manage-draws')->name('events.draws.print');
+    Route::get('/evenements/{event}/resultats/impression', [ResultsPrintController::class, 'federation'])->middleware('can:manage-draws')->name('events.results.print');
     Route::middleware('can:manage-entries')->group(function () {
         Route::get('/evenements', Events\Events::class)->name('events');
         Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');

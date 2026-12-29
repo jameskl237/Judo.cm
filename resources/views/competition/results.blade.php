@@ -4,6 +4,7 @@
     <a href="{{ route('calendar.show', $event) }}" class="link">← {{ $event->title }}</a>
     <x-page-header :title="__('Résultats')" :subtitle="$event->title.' · '.$event->dates">
         @if ($categories->isNotEmpty()) <a href="{{ route('calendar.draws', $event) }}" class="btn btn-light"><x-icon name="grid" />{{ __('Tirages') }}</a> @endif
+        @if ($started && $categories->contains('complete', true)) <a href="{{ route('calendar.results.print', $event) }}" target="_blank" class="btn btn-light"><x-icon name="download" />{{ __('Palmarès officiel (PDF)') }}</a> @endif
     </x-page-header>
     @if (! $started)
         <p class="card text-muted">{{ __('Aucun combat n’a encore été appelé. Les résultats s’afficheront ici en direct.') }}</p>
@@ -42,6 +43,7 @@
                         @if ($places) <x-podium :$places class="mt-2" /> @endif
                         @unless ($complete) <p class="mt-2 text-sm text-muted">{{ __('Combats terminés : :done sur :total', ['done' => $done, 'total' => $total]) }}</p> @endunless
                         <a href="{{ route('calendar.draws', ['event' => $event, 'categorie' => $draw->event_category_id]) }}" class="link mt-3 inline-block text-sm" aria-label="{{ __('Voir le tableau, :category', ['category' => $draw->category->label]) }}">{{ __('Voir le tableau') }}</a>
+                        @if ($complete) <a href="{{ route('calendar.results.print', ['event' => $event, 'categories' => [$draw->event_category_id]]) }}" target="_blank" class="link mt-3 ml-4 inline-block text-sm" aria-label="{{ __('Imprimer les résultats, :category', ['category' => $draw->category->label]) }}">{{ __('Imprimer les résultats') }}</a> @endif
                     </article>
                 @endforeach
             </div>

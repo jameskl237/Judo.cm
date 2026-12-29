@@ -134,7 +134,7 @@ class ResultsService
         return collect($places)->sortBy('place')->values()->all();
     }
 
-    /** Une poule ne se classe qu'une fois tous ses combats validés ; elle donne deux médailles de bronze. @return list<Place> */
+    /** Une poule ne se classe qu'une fois tous ses combats validés, avec les places d'un tableau : 1, 2, 3, 3, 5, 5, 7, 7, puis 9. @return list<Place> */
     private function poolPlaces(Draw $draw): array
     {
         if ($draw->contests->contains(fn (Contest $contest): bool => $contest->state !== ContestState::Finished)) {
@@ -150,7 +150,7 @@ class ResultsService
 
         $ranked = $this->progress->rank($draw->contests);
 
-        return array_map(fn (string $id, int $rank): array => ['place' => $rank === 3 ? 3 : $rank + 1, 'entry' => $entries[$id]], $ranked, array_keys($ranked));
+        return array_map(fn (string $id, int $rank): array => ['place' => ResultsSheet::PLACES[$rank] ?? 9, 'entry' => $entries[$id]], $ranked, array_keys($ranked));
     }
 
     /** @return Builder<Contest> */

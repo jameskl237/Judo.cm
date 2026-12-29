@@ -5,6 +5,7 @@ namespace Tests\Feature\Competition;
 use App\Enums\EntryStatus;
 use App\Enums\Role;
 use App\Events\ResultsPublished;
+use App\Livewire\Competition\Contests;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Contest;
@@ -19,12 +20,15 @@ use App\Models\WeightCategory;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\ResultsService;
+use App\Services\Competition\ResultsSheet;
 use App\Services\Competition\ScheduleService;
 use App\Services\Events\EventService;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Event as Events;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Résultats en direct et podiums (CMP-20). */
@@ -256,5 +260,60 @@ class ResultsTest extends TestCase
 
         app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
         $this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertOk()->assertJsonPath('data', ['live' => [], 'latest' => [], 'categories' => []]);
+    }
+
+    public function test_the_official_results_are_printed_with_the_letterhead(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->draw(81, 1);
+        $this->draw(90, 4);
+        $public = "/calendrier/{$this->event->id}/resultats/impression";
+        $federal = "/evenements/{$this->event->id}/resultats/impression";
+        $this->start();
+        // Seule la catégorie sans combat est terminée : les autres ne sortent que pour la fédération, marquées provisoires.
+        $this->get($public)->assertOk()->assertSee('−81 kg')->assertDontSee('−73 kg')->assertDontSee('PROVISOIRE');
+        $this->actingAs($this->agent)->get($federal)->assertOk()->assertSee('−73 kg')->assertSee('PROVISOIRE')->assertSee('Palmarès provisoire');
+        $this->actingAs($this->staff)->get($federal)->assertForbidden();
+        $this->finish();
+        auth()->logout();
+
+        $final = $this->contest(11);
+        $name = mb_strtoupper($final->white->athlete->last_name).', '.$final->white->athlete->first_name;
+        $page = $this->get($public)->assertOk()->assertSee('Fédération Camerounaise de Judo')->assertSee('Cameroon Judo Federation')->assertSee('images/federation/logo.png')
+            ->assertSee('Palmarès officiel')->assertSeeInOrder(['Hommes', 'Seniors · Résultats finals', '−73 kg', $name, '−81 kg', '−90 kg'])->assertDontSee('PROVISOIRE');
+        $page->assertSee('Classement des régions')->assertSee('Délégations engagées')->assertSee('Page 1/2')->assertSee('Page 2/2');
+        $this->get("$public?delegations=clubs")->assertOk()->assertSee('Classement des clubs')->assertSee($final->white->club->name);
+        $this->get("$public?categories[]={$this->category(90)}")->assertOk()->assertSee('−90 kg')->assertDontSee('−73 kg');
+        $this->get("$public?categories[]=inconnue")->assertNotFound();
+        $this->get("/calendrier/{$this->event->id}/resultats")->assertSee($public)->assertSee('Imprimer les résultats');
+        Livewire::actingAs($this->agent)->test(Contests::class, ['event' => $this->event])->assertSee('Palmarès (PDF)');
+        app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
+        $this->get($public)->assertNotFound();
+    }
+
+    public function test_the_delegations_are_ranked_by_medals(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->draw(90, 5);
+        $this->start();
+        $this->finish();
+        $standings = app(ResultsService::class)->categories($this->event);
+        $table = app(ResultsSheet::class)->delegations($standings, clubs: true);
+        $rows = $table['pages'][0];
+
+        $this->assertSame([4, 4, 4], [$table['entered'], $table['placed'], count($rows)]);
+        // Deux catégories : or, argent, deux bronzes ; puis 5, 5, 7, 7 dans l'une et 5 dans l'autre.
+        $this->assertSame([1 => 2, 2 => 2, 3 => 4, 5 => 3, 7 => 2], collect([1, 2, 3, 5, 7])->mapWithKeys(fn (int $place): array => [$place => array_sum(array_column(array_column($rows, 'counts'), $place))])->all());
+        $sorted = $rows;
+        usort($sorted, fn (array $a, array $b): int => array_values($b['counts']) <=> array_values($a['counts']));
+        $this->assertSame(array_column($sorted, 'counts'), array_column($rows, 'counts'));
+        $this->assertSame(1, $rows[0]['rank']);
+
+        $cards = app(ResultsSheet::class)->pages($standings, clubs: false)[0]['cards'];
+        $this->assertSame([1, 2, 3, 3, 5, 5, 7, 7], array_column($cards[1]['rows'], 'place'));
+        // Cinq athlètes : les trois dernières lignes restent vides.
+        $this->assertSame([5, ''], [count(array_filter(array_column($cards[1]['rows'], 'name'))), $cards[1]['rows'][5]['name']]);
     }
 }
