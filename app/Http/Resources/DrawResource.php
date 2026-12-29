@@ -36,7 +36,7 @@ class DrawResource extends JsonResource
             'contests' => $this->contests->map(fn (Contest $contest): array => [
                 'id' => $contest->id, 'number' => $contest->number, 'phase' => $contest->phase->value, 'pool' => $contest->pool, 'round' => $contest->round,
                 'position' => $contest->position, 'label' => $contest->label(), 'state' => $contest->state->value,
-                'white' => $side($contest->white, $contest->white_from), 'blue' => $side($contest->blue, $contest->blue_from),
+                'white' => $side($contest->white, $contest->white_from), 'blue' => $side($contest->blue, $contest->blue_from), 'tatami' => $contest->tatami, ...$contest->outcome(),
             ]),
         ];
     }

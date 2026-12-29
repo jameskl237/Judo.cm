@@ -1,4 +1,5 @@
 import './desk';
+import './live';
 import './scoreboard';
 
 /**

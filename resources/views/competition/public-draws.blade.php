@@ -1,6 +1,9 @@
 <div class="space-y-6" wire:poll.15s>
+    @assets @vite('resources/js/app.js') @endassets
     <a href="{{ route('calendar.show', $event) }}" class="link">← {{ $event->title }}</a>
-    <x-page-header :title="__('Tirages')" :subtitle="$event->title.' · '.$event->dates" />
+    <x-page-header :title="__('Tirages')" :subtitle="$event->title.' · '.$event->dates">
+        @if ($hasResults) <a href="{{ route('calendar.results', $event) }}" class="btn btn-light"><x-icon name="medal" />{{ __('Résultats') }}</a> @endif
+    </x-page-header>
     @if ($published->count() > 1 || ($published->isNotEmpty() && ! $draw))
         <select wire:model.live="category" aria-label="{{ __('Choisir une catégorie') }}" class="input sm:w-auto">
             @unless ($draw) <option value="{{ $category }}">{{ __('Choisir une catégorie') }}</option> @endunless

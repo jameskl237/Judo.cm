@@ -1,0 +1,260 @@
+<?php
+
+namespace Tests\Feature\Competition;
+
+use App\Enums\EntryStatus;
+use App\Enums\Role;
+use App\Events\ResultsPublished;
+use App\Models\Athlete;
+use App\Models\Club;
+use App\Models\Contest;
+use App\Models\ContestAction;
+use App\Models\Draw;
+use App\Models\Entry;
+use App\Models\Event;
+use App\Models\Region;
+use App\Models\User;
+use App\Models\WeighIn;
+use App\Models\WeightCategory;
+use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
+use App\Services\Competition\DrawService;
+use App\Services\Competition\ScheduleService;
+use App\Services\Events\EventService;
+use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Event as Events;
+use Tests\TestCase;
+
+/** Résultats en direct et podiums (CMP-20). */
+class ResultsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private DrawService $draws;
+
+    private DeskService $desk;
+
+    private CallService $calls;
+
+    private ScheduleService $schedule;
+
+    private User $agent;
+
+    private User $staff;
+
+    private Event $event;
+
+    /** @var Collection<int, Club> */
+    private Collection $clubs;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        $this->travelTo('2027-03-01 12:00');
+        $this->seed(ReferenceDataSeeder::class);
+        $this->calls = app(CallService::class);
+        [$this->draws, $this->schedule, $this->desk] = [app(DrawService::class), app(ScheduleService::class), app(DeskService::class)];
+        $this->agent = User::factory()->role(Role::FederationAgent)->create();
+        $this->staff = User::factory()->role(Role::TechnicalStaff)->create();
+        $this->clubs = Club::factory()->count(4)->create();
+        $events = app(EventService::class);
+        $this->event = $events->publish($this->agent, $events->create($this->agent, [
+            'type' => 'competition', 'title' => 'Championnat national', 'region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé',
+            'starts_on' => '2027-03-14', 'ends_on' => '2027-03-15', 'entry_deadline' => '2027-03-05',
+            'categories' => WeightCategory::where('sex', 'M')->whereIn('limit_kg', [73, 81, 90])->whereRelation('ageCategory', 'name', 'Seniors')->pluck('id')->all(),
+        ]));
+        $this->staff->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $this->event->id]);
+        $this->travelTo('2027-03-13 09:00');
+    }
+
+    private function category(int $limit): string
+    {
+        return $this->event->categories()->where(['limit_kg' => $limit, 'is_over' => false])->sole()->id;
+    }
+
+    private function draw(int $limit, int $count): Draw
+    {
+        foreach (range(1, $count) as $n) {
+            $club = $this->clubs[$n % 4];
+            $entry = (new Entry)->forceFill([
+                'event_id' => $this->event->id, 'event_category_id' => $this->category($limit), 'club_id' => $club->id, 'function' => 'athlete', 'video_consented_at' => now(), 'status' => EntryStatus::Validated,
+                'athlete_id' => Athlete::factory()->create(['club_id' => $club->id, 'sex' => 'M', 'last_name' => "Judoka$limit", 'first_name' => 'N'.Athlete::count()])->id,
+            ]);
+            $entry->save();
+            (new WeighIn)->forceFill(['entry_id' => $entry->id, 'event_category_id' => $entry->event_category_id, 'weighed_by_id' => $this->agent->id, 'weight_kg' => $limit - 1, 'decision' => 'compliant'])->save();
+        }
+        $draw = $this->draws->generate($this->agent, $this->event, $this->category($limit));
+
+        return $this->draws->publish($this->agent, $draw);
+    }
+
+    /** Le jour J, à 9 h à Douala. */
+    private function start(): void
+    {
+        $this->schedule->plan($this->staff, $this->event);
+        $this->event->refresh();
+        $this->travelTo('2027-03-14 08:00');
+    }
+
+    private function next(int $tatami = 1): Contest
+    {
+        return $this->schedule->contests($this->event)->where('tatami', $tatami)->whereNull('called_at')->orderBy('running_order')->firstOrFail();
+    }
+
+    private function contest(int $number, int $limit = 73): Contest
+    {
+        return $this->schedule->contests($this->event)->where('number', $number)->whereRelation('draw', 'event_category_id', $this->category($limit))->sole();
+    }
+
+    /** @return array<string, mixed> */
+    private function act(Contest $contest, string $action, float $after = 0): array
+    {
+        $this->travel((int) ($after * 1000))->milliseconds();
+        [$type, $side] = [...explode(' ', $action), null];
+
+        return $this->desk->act($this->staff, $contest, ['type' => $type, 'side' => $side], 'cle-'.ContestAction::count());
+    }
+
+    /** Appelle le prochain combat du tatami 1, le termine et le valide. @param list<string> $actions après hajime */
+    private function play(array $actions): Contest
+    {
+        $contest = $this->next();
+        $this->calls->call($this->staff, $contest);
+        $this->act($contest->refresh(), 'hajime');
+        foreach ($actions as $action) {
+            $state = $this->act($contest, $action, 5);
+        }
+        $this->desk->confirm($this->staff, $contest, $state['sequence']);
+
+        return $contest->refresh();
+    }
+
+    /** Joue tous les combats restants : le blanc gagne. */
+    private function finish(): void
+    {
+        while ($this->schedule->contests($this->event)->whereNull('called_at')->exists()) {
+            $this->play(['ippon white']);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function category73(): array
+    {
+        return collect($this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertOk()->json('data.categories'))->firstWhere('id', $this->category(73));
+    }
+
+    public function test_the_podium_appears_place_by_place(): void
+    {
+        Events::fake([ResultsPublished::class]);
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $manager = User::factory()->role(Role::ClubManager)->create();
+        $manager->roleAssignments()->update(['scope_type' => 'club', 'scope_id' => $this->clubs[0]->id]);
+        $page = "/calendrier/{$this->event->id}/resultats";
+        $this->get($page)->assertOk()->assertSee('Aucun combat n’a encore été appelé')->assertDontSee('Podiums');
+        $this->start();
+
+        foreach (range(1, 6) as $n) {
+            $this->play(['ippon white']);
+        }
+        // Les battus des repêchages sont septièmes ; les médailles attendent les derniers combats.
+        $row = $this->category73();
+        $this->assertSame([[7, 7], false, 6, 11], [array_column($row['places'], 'place'), $row['complete'], $row['contests_done'], $row['contests_total']]);
+        $this->get($page)->assertSee('Combats terminés : 6 sur 11')->assertDontSee('Médaille d’or');
+        $this->assertSame(0, $manager->notifications()->count());
+        Events::assertNotDispatched(ResultsPublished::class);
+
+        $this->finish();
+        $row = $this->category73();
+        $this->assertTrue($row['complete']);
+        $this->assertSame([1, 2, 3, 3, 5, 5, 7, 7], array_column($row['places'], 'place'));
+        $this->assertCount(8, array_unique(array_column($row['places'], 'entry_id')));
+        $final = $this->contest(11);
+        $this->assertSame([$final->white_entry_id, $final->blue_entry_id], [$row['places'][0]['entry_id'], $row['places'][1]['entry_id']]);
+        foreach ([9, 10] as $number) {
+            $this->assertContains($this->contest($number)->winner_entry_id, [$row['places'][2]['entry_id'], $row['places'][3]['entry_id']]);
+        }
+        $this->get($page)->assertSee('Médaille d’or')->assertSee('Derniers résultats')->assertSee($final->white->person_name)->assertDontSee('Combats terminés');
+        Events::assertDispatchedTimes(ResultsPublished::class, 1);
+        Events::assertDispatched(ResultsPublished::class, fn (ResultsPublished $event): bool => array_column($event->broadcastWith()['podium'], 'place') === [1, 2, 3, 3] && $event->broadcastOn()->name === "competition.{$this->event->id}");
+        $medals = array_slice($row['places'], 0, 4);
+        $expected = in_array($this->clubs[0]->id, array_column(array_column($medals, 'club'), 'id'), true) ? 1 : 0;
+        $this->assertSame($expected, $manager->notifications()->count());
+    }
+
+    public function test_a_corrected_final_corrects_the_podium(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->start();
+        $this->finish();
+        $final = $this->contest(11);
+        $manager = User::factory()->role(Role::ClubManager)->create();
+        $manager->roleAssignments()->update(['scope_type' => 'club', 'scope_id' => $final->blue->club_id]);
+
+        $state = $this->desk->reopen($this->staff, $final, 'Mauvais combattant', 'r1');
+        $this->assertSame([3, 3, 5, 5, 7, 7], array_column($this->category73()['places'], 'place'));
+        $state = $this->desk->correct($this->staff, $final->refresh(), ['target' => 2, 'decision' => 'ippon', 'side' => 'blue', 'sequence' => $state['sequence']], 'c1');
+        $this->desk->confirm($this->staff, $final, $state['sequence']);
+        $this->assertSame([$final->blue_entry_id, $final->white_entry_id], array_slice(array_column($this->category73()['places'], 'entry_id'), 0, 2));
+        $this->assertSame('Podium corrigé', $manager->notifications()->sole()->data['title']);
+    }
+
+    public function test_a_pool_is_ranked_when_all_its_contests_are_done(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 4);
+        $this->draw(81, 1);
+        $this->start();
+        $this->play(['ippon white']);
+        $this->assertSame([], $this->category73()['places']);
+        $this->finish();
+        $this->assertSame([1, 2, 3, 3], array_column($this->category73()['places'], 'place'));
+        // Seul de sa catégorie : premier sans combattre.
+        $alone = collect($this->getJson("/api/v1/competitions/{$this->event->id}/results")->json('data.categories'))->firstWhere('id', $this->category(81));
+        $this->assertSame([[1], true, 0], [array_column($alone['places'], 'place'), $alone['complete'], $alone['contests_total']]);
+    }
+
+    public function test_two_disqualified_finalists_leave_their_places_empty(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 8);
+        $this->start();
+        while ($this->schedule->contests($this->event)->whereNull('called_at')->count() > 1) {
+            $this->play(['ippon white']);
+        }
+        $this->play(['hansoku_make white', 'hansoku_make blue']);
+        $row = $this->category73();
+        $this->assertSame([true, [3, 3, 5, 5, 7, 7]], [$row['complete'], array_column($row['places'], 'place')]);
+        $this->get("/calendrier/{$this->event->id}/resultats")->assertOk()->assertSee('Aucun vainqueur');
+    }
+
+    public function test_the_public_follows_the_current_contest_live(): void
+    {
+        $this->draw(73, 8);
+        $this->start();
+        $contest = $this->next();
+        $this->get("/calendrier/{$this->event->id}")->assertOk()->assertDontSee('Résultats en direct');
+        $this->calls->call($this->staff, $contest);
+        $this->act($contest->refresh(), 'hajime');
+        $this->act($contest, 'waza_ari blue', 10);
+
+        $this->get("/calendrier/{$this->event->id}")->assertSee('Résultats en direct');
+        $page = $this->get("/calendrier/{$this->event->id}/resultats")->assertOk()->assertSee('En direct')->assertSee($contest->white->person_name)->assertDontSee($this->staff->full_name);
+        $page->assertDontSee('Derniers résultats');
+        $data = $this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertOk()->assertJsonPath('data.live.0.score.blue.waza_ari', 1)->assertJsonPath('data.latest', [])->json('data.live.0');
+        $this->assertSame($contest->id, $data['id']);
+        $this->assertArrayNotHasKey('actions', $data['score']);
+
+        $this->desk->confirm($this->staff, $contest, $this->act($contest, 'ippon white')['sequence']);
+        $this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertJsonPath('data.live', [])->assertJsonPath('data.latest.0.winner', 'white')->assertJsonPath('data.latest.0.win_reason', 'ippon');
+        $played = collect($this->getJson("/api/v1/competitions/{$this->event->id}/draws")->assertOk()->json('data.0.contests'))->firstWhere('id', $contest->id);
+        $this->assertSame(['white', 'ippon', 1], [$played['winner'], $played['win_reason'], $played['tatami']]);
+
+        app(EventService::class)->cancel($this->agent, $this->event->refresh(), 'Salle fermée');
+        $this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertOk()->assertJsonPath('data', ['live' => [], 'latest' => [], 'categories' => []]);
+    }
+}

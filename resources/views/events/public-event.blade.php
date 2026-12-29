@@ -12,7 +12,8 @@
             __('Grade minimum') => ($event->minGrade ? __($event->minGrade->name) : null) ?? __('Aucun'),
             ...($event->categories->isNotEmpty() ? [__('Surclassement et sous-classement') => $event->category_change] : []),
         ]" />
-        @if ($hasDraws) <a href="{{ route('calendar.draws', $event) }}" class="btn btn-primary mt-5"><x-icon name="grid" />{{ __('Voir les tirages') }}</a> @endif
+        @if ($hasResults) <a href="{{ route('calendar.results', $event) }}" class="btn btn-primary mt-5"><x-icon name="medal" />{{ $event->isOver() ? __('Résultats') : __('Résultats en direct') }}</a> @endif
+        @if ($hasDraws) <a href="{{ route('calendar.draws', $event) }}" @class(['btn mt-5', 'btn-primary' => ! $hasResults, 'btn-light' => $hasResults])><x-icon name="grid" />{{ __('Voir les tirages') }}</a> @endif
         @if ($hasOrder) <a href="{{ route('calendar.order', $event) }}" class="btn btn-light mt-5"><x-icon name="clock" />{{ __('Ordre de passage') }}</a> @endif
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>

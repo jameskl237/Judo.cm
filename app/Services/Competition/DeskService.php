@@ -35,6 +35,7 @@ class DeskService
         private ScheduleService $schedule,
         private ProgressService $progress,
         private ContestRulesService $rules,
+        private ResultsService $results,
     ) {}
 
     /**
@@ -137,6 +138,7 @@ class DeskService
             ]);
             $state = $this->describe($contest, $actions);
             ContestUpdated::dispatch('contest.ended', $contest->draw->event_id, $contest, $this->public($state));
+            $this->results->announce($contest, corrected: $this->isReopened($actions));
 
             return $state;
         });

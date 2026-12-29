@@ -77,6 +77,19 @@ class Contest extends Model
         }));
     }
 
+    /** Le résultat validé, pour l'API. @return array<string, mixed> */
+    public function outcome(): array
+    {
+        return [
+            'winner' => match (true) {
+                $this->winner_entry_id === null => null,
+                $this->winner_entry_id === $this->white_entry_id => 'white',
+                default => 'blue',
+            },
+            'win_reason' => $this->win_reason?->value, 'result' => $this->result, 'finished_at' => $this->finished_at?->toIso8601String(),
+        ];
+    }
+
     /** Encore à appeler. Un combat gagné sans adversaire est déjà terminé. */
     public function isWaiting(): bool
     {

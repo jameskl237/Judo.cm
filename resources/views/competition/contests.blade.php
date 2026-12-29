@@ -8,6 +8,7 @@
     <x-page-header :title="__('Combats')" :subtitle="$event->title.' · '.$event->dates">
         <a href="{{ $federal ? route('events.show', $event) : route('designations') }}" class="btn btn-light">{{ $federal ? __('Retour à l’événement') : __('Mes désignations') }}</a>
         @if ($visible) <a href="{{ route('calendar.order', $event) }}" target="_blank" class="btn btn-light">{{ __('Page des coachs') }}</a><a href="{{ route('screens.call', $event) }}" target="_blank" class="btn btn-light">{{ __('Écran d’appel') }}</a> @endif
+        @if ($started) <a href="{{ route('calendar.results', $event) }}" target="_blank" class="btn btn-light">{{ __('Résultats') }}</a> @endif
         @if ($open && $total)
             <button type="button" wire:click="plan" @if ($planned->isNotEmpty()) wire:confirm="{{ $started ? __('Refaire la répartition ? Une journée commencée garde son ordre ; les autres perdent leurs déplacements et leurs arbitres.') : __('Refaire la répartition ? Les déplacements et les arbitres déjà choisis seront perdus.') }}" @endif wire:loading.attr="disabled"
                 @class(['btn', 'btn-primary' => ! $event->contests_planned_at, 'btn-light' => $event->contests_planned_at])>{{ $planned->isEmpty() ? __('Répartir les combats') : __('Refaire la répartition') }}</button>

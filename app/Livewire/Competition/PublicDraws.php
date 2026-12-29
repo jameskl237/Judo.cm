@@ -5,9 +5,11 @@ namespace App\Livewire\Competition;
 use App\Http\Resources\DrawResource;
 use App\Models\Event;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\ResultsService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
@@ -26,7 +28,12 @@ class PublicDraws extends Component
         $this->eventId = $event->id;
     }
 
-    public function render(DrawService $draws): View
+    #[On('echo:competition.{eventId},.contest.called')]
+    #[On('echo:competition.{eventId},.contest.ended')]
+    #[On('echo:competition.{eventId},.contest.reopened')]
+    public function changed(): void {}
+
+    public function render(DrawService $draws, ResultsService $results): View
     {
         $event = Event::public()->findOrFail($this->eventId);
         $published = $draws->public($event)->with('category')->get()->sortBy('category.position');
@@ -35,6 +42,7 @@ class PublicDraws extends Component
 
         return view('competition.public-draws', [
             'event' => $event, 'published' => $published, 'draw' => $draw?->load(DrawResource::RELATIONS), 'shown' => $draw->event_category_id ?? '',
+            'hasResults' => $results->hasStarted($event),
         ])->title(__('Tirages · :title', ['title' => $event->title]));
     }
 }

@@ -132,8 +132,8 @@ class ProgressService
         return [true, $source->winner_entry_id === $source->white_entry_id ? $source->blue_entry_id : $source->white_entry_id];
     }
 
-    /** @param Collection<int, Contest> $pool @return list<string> */
-    private function rank(Collection $pool): array
+    /** Classement d'une poule terminée. @param Collection<int, Contest> $pool @return list<string> engagements, du premier au dernier */
+    public function rank(Collection $pool): array
     {
         $rows = $pool->toBase()->map(fn (Contest $contest): array => [
             'white' => $contest->white_entry_id, 'blue' => $contest->blue_entry_id, 'winner' => $contest->winner_entry_id, 'points' => $this->points($contest), 'ms' => $contest->result['ms'] ?? 0,
