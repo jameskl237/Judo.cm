@@ -6,8 +6,8 @@
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="filters mb-5">
-                <x-search :placeholder="__('Nom du club, ville…')" :label="__('Rechercher un club')" />
+            <x-filters class="mb-5" :active="[$region, $status]">
+                <x-slot:search><x-search :placeholder="__('Nom du club, ville…')" :label="__('Rechercher un club')" /></x-slot:search>
                 <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                     <option value="">{{ __('Toutes les régions') }}</option>
                     @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
@@ -17,9 +17,9 @@
                     <option value="actif">{{ __('Actif') }}</option>
                     <option value="desactive">{{ __('Désactivé') }}</option>
                 </select>
-            </div>
+            </x-filters>
             <div class="table-box">
-                <table class="table-list">
+                <table class="table-list table-tap">
                     <thead class="eyebrow border-b border-line"><tr>
                         <th>{{ __('Club') }}</th><th>{{ __('Région') }}</th><th>{{ __('Responsable') }}</th><th class="text-right">{{ __('Licenciés') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
@@ -29,13 +29,13 @@
                                 <td class="cell-main">
                                     <button type="button" wire:click="select('{{ $club->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                         <x-club-badge :$club />
-                                        <span><span class="block font-bold">{{ $club->name }}</span><span class="block text-sm text-muted">{{ $club->city }}</span></span>
+                                        <span><span class="block font-bold">{{ $club->name }}</span><span class="block text-sm text-muted">{{ $club->city }} · {{ $club->current_licences_count }} {{ $club->current_licences_count > 1 ? __('licenciés') : __('licencié') }}</span></span>
                                     </button>
                                 </td>
                                 <td data-label="{{ __('Région') }}">{{ $club->region->name }}</td>
                                 <td data-label="{{ __('Responsable') }}">{{ $club->manager?->full_name ?? '—' }}<span class="cell-sub text-sm text-muted">{{ $club->manager?->phone }}</span></td>
                                 <td data-label="{{ __('Licenciés') }}" class="text-right font-bold">{{ $club->current_licences_count }}</td>
-                                <td><x-badge :tone="$club->active ? 'green' : 'gray'">{{ $club->active ? __('Actif') : __('Désactivé') }}</x-badge></td>
+                                <td class="cell-keep"><x-badge :tone="$club->active ? 'green' : 'gray'">{{ $club->active ? __('Actif') : __('Désactivé') }}</x-badge></td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun club ne correspond.') }}</td></tr>

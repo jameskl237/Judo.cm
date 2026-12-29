@@ -32,16 +32,17 @@
 }
 
 @layer components {
-    .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl text-center border px-4 py-2.5 text-sm font-semibold transition sm:text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50; }
+    .btn { @apply inline-flex active:scale-[.98] motion-reduce:active:scale-100 items-center justify-center gap-2 rounded-xl text-center border px-4 py-2.5 text-sm font-semibold transition sm:text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50; }
     .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
     .btn-light { @apply border-line bg-white hover:bg-paper; }
     .btn-danger { @apply border-line bg-white text-flag-red hover:bg-red-50; }
     .card { @apply min-w-0 rounded-2xl border border-line bg-white p-4 shadow-xs sm:p-6; }
     .input { @apply w-full rounded-xl border border-line bg-white px-4 py-2.5 focus:border-brand focus:outline-2 focus:outline-brand/30 disabled:bg-paper disabled:text-muted; }
-    .filters { @apply grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] items-center gap-3 sm:flex sm:flex-wrap; }
-    .filters > select { @apply pr-1 pl-3 tracking-tight sm:w-auto sm:px-4 sm:tracking-normal; }
-    /* Un filtre seul sur sa ligne la remplit. */
-    .filters > :not(select):first-child ~ select:last-child:nth-child(even), .filters > select:first-child ~ select:last-child:nth-child(odd) { @apply col-span-full; }
+    select.input { @apply appearance-none truncate bg-size-[1.1rem] bg-position-[right_.8rem_center] bg-no-repeat pr-10; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6963' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    .filters { @apply flex flex-wrap items-center gap-3; }
+    .filters > select { @apply w-full sm:w-auto; }
+    /* Sur téléphone, les listes de choix restent repliées derrière le bouton « Filtres ». */
+    .filters-fold:not(.filters-open) > select { @apply max-sm:hidden; }
 
     /* Tableaux : une fiche par ligne quand la place manque. On mesure la place du tableau, pas celle de l'écran. */
     .table-box { @apply @container overflow-x-auto; }
@@ -49,6 +50,11 @@
     .table-list th, .table-list td { @apply px-2 py-3 first:pl-3 last:pr-3 sm:px-3; }
     .table-list .cell-main { @apply min-w-52; }
     .cell-lead, .cell-sub { @apply block; }
+    /* Une ligne qui ouvre une fiche se touche sur toute sa surface. */
+    .table-tap tbody tr { @apply relative; }
+    .table-tap .cell-main button::after { @apply absolute inset-0 rounded-xl; content: ''; }
+    .table-tap .cell-main button:focus-visible { @apply outline-none after:outline-2 after:outline-brand; }
+    .table-tap .cell-main button[data-loading] { @apply animate-pulse; }
     .table-form th { @apply p-3; }
     .table-form td { @apply p-2 align-top; }
     @container (width < 40rem) {
@@ -58,6 +64,11 @@
         .table-list td { @apply min-w-0 p-0! text-sm; }
         .table-list .cell-main { @apply -order-1 w-full text-base; }
         .table-list td[data-label]::before { @apply font-normal text-muted; content: attr(data-label) ' : '; }
+        /* L'essentiel sur la ligne ; le détail est dans la fiche. */
+        .table-tap tr:has(.cell-main) { @apply flex-nowrap gap-x-3 px-1 py-3 active:bg-paper; }
+        .table-tap .cell-main { @apply w-auto min-w-0 flex-1; }
+        .table-tap .cell-main ~ td:not(.cell-keep) { @apply hidden; }
+        .table-tap .cell-keep { @apply shrink-0; }
         .cell-lead, .cell-sub { @apply inline; }
         .cell-lead::after, .cell-sub:not(:empty)::before { content: ' · '; }
         .table-form tr { @apply grid grid-cols-[repeat(2,minmax(0,1fr))] items-start gap-x-3 gap-y-4 py-5; }
@@ -67,6 +78,19 @@
         .table-form .input { @apply w-full min-w-0!; }
     }
     .row-selected { @apply bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]; }
+    /* Fiche en panneau : elle monte du bas de l'écran quand la liste occupe toute la largeur. */
+    .sheet { @apply max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-40 max-xl:mx-auto max-xl:max-h-[88dvh] max-xl:max-w-2xl max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:rounded-t-3xl max-xl:rounded-b-none max-xl:border-0 max-xl:pt-0 max-xl:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-xl:shadow-2xl max-xl:animate-[sheet-up_.28s_cubic-bezier(.2,.8,.2,1)] motion-reduce:animate-none; }
+    .sheet-backdrop { @apply fixed inset-0 z-30 bg-ink/45 xl:hidden animate-[fade-in_.2s_ease-out] motion-reduce:animate-none; }
+    .strip { @apply overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden; }
     .eyebrow { @apply text-xs font-bold tracking-wider text-muted uppercase; }
     .link { @apply font-semibold text-brand hover:underline; }
+}
+
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+@media (width < 80rem) {
+    /* Une fiche ouverte bloque la page derrière elle, et les messages passent devant. */
+    body:has(.sheet) { overflow: hidden; }
+    body:has(.sheet) .flash { position: fixed; inset: max(.75rem, env(safe-area-inset-top)) 1rem auto; z-index: 50; box-shadow: 0 10px 30px rgb(20 37 30 / .25); }
 }

@@ -6,17 +6,17 @@
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="filters mb-5">
-                <x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète')" />
+            <x-filters class="mb-5" :active="[$region]">
+                <x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète')" /></x-slot:search>
                 @if ($regions)
                     <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>
                         @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
                     </select>
                 @endif
-            </div>
+            </x-filters>
             <div class="table-box">
-                <table class="table-list">
+                <table class="table-list table-tap">
                     <thead class="eyebrow border-b border-line"><tr>
                         <th>{{ __('Athlète') }}</th><th>{{ __('Âge') }}</th><th>{{ __('Poids') }}</th><th>{{ __('Grade') }}</th><th>{{ __('Licence') }}</th>
                     </tr></thead>
@@ -32,7 +32,7 @@
                                 <td data-label="{{ __('Âge') }}">{{ ($ageCategory($athlete)?->name ? __($ageCategory($athlete)?->name) : '—') }}</td>
                                 <td data-label="{{ __('Poids') }}" class="whitespace-nowrap">{{ $athlete->sex === App\Enums\Sex::Male ? __('H') : __('F') }} · {{ $athlete->weightCategory?->label ?? '—' }}</td>
                                 <td data-label="{{ __('Grade') }}" class="whitespace-nowrap">{{ __($athlete->grade->name) }}</td>
-                                <td data-label="{{ __('Licence') }}">@if ($athlete->currentLicence) <x-licence-status :status="$athlete->currentLicence->currentStatus()" /> @else — @endif</td>
+                                <td class="cell-keep">@if ($athlete->currentLicence) <x-licence-status :status="$athlete->currentLicence->currentStatus()" /> @else — @endif</td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun athlète ne correspond.') }}</td></tr>

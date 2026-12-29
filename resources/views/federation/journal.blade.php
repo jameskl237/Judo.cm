@@ -3,8 +3,8 @@
         <button type="button" wire:click="export" wire:loading.attr="disabled" class="btn btn-light"><x-icon name="download" />{{ __('Exporter') }}</button>
     </x-page-header>
     <section class="card">
-        <div class="filters mb-4">
-            <x-search :placeholder="__('Action ou acteur…')" :label="__('Rechercher dans le journal')" />
+        <x-filters class="mb-4" :active="[$type]">
+            <x-slot:search><x-search :placeholder="__('Action ou acteur…')" :label="__('Rechercher dans le journal')" /></x-slot:search>
             <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input">
                 <option value="">{{ __('Tous les types') }}</option>
                 @foreach ($types as $value => $label) <option value="{{ $value }}">{{ $label }}</option> @endforeach
@@ -13,7 +13,7 @@
                 <option value="1">{{ __('24 dernières heures') }}</option><option value="7">{{ __('7 derniers jours') }}</option><option value="30">{{ __('30 derniers jours') }}</option><option value="">{{ __('Tout le journal') }}</option>
             </select>
             <x-badge class="justify-self-start">{{ __('Lecture seule') }}</x-badge>
-        </div>
+        </x-filters>
         <div class="table-box">
             <table class="table-list">
                 <thead class="eyebrow border-b border-line"><tr><th>{{ __('Date') }}</th><th>{{ __('Acteur') }}</th><th>{{ __('Action') }}</th><th>{{ __('Type') }}</th><th>{{ __('Adresse IP') }}</th></tr></thead>

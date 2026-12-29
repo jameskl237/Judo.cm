@@ -9,10 +9,10 @@
     @if (! $open) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('La pesée ouvre à la clôture des engagements, ou la veille de l’événement. Elle ferme à la fin de l’événement.') }}</p> @endif
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_25rem]">
         <section class="card min-w-0">
-            <div class="filters mb-4"><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" />
+            <x-filters class="mb-4" :active="[$category]"><x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" /></x-slot:search>
                 <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input"><option value="">{{ __('Toutes les catégories') }}</option>
                     @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
-                </select></div>
+                </select></x-filters>
             <x-tabs :current="$state" :options="['' => [__('Tous'), $counts['']], 'attente' => [__('À peser'), $counts['attente']], 'faite' => [__('Pesés'), $counts['faite']], 'frais' => [__('Supplément à payer'), $counts['frais']]]" :label="__('Filtrer par état')" />
             @if ($counts['frais']) <p wire:poll.15s class="mb-2 text-sm text-muted">{{ __('« Supplément à payer » disparaît dès que le club a payé.') }}</p> @endif
             <ul class="divide-y divide-line">

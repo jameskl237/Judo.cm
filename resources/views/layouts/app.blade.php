@@ -3,14 +3,14 @@
     $groups = App\Services\Identity\Navigation::for($account);
     $season = app(App\Services\Federation\SettingsService::class)->currentSeason();
     $unread = $account->unreadNotifications()->count();
-    // Barre du bas sur téléphone : deux raccourcis, le reste dans « Plus ».
-    $shortcuts = collect($groups)->flatten(1)->whereNotIn('route', $account->can('manage-licences') ? ['dashboard', 'licences.check'] : ['dashboard'])->take(2);
+    $back = App\Services\Identity\Navigation::back($account);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#007a5e">
     <title>{{ __($title ?? 'Tableau de bord') }} · Judo.cm</title>
     @fonts
     @vite('resources/css/app.css')
@@ -34,7 +34,7 @@
         <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-white px-4 py-3 lg:px-8">
             <a href="{{ route('dashboard') }}" class="lg:hidden" aria-label="{{ __('Judo.cm, tableau de bord') }}"><x-logo class="text-xl!" /></a>
             <p class="hidden min-w-0 items-center gap-2 text-sm text-muted lg:flex">{{ $account->isFederal() ? __('Fédération') : __('Mon espace') }} <x-icon name="chevron" class="size-4!" /> <span class="truncate font-semibold text-ink">{{ __($title ?? 'Tableau de bord') }}</span></p>
-            <div class="ml-auto flex items-center gap-3">
+            <div class="ml-auto flex items-center gap-2 sm:gap-3">
                 @can('manage-athletes')
                     <form action="{{ route('athletes') }}" role="search" class="relative hidden md:block">
                         <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
@@ -56,14 +56,10 @@
                 </form>
             </div>
         </header>
-        <main class="mx-auto max-w-[96rem] px-4 py-6 lg:px-8 lg:py-8">{{ $slot }}</main>
+        <main class="mx-auto max-w-[96rem] px-4 py-5 lg:px-8 lg:py-8">
+            @if ($back) <a href="{{ $back['url'] }}" class="-mt-2 mb-1 -ml-1.5 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-semibold text-brand lg:hidden"><x-icon name="chevron" class="rotate-180" />{{ $back['label'] }}</a> @endif
+            {{ $slot }}</main>
     </div>
-    <nav class="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-line bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden" aria-label="{{ __('Navigation du téléphone') }}">
-        @foreach ([['route' => 'dashboard', 'label' => __('Accueil'), 'icon' => 'home', 'pattern' => 'dashboard'], ...$shortcuts, ['route' => 'menu', 'label' => __('Plus'), 'icon' => 'grid', 'pattern' => 'menu']] as $link)
-            <a href="{{ route($link['route']) }}" @if (request()->routeIs($link['pattern'])) aria-current="page" @endif
-                class="group flex min-w-0 flex-col items-center gap-1 text-xs text-muted aria-[current]:font-bold aria-[current]:text-brand-dark">
-                <span class="rounded-full px-5 py-1 group-aria-[current]:bg-brand-soft"><x-icon :name="$link['icon']" /></span><span class="max-w-full truncate">{{ $link['label'] }}</span></a>
-        @endforeach
-    </nav>
+    <x-bottom-nav />
 </body>
 </html>

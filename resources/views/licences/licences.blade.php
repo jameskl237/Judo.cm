@@ -11,8 +11,8 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Toutes'), $total], ...collect(LicenceStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
-            <div class="filters mb-5">
-                <x-search :placeholder="__('Nom, n° de licence…')" :label="__('Rechercher une licence')" />
+            <x-filters class="mb-5" :active="[$region, $function, $season]">
+                <x-slot:search><x-search :placeholder="__('Nom, n° de licence…')" :label="__('Rechercher une licence')" /></x-slot:search>
                 @if ($regions)
                     <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>
@@ -27,9 +27,9 @@
                     <option value="">{{ __('Toutes les saisons') }}</option>
                     @foreach ($seasons as $option) <option value="{{ $option->id }}">{{ __('Saison :option', ['option' => $option->name]) }}</option> @endforeach
                 </select>
-            </div>
+            </x-filters>
             <div class="table-box">
-                <table class="table-list">
+                <table class="table-list table-tap">
                     <thead class="eyebrow border-b border-line"><tr>
                         <th>{{ __('Titulaire') }}</th><th>{{ __('Type') }}</th><th>{{ __('Paiement') }}</th><th>{{ __('Statut') }}</th><th>{{ __('Demande') }}</th>
                     </tr></thead>
@@ -42,7 +42,7 @@
                                 </button></td>
                                 <td data-label="{{ __('Type') }}">{{ $licence->function->label() }}</td>
                                 <td data-label="{{ __('Paiement') }}">{{ $licence->payment?->status->label() ?? '—' }}<span class="cell-sub text-sm text-muted">{{ $licence->payment?->operator->label() }}</span></td>
-                                <td><x-licence-status :status="$licence->currentStatus()" /></td>
+                                <td class="cell-keep"><x-licence-status :status="$licence->currentStatus()" /></td>
                                 <td data-label="{{ __('Demande') }}">{{ $licence->created_at->format(__('d/m/Y')) }}</td>
                             </tr>
                         @empty

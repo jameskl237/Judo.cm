@@ -3,6 +3,7 @@
         <a href="{{ route('athletes.create') }}" class="btn btn-light"><x-icon name="plus" />{{ __('Nouvel athlète') }}</a>
         <a href="{{ route('licences.create') }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Nouvelle licence') }}</a>
     </x-page-header>
+    <x-guide />
     <div class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <x-stat :label="__('Mes athlètes')" :value="$athletes" icon="users" tone="blue" :href="route('athletes')" />
         <x-stat :label="__('Licences à payer')" :value="$byStatus['requested']" icon="cash" tone="red" :href="route('licences', ['statut' => 'requested'])" />

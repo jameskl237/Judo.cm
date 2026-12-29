@@ -2,7 +2,8 @@
 <html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#007a5e">
     <meta name="referrer" content="no-referrer">
     <title>{{ __($title ?? 'Connexion') }} · Judo.cm</title>
     @fonts

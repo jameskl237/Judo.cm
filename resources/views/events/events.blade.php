@@ -7,14 +7,14 @@
     <section class="card">
         <div class="flex flex-wrap items-start justify-between gap-x-6">
             <x-tabs :current="$period" :options="['' => [__('À venir'), $counts['']], 'passes' => [__('Terminés'), $counts['passes']]]" :label="__('Filtrer par période')" />
-            <div class="filters mb-4 w-full sm:w-auto">
+            <x-filters class="mb-4 w-full sm:w-auto" :active="[$type, $region]">
                 <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input"><option value="">{{ __('Tous les types') }}</option>
                     @foreach ($types as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
                 <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input"><option value="">{{ __('Toutes les régions') }}</option>
                     @foreach ($regions as $option) <option value="{{ $option->id }}">{{ $option->name }}</option> @endforeach
                 </select>
-            </div>
+            </x-filters>
         </div>
         <ul class="divide-y divide-line">
             @forelse ($events as $event)

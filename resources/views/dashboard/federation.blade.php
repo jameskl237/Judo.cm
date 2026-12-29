@@ -12,10 +12,11 @@
     <x-page-header :title="__('Tableau de bord')" :subtitle="$season ? __('Saison :season', ['season' => $season->name]) : __('Aucune saison ouverte')">
         <a href="{{ route('announcements') }}" class="btn btn-primary"><x-icon name="megaphone" />{{ __('Nouvelle annonce') }}</a>
     </x-page-header>
+    <x-guide />
     <div class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
         <x-stat :label="__('Clubs actifs')" :value="$activeClubs" icon="club" :href="route('clubs')">{{ __('+:new_clubs cette saison', ['new_clubs' => $newClubs]) }}</x-stat>
         <x-stat :label="__('Licenciés')" :value="$money($licensed)" icon="users" tone="blue" :href="route('licences', ['statut' => 'validated'])">{{ __('sur :money :choice', ['money' => $money($athletes), 'choice' => $athletes > 1 ? __('athlètes enregistrés') : __('athlète enregistré')]) }}</x-stat>
-        <x-stat :label="__('Licences à valider')" :value="$byStatus['paid']" icon="card" tone="yellow" :href="route('licences', ['statut' => 'paid'])">{{ __(':requested en attente de paiement', ['requested' => $byStatus['requested']]) }}</x-stat>
+        <x-stat :label="__('Licences à valider')" :value="$byStatus['paid']" icon="card" tone="yellow" class="max-xl:order-first" :href="route('licences', ['statut' => 'paid'])">{{ __(':requested en attente de paiement', ['requested' => $byStatus['requested']]) }}</x-stat>
         <x-stat :label="__('Recettes des licences')" :value="$money($revenue)" icon="cash" tone="red" :href="route('payments')">{{ __('FCFA encaissés') }}</x-stat>
     </div>
     <div class="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
@@ -54,7 +55,7 @@
                 </ul>
             </div>
         </section>
-        <section class="card">
+        <section class="card max-xl:order-first">
             <div class="flex items-baseline justify-between gap-3"><h2 class="text-lg font-extrabold">{{ __('À traiter en priorité') }}</h2><a href="{{ route('licences') }}" class="link text-sm">{{ __('Tout voir') }}</a></div>
             <x-licence-queue :licences="$queue" :empty="__('Aucun dossier en attente.')" />
         </section>

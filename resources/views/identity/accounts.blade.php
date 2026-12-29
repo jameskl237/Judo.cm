@@ -5,8 +5,8 @@
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
-            <div class="filters mb-5">
-                <x-search :placeholder="__('Nom, e-mail ou téléphone…')" :label="__('Rechercher un compte')" />
+            <x-filters class="mb-5" :active="[$role, $status]">
+                <x-slot:search><x-search :placeholder="__('Nom, e-mail ou téléphone…')" :label="__('Rechercher un compte')" /></x-slot:search>
                 <select wire:model.live="role" aria-label="{{ __('Filtrer par rôle') }}" class="input">
                     <option value="">{{ __('Tous les rôles') }}</option>
                     @foreach (App\Enums\Role::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
@@ -15,9 +15,9 @@
                     <option value="">{{ __('Tous les statuts') }}</option>
                     @foreach (App\Enums\AccountStatus::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>
-            </div>
+            </x-filters>
             <div class="table-box">
-                <table class="table-list">
+                <table class="table-list table-tap">
                     <thead class="eyebrow border-b border-line"><tr>
                         <th>{{ __('Compte') }}</th><th>{{ __('Rôles') }}</th><th>{{ __('Rattachement · connexion') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
@@ -36,7 +36,7 @@
                                     @endforeach
                                 </div></td>
                                 <td data-label="{{ __('Rattachement') }}" class="text-sm text-muted"><span class="cell-lead text-ink">{{ $user->roleAssignments->map(fn ($a) => $a->club?->name)->filter()->unique()->implode(', ') ?: ($user->isFederal() ? __('Fédération') : '—') }}</span>{{ $user->last_login_at?->diffForHumans() ?? __('Jamais') }}</td>
-                                <td><x-badge :tone="match ($user->status) { App\Enums\AccountStatus::Active => 'green', App\Enums\AccountStatus::Invited => 'yellow', default => 'gray' }">{{ $user->status->label() }}</x-badge></td>
+                                <td class="cell-keep"><x-badge :tone="match ($user->status) { App\Enums\AccountStatus::Active => 'green', App\Enums\AccountStatus::Invited => 'yellow', default => 'gray' }">{{ $user->status->label() }}</x-badge></td>
                             </tr>
                         @empty
                             <tr><td colspan="4" class="p-6 text-center text-muted">{{ __('Aucun compte ne correspond.') }}</td></tr>

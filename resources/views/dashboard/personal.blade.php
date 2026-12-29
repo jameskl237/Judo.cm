@@ -1,5 +1,6 @@
 <div class="space-y-6">
     <x-page-header :title="__('Bonjour :first_name', ['first_name' => $user->first_name])" :subtitle="implode(' · ', array_map(fn ($role) => $role->label(), $user->roles()))" />
+    <x-guide />
     <div class="grid items-start gap-5 xl:grid-cols-2">
         <section class="card">
             <h2 class="mb-2 text-lg font-extrabold">{{ __('Mes licences') }}</h2>

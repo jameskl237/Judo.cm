@@ -8,7 +8,7 @@
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Tous'), $counts->sum()], ...collect(TransferStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
             <div class="table-box">
-                <table class="table-list">
+                <table class="table-list table-tap">
                     <thead class="eyebrow border-b border-line"><tr>
                         <th>{{ __('Athlète') }}</th><th>{{ __('Mouvement') }}</th>@if ($clubIds !== null)<th>{{ __('Sens') }}</th>@endif<th>{{ __('Demandé le') }}</th><th>{{ __('Statut') }}</th>
                     </tr></thead>
@@ -17,14 +17,14 @@
                             <tr wire:key="{{ $transfer->id }}" @class(['row-selected' => $selectedId === $transfer->id])>
                                 <td class="cell-main"><button type="button" wire:click="select('{{ $transfer->id }}')" class="flex items-center gap-3 text-left hover:opacity-75">
                                     <x-avatar :initials="$transfer->athlete->initials" />
-                                    <span><span class="block font-bold">{{ $transfer->athlete->full_name }}</span></span>
+                                    <span><span class="block font-bold">{{ $transfer->athlete->full_name }}</span><span class="block text-sm text-muted sm:hidden">{{ $transfer->fromClub->name }} → {{ $transfer->toClub->name }}</span></span>
                                 </button></td>
                                 <td>{{ $transfer->fromClub->name }} → {{ $transfer->toClub->name }}</td>
                                 @if ($clubIds !== null)
                                     <td data-label="{{ __('Sens') }}">{{ in_array($transfer->to_club_id, $clubIds, true) ? __('Arrivée') : __('Départ') }}</td>
                                 @endif
                                 <td data-label="{{ __('Demandé le') }}">{{ $transfer->created_at->format(__('d/m/Y')) }}</td>
-                                <td><x-transfer-status :status="$transfer->status" /></td>
+                                <td class="cell-keep"><x-transfer-status :status="$transfer->status" /></td>
                             </tr>
                         @empty
                             <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun transfert.') }}</td></tr>
