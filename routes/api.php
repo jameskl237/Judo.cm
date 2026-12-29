@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AthleteController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClubController;
+use App\Http\Controllers\Api\DrawController;
 use App\Http\Controllers\Api\EntryController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\LicenceController;
@@ -36,6 +37,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('athletes/{athlete}', [AthleteController::class, 'show']);
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
+    Route::get('competitions/{event}/draws', [DrawController::class, 'index']);
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {
@@ -58,6 +60,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('entries/{entry}/payment', [EntryController::class, 'pay'])->middleware('throttle:20,1');
     Route::patch('entries/{entry}', [EntryController::class, 'update']);
     Route::delete('entries/{entry}', [EntryController::class, 'destroy']);
+
+    Route::put('competitions/{event}/draw-settings', [DrawController::class, 'configure']);
+    Route::post('competitions/{event}/draws', [DrawController::class, 'store']);
+    Route::post('draws/{draw}/publish', [DrawController::class, 'publish']);
+    Route::post('draws/{draw}/withdraw', [DrawController::class, 'withdraw']);
 
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);

@@ -5,6 +5,7 @@ namespace App\Services\Events;
 use App\Enums\EntryStatus;
 use App\Enums\EventStatus;
 use App\Enums\EventType;
+use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Models\Payment;
@@ -79,8 +80,9 @@ class CategoryChangeService
             WeighIn::whereKey($weighIn->id)->whereNull('paid_at')->update(['paid_at' => now()]);
             $current = $entry->weighIn;
 
-            // Payé deux fois, ou une nouvelle pesée a rendu ces frais inutiles.
-            if ($event->status !== EventStatus::Published || $entry->status !== EntryStatus::AwaitingPayment || $current?->category === null) {
+            // Payé deux fois, rendu inutile par une nouvelle pesée, ou arrivé après le tirage de la nouvelle catégorie.
+            if ($event->status !== EventStatus::Published || $entry->status !== EntryStatus::AwaitingPayment || $current?->category === null
+                || Draw::published()->where('event_category_id', $current->event_category_id)->exists()) {
                 $this->audit->record('pesee.paiement_a_rembourser', null, $entry);
                 $this->notifications->toFederation($this->alert($event, 'Frais à rembourser', "{$entry->person_name} · {$event->title}"));
 

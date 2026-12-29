@@ -12,6 +12,7 @@
             'Grade minimum' => $event->minGrade?->name ?? 'Aucun',
             ...($event->categories->isNotEmpty() ? ['Surclassement et sous-classement' => $event->category_change] : []),
         ]" />
+        @if ($hasDraws) <a href="{{ route('calendar.draws', $event) }}" class="btn btn-primary mt-5"><x-icon name="grid" />Voir les tirages</a> @endif
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>
     @if ($event->categories->isNotEmpty())

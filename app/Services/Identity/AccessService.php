@@ -101,6 +101,12 @@ class AccessService
         return $this->allows($actor, Module::Competition, AccessLevel::Manage, ScopeType::Event, $eventId);
     }
 
+    /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */
+    public function canManageDraws(User $actor): bool
+    {
+        return $this->allows($actor, Module::Competition, AccessLevel::Manage);
+    }
+
     public function hasDesignations(User $actor): bool
     {
         return $actor->isActive() && $actor->roleAssignments->contains(

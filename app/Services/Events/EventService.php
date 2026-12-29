@@ -4,6 +4,7 @@ namespace App\Services\Events;
 
 use App\Enums\EventStatus;
 use App\Enums\EventType;
+use App\Models\Draw;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\User;
@@ -147,6 +148,12 @@ class EventService
 
         if ($busy) {
             throw ValidationException::withMessages(['categories' => "Des athlètes sont engagés en {$busy->label} : cette catégorie reste ouverte."]);
+        }
+
+        $drawn = $removed->first(fn (EventCategory $category): bool => Draw::where('event_category_id', $category->id)->exists());
+
+        if ($drawn) {
+            throw ValidationException::withMessages(['categories' => "Un tirage existe en {$drawn->label} : cette catégorie reste ouverte."]);
         }
 
         // Un engagement retiré garde sa trace, sans la catégorie fermée.

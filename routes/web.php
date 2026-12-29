@@ -4,6 +4,7 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\LicenceCardController;
 use App\Livewire\Athletes;
+use App\Livewire\Competition;
 use App\Livewire\Events;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
@@ -29,6 +30,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/recherche', Search::class)->name('search');
     Route::get('/calendrier', Events\Calendar::class)->name('calendar');
     Route::get('/calendrier/{event}', Events\PublicEvent::class)->name('calendar.show');
+    Route::get('/calendrier/{event}/tirages', Competition\PublicDraws::class)->name('calendar.draws');
 });
 
 // Lien signé, donné au club et à la fédération, qui s'ouvre aussi depuis l'application mobile.
@@ -99,6 +101,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/evenements/{event}/accreditations/impression', [AccreditationController::class, 'print'])->name('events.badges.print');
         Route::get('/evenements/{event}/modifier', Events\EventForm::class)->name('events.edit');
     });
+    Route::get('/evenements/{event}/tirages', Competition\Draws::class)->middleware('can:manage-draws')->name('events.draws');
     Route::middleware('can:manage-entries')->group(function () {
         Route::get('/evenements', Events\Events::class)->name('events');
         Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');

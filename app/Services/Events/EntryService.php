@@ -15,6 +15,7 @@ use App\Models\EventCategory;
 use App\Models\Licence;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use App\Services\Competition\DrawService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -110,6 +111,7 @@ class EntryService
         DB::transaction(function () use ($actor, $entry) {
             $this->assertOpen(Event::lockForUpdate()->findOrFail($entry->event_id));
             $entry = $this->lock($entry, EntryStatus::Unpaid, EntryStatus::Pending, EntryStatus::Validated);
+            $this->assertNotDrawn($entry);
             $entry->forceFill(['status' => EntryStatus::Withdrawn])->save();
             $this->audit->record('engagement.retrait', $actor, $entry);
         });
@@ -166,6 +168,7 @@ class EntryService
             $event = Event::lockForUpdate()->findOrFail($entry->event_id);
             $this->assertRunning($event);
             $entry = $this->lock($entry, EntryStatus::Pending, EntryStatus::Validated);
+            $this->assertNotDrawn($entry);
             $entry->forceFill(['status' => EntryStatus::Withdrawn, 'withdrawal_reason' => $reason, 'decided_at' => now()])->save();
             $this->audit->record('engagement.refus', $actor, $entry);
             $this->notifications->toClub($entry->club_id, $this->alert($event, 'Engagement refusé', "{$entry->person_name} · {$reason}"));
@@ -354,6 +357,14 @@ class EntryService
         }
 
         return $entry;
+    }
+
+    /** Seul un athlète validé peut figurer dans un tirage. */
+    private function assertNotDrawn(Entry $entry): void
+    {
+        if ($entry->status === EntryStatus::Validated) {
+            DrawService::assertNotPublished([$entry->event_category_id], 'entries');
+        }
     }
 
     private function assertOpen(Event $event): void

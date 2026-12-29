@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-events', fn (User $user): bool => app(AccessService::class)->canManageEvents($user));
         Gate::define('designate', fn (User $user): bool => app(AccessService::class)->canDesignate($user));
         Gate::define('decide-category-changes', fn (User $user): bool => app(AccessService::class)->canDecideCategoryChanges($user));
+        Gate::define('manage-draws', fn (User $user): bool => app(AccessService::class)->canManageDraws($user));
         Gate::define('view-designations', fn (User $user): bool => app(AccessService::class)->hasDesignations($user));
         Gate::define('manage-entries', fn (User $user): bool => app(AccessService::class)->eventClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);

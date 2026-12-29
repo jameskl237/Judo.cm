@@ -10,15 +10,19 @@ use App\Enums\Role;
 use App\Enums\TransferStatus;
 use App\Models\Athlete;
 use App\Models\Club;
+use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\Licence;
 use App\Models\Season;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Models\WeighIn;
+use App\Models\WeightCategory;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
+use App\Services\Competition\DrawService;
 use App\Services\Events\AccreditationService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\DesignationService;
@@ -95,6 +99,7 @@ class RightsMatrixTest extends TestCase
         $foreignEntry = $this->entry($event, $foreign);
         $otherEvent = $this->event();
         $badges = app(AccreditationService::class);
+        $draws = app(DrawService::class);
         [$changes, $fees] = [app(CategoryChangeService::class), app(EntryFeeService::class)];
         [$designations, $weighIns] = [app(DesignationService::class), app(WeighInService::class)];
         $designated = $this->users['technical_staff']->roleAssignments()->create(['role' => 'technical_staff', 'scope_type' => 'event', 'scope_id' => $event->id]);
@@ -154,6 +159,11 @@ class RightsMatrixTest extends TestCase
             'Surclassement : payer pour un autre club' => [self::FEDERATION, fn ($u) => $changes->pay($u, $this->weighIn($foreignEntry), [])],
             'EVT-10 peser, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $weighIns->record($u, $entry, [])],
             'EVT-10 peser dans un autre événement' => [self::FEDERATION, fn ($u) => $weighIns->record($u, $this->entry($otherEvent, $athlete), [])],
+            'CMP-01 régler les critères de tirage' => [self::FEDERATION, fn ($u) => $draws->configure($u, $event, [])],
+            'CMP-04 effectuer un tirage' => [self::FEDERATION, fn ($u) => $draws->generate($u, $event, 'x')],
+            'CMP-04 tirer les catégories restantes' => [self::FEDERATION, fn ($u) => $draws->generateMissing($u, $event)],
+            'CMP-04 publier un tirage' => [self::FEDERATION, fn ($u) => $draws->publish($u, $this->draw($event))],
+            'CMP-04 retirer un tirage publié' => [self::FEDERATION, fn ($u) => $draws->withdraw($u, $this->draw($event), 'x')],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];
@@ -179,6 +189,7 @@ class RightsMatrixTest extends TestCase
             '/evenements' => self::WITH_CLUB, "/evenements/{$event->id}" => self::WITH_CLUB, "/evenements/{$event->id}/engager" => self::WITH_CLUB,
             "/evenements/{$event->id}/designations" => self::FEDERATION, "/evenements/{$event->id}/accreditations" => self::FEDERATION, "/evenements/{$event->id}/pesee" => [...self::FEDERATION, 'technical_staff'],
             "/evenements/{$this->event()->id}/pesee" => self::FEDERATION, '/mes-designations' => ['technical_staff'], '/recherche' => array_keys($this->users),
+            "/evenements/{$event->id}/tirages" => self::FEDERATION, "/calendrier/{$event->id}/tirages" => array_keys($this->users),
             '/evenements/nouveau' => self::FEDERATION, "/evenements/{$event->id}/modifier" => self::FEDERATION,
             '/calendrier' => array_keys($this->users), "/calendrier/{$event->id}" => array_keys($this->users),
             '/comptes' => self::FEDERATION, '/comptes/inviter' => self::FEDERATION, '/clubs' => self::FEDERATION, '/clubs/nouveau' => self::FEDERATION,
@@ -219,6 +230,22 @@ class RightsMatrixTest extends TestCase
         $entry->save();
 
         return $entry;
+    }
+
+    private function draw(Event $event): Draw
+    {
+        $weight = WeightCategory::firstOrFail();
+        $category = (new EventCategory)->forceFill([
+            'event_id' => $event->id, 'weight_category_id' => $weight->id, 'age_name' => 'Seniors', 'min_age' => 15, 'sex' => $weight->sex, 'limit_kg' => 73, 'is_over' => false, 'position' => 1,
+        ]);
+        $category->save();
+        $draw = (new Draw)->forceFill([
+            'event_id' => $event->id, 'event_category_id' => $category->id, 'format' => 'pool', 'status' => 'published', 'seed' => 'x',
+            'settings' => [], 'entrants' => [], 'warnings' => [], 'drawn_by_id' => $this->users['president']->id,
+        ]);
+        $draw->save();
+
+        return $draw;
     }
 
     private function weighIn(Entry $entry): WeighIn

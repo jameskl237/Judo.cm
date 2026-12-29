@@ -13,6 +13,7 @@ use App\Models\EventCategory;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Notifications\InAppNotification;
+use App\Services\Competition\DrawService;
 use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use App\Services\Identity\NotificationService;
@@ -66,6 +67,7 @@ class WeighInService
             $entered = $entry->enteredCategory ?? $entry->category;
             $entry->enteredCategory()->associate($entered);
             [$decision, $category] = $this->decide($event, $entry, $weight, (bool) ($data['change'] ?? false), (bool) ($data['refuse'] ?? false));
+            DrawService::assertNotPublished([$entry->event_category_id, $category->id], 'weight');
             $moved = in_array($decision, [WeighInDecision::MovedUp, WeighInDecision::MovedDown], true);
             $fee = $moved && ! $this->hasPaid($entry) ? $event->category_change_fee : null;
             $before = $entry->status;

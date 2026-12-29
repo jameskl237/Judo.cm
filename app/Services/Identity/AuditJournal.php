@@ -6,6 +6,7 @@ use App\Models\Announcement;
 use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\Club;
+use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Models\Licence;
@@ -23,7 +24,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -50,6 +51,7 @@ class AuditJournal
         'designation.ajout' => 'Désignation ajoutée', 'designation.retrait' => 'Désignation retirée',
         'pesee.compliant' => 'Pesée conforme', 'pesee.moved_up' => 'Pesée : surclassement', 'pesee.moved_down' => 'Pesée : sous-classement',
         'pesee.refused' => 'Pesée : refusé, hors catégorie', 'pesee.frais_payes' => 'Frais de surclassement payés', 'pesee.paiement_a_rembourser' => 'Frais de surclassement à rembourser',
+        'tirage.criteres' => 'Critères de tirage modifiés', 'tirage.generation' => 'Tirage effectué', 'tirage.publication' => 'Tirage publié', 'tirage.retrait' => 'Tirage publié retiré',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
         'saison.preparation' => 'Saison préparée', 'saison.modification' => 'Saison modifiée',
@@ -59,7 +61,7 @@ class AuditJournal
     private const SUBJECTS = [
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
         'Event' => [Event::class, []], 'Entry' => [Entry::class, ['athlete', 'user', 'event']],
-        'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
+        'Draw' => [Draw::class, ['event', 'category']], 'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
     ];
 
     public static function label(AuditLog $log): string
@@ -116,6 +118,7 @@ class AuditJournal
             $subject instanceof Licence => trim($subject->holder_name.' · '.$subject->number, ' ·'),
             $subject instanceof Payment => number_format($subject->amount, 0, ',', ' ').' FCFA · '.$subject->operator->label(),
             $subject instanceof Entry => $subject->person_name.' · '.$subject->event->title,
+            $subject instanceof Draw => $subject->category->label.' · '.$subject->event->title,
             $subject instanceof Event => $subject->title,
             $subject instanceof Announcement => $subject->title,
             default => $subject->name,

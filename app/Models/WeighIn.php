@@ -53,11 +53,12 @@ class WeighIn extends Model implements Payable
         return Attribute::get(fn (): string => $this->entry->person_name);
     }
 
-    /** Seule la dernière pesée de l'athlète se paie. */
+    /** Seule la dernière pesée de l'athlète se paie, tant que le tirage de la nouvelle catégorie n'est pas publié. */
     public function awaitsPayment(): bool
     {
         return $this->fee_amount !== null && $this->paid_at === null && $this->entry->status === EntryStatus::AwaitingPayment
-            && $this->entry->weighIn->is($this) && $this->entry->event->status === EventStatus::Published && ! $this->entry->event->isOver();
+            && $this->entry->weighIn->is($this) && $this->entry->event->status === EventStatus::Published && ! $this->entry->event->isOver()
+            && ! Draw::published()->where('event_category_id', $this->event_category_id)->exists();
     }
 
     public function paymentAmount(): int
