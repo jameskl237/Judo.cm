@@ -21,6 +21,7 @@ use App\Models\WeighIn;
 use App\Models\WeightCategory;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ProgressService;
+use App\Services\Competition\ResultsService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
@@ -376,6 +377,36 @@ class DrawTest extends TestCase
             ->assertSeeInOrder(['Winner', $winners[0]->person_name, 'Médaille de bronze', 'Winner', $winners[1]->person_name, 'Médaille de bronze']);
         $names = array_map(fn (Entry $entry): string => mb_strtoupper($entry->athlete->last_name).' '.$entry->athlete->first_name, $winners);
         $this->get("$url/impression")->assertOk()->assertSeeInOrder(['WINNER', $names[0], 'WINNER', $names[1], 'Résultats', '3.', $names[0], '3.', $names[1]]);
+    }
+
+    public function test_the_draw_ends_with_every_final_place(): void
+    {
+        $url = "/calendrier/{$this->event->id}/tirages";
+
+        foreach ([[8, 'elimination', [1, 2, 3, 3, 5, 5, 7, 7]], [5, 'pool', [1, 2, 3, 3, 5]]] as [$count, $format, $places]) {
+            Entry::query()->update(['status' => EntryStatus::Withdrawn]);
+            Draw::query()->delete();
+            $this->athletes($count);
+            $draw = $this->draws->publish($this->agent, $this->draw(input: ['format' => $format]));
+            $this->get($url)->assertOk()->assertDontSee('Classement final');
+
+            // Le plus petit engagement gagne toujours : une poule sans égalité.
+            while ($contest = $draw->contests()->where('state', 'pending')->whereNotNull('white_entry_id')->whereNotNull('blue_entry_id')->first()) {
+                $contest->forceFill(['state' => 'finished', 'winner_entry_id' => min($contest->white_entry_id, $contest->blue_entry_id), 'win_reason' => 'ippon', 'finished_at' => now()])->save();
+                app(ProgressService::class)->advance($draw->id);
+            }
+
+            $ranking = app(ResultsService::class)->standing($draw->fresh())['places'];
+            $this->assertSame($places, array_column($ranking, 'place'));
+            $this->get($url)->assertOk()->assertSeeInOrder(['Classement final', ...array_map(fn (array $row): string => $row['entry']->person_name, $ranking)]);
+            $sheet = $this->get("$url/impression")->assertOk();
+            if ($format === 'elimination') {
+                $sheet->assertSeeInOrder(['Résultats', ...array_merge(...array_map(fn (array $row): array => ["{$row['place']}.", mb_strtoupper($row['entry']->athlete->last_name).' '.$row['entry']->athlete->first_name], $ranking))]);
+            } else {
+                preg_match_all('/font-size="3.40" font-weight="800"[^>]*>(\d)</', $sheet->getContent(), $column);
+                $this->assertEqualsCanonicalizing($places, array_map(intval(...), $column[1]));
+            }
+        }
     }
 
     public function test_the_api_draws_publishes_and_withdraws(): void

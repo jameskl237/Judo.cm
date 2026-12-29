@@ -1,5 +1,5 @@
 @props(['draw'])
-{{-- Poules, tableau et repêchages d'un tirage (maquette « Tableau de tirage »). --}}
+{{-- Poules, tableau, repêchages et classement final d'un tirage (maquette « Tableau de tirage »). --}}
 @php
     use App\Enums\ContestPhase;
     use App\Models\Contest;
@@ -9,6 +9,7 @@
     $last = $draw->contests->whereIn('phase', [ContestPhase::Repechage, ContestPhase::Bronze])->sortBy([['position', 'asc'], ['phase.value', 'desc']]);
     $first = $rounds->keys()->first();
     $champion = app(App\Services\Competition\ProgressService::class)->champion($draw);
+    $standing = app(App\Services\Competition\ResultsService::class)->standing($draw);
 @endphp
 <div {{ $attributes->class('space-y-8') }}>
     @if ($pools->isNotEmpty())
@@ -70,6 +71,13 @@
                     </div>
                 @endforeach
             </div>
+        </section>
+    @endif
+    @if ($standing['places'])
+        <section class="border-t-2 border-ink pt-4">
+            <h3 class="text-lg font-extrabold">{{ __('Classement final') }}</h3>
+            @unless ($standing['complete']) <p class="mt-1 text-sm text-muted">{{ __('Combats terminés : :done sur :total', ['done' => $standing['done'], 'total' => $standing['total']]) }}</p> @endunless
+            <x-podium :places="$standing['places']" class="mt-2 max-w-xl" />
         </section>
     @endif
 </div>

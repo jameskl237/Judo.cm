@@ -32,7 +32,10 @@ class DrawSheet
     /** @var array<string, int> */
     private array $seeds = [];
 
-    public function __construct(private ProgressService $progress) {}
+    /** @var list<array{place: int, entry: Entry}> les places déjà définitives */
+    private array $places = [];
+
+    public function __construct(private ProgressService $progress, private ResultsService $results) {}
 
     /** Médaille d'or ou de bronze dans un cadre de 24 sur 32 ; en gris tant que le vainqueur n'est pas connu. */
     public static function medal(bool $won, bool $bronze = false): string
@@ -54,6 +57,7 @@ class DrawSheet
     {
         $this->seeds = $draw->seeds();
         $this->champion = $this->progress->champion($draw);
+        $this->places = $this->results->standing($draw)['places'];
         $pages = $draw->contests->contains('phase', ContestPhase::Pool) ? $this->poolPages($draw) : [];
 
         if ($draw->format === DrawFormat::Walkover) {
@@ -227,7 +231,7 @@ class DrawSheet
         $this->line($x, $y, $x + $width, $y);
     }
 
-    /** Les places à remplir à la main, tant que les résultats ne sont pas saisis sur Judo.cm. */
+    /** Le classement final : chaque place s'inscrit dès qu'elle est définitive. Vide, elle se remplit à la main. */
     private function results(Draw $draw, float $top): void
     {
         $count = count($draw->entrants);
@@ -237,7 +241,7 @@ class DrawSheet
             $draw->contests->where('phase', ContestPhase::Bronze)->contains(fn (Contest $contest): bool => ! $contest->isBye()) => [1, 2, 3, 3, 5, 5],
             default => [1, 2, 3, 3],
         }, 0, $count);
-        $bronzes = $draw->contests->where('phase', ContestPhase::Bronze)->sortBy('position')->values();
+        $known = collect($this->places)->groupBy('place');
         $this->box(137, $top + 5, 55, 53, '#fff');
         $this->svg .= sprintf('<path d="M145 %.2fh39v9h-39z" fill="#eee" stroke="#222" stroke-width=".4"/>', $top);
         $this->text(164.5, $top + 6.2, __('Résultats'), 5, 700, 'middle');
@@ -245,12 +249,7 @@ class DrawSheet
             $y = $top + 15.5 + $i * 5.4;
             $this->text(141, $y, "{$place}.", 3, 700);
             $this->line(147, $y + .6, 189, $y + .6, .2, '#999');
-            $entry = match ($place) {
-                1 => $this->champion,
-                3 => $bronzes->get($i - 2)?->victor(),
-                default => null,
-            };
-            if ($entry) {
+            if ($entry = $known->get($place)?->shift()['entry'] ?? null) {
                 $this->text(147, $y, $this->fullName($entry), 3, 700, width: 42);
             }
         }
@@ -276,7 +275,7 @@ class DrawSheet
 
             $color = array_values(self::POOLS)[(ord($pool) - 65) % 4];
             $this->text(0, $y + 6, $draw->format === DrawFormat::Pool ? __('Poule unique') : __('Poule :pool', ['pool' => $pool]), 5, 700);
-            $this->poolTable($people, $contests, $y + 10, $row, $color);
+            $this->poolTable($people, $contests, $y + 10, $row, $color, $draw->format === DrawFormat::Pool ? collect($this->places)->pluck('place', 'entry.id')->all() : []);
             $top = $y + 10 + ($people->count() + 1) * $row + 6;
             $spacing = min(6, (self::HEIGHT - $top) / $perColumn);
             foreach ($contests as $i => $contest) {
@@ -306,8 +305,9 @@ class DrawSheet
      *
      * @param  Collection<int, Entry>  $people
      * @param  Collection<int, Contest>  $contests
+     * @param  array<string, int>  $places  place finale de chaque engagement, dans une poule unique terminée
      */
-    private function poolTable(Collection $people, Collection $contests, float $top, float $row, string $color): void
+    private function poolTable(Collection $people, Collection $contests, float $top, float $row, string $color, array $places): void
     {
         $count = $people->count();
         $name = max(62, self::WIDTH - 8 - 3 * 13 - $count * 16);
@@ -333,6 +333,8 @@ class DrawSheet
                     $contest = $contests->first(fn (Contest $contest): bool => in_array($entry->id, [$contest->white_entry_id, $contest->blue_entry_id], true)
                         && in_array($opponent->id, [$contest->white_entry_id, $contest->blue_entry_id], true));
                     $this->text($x + 1, $y + 2.6, (string) $contest?->number, 2, color: '#777');
+                } elseif ($i === $count + 4 && isset($places[$entry->id])) {
+                    $this->text($x + $columns[$i] / 2, $y + $middle, (string) $places[$entry->id], 3.4, 800, 'middle');
                 }
             }
         }
