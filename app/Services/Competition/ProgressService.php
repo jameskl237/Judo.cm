@@ -6,6 +6,8 @@ use App\Enums\ContestPhase;
 use App\Enums\ContestState;
 use App\Enums\WinReason;
 use App\Models\Contest;
+use App\Models\Draw;
+use App\Models\Entry;
 use App\Models\WeighIn;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -93,6 +95,22 @@ class ProgressService
         }
 
         return ['blocking' => null, 'emptied' => $contests->only(array_keys($places))->pluck('number')->filter()->sort()->values()->all()];
+    }
+
+    /** Le vainqueur de la catégorie : celui de la finale, ou le premier d'une poule unique terminée. Null tant qu'il n'est pas connu. */
+    public function champion(Draw $draw): ?Entry
+    {
+        $final = $draw->contests->where('phase', ContestPhase::Bracket)->firstWhere('round', 2);
+
+        if ($final) {
+            return $final->victor();
+        }
+
+        $pool = $draw->contests->where('phase', ContestPhase::Pool);
+        $over = $pool->isNotEmpty() && $pool->every(fn (Contest $contest): bool => $contest->state === ContestState::Finished);
+        $winner = $over && $pool->whereNotNull('winner_entry_id')->isNotEmpty() ? $this->rank($pool)[0] : null;
+
+        return $winner ? $draw->contests->flatMap(fn (Contest $contest): array => [$contest->white, $contest->blue])->firstWhere('id', $winner) : null;
     }
 
     /**

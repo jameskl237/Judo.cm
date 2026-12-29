@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\ProgressService;
 use App\Services\Events\CategoryChangeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
@@ -327,6 +328,54 @@ class DrawTest extends TestCase
             $this->get("/calendrier/{$this->event->id}/tirages")->assertOk()->assertSee($text);
             Livewire::actingAs($this->agent)->test(Draws::class, ['event' => $this->event])->assertSee($text)->assertSee('donne le même tableau');
         }
+    }
+
+    public function test_the_draw_ends_with_the_winner_and_a_gold_medal(): void
+    {
+        $url = "/calendrier/{$this->event->id}/tirages";
+        // Le favori gagne tous ses combats : pas d'égalité dans la poule.
+        $finish = fn (Contest $contest, string $favourite) => $contest->forceFill(['state' => 'finished', 'winner_entry_id' => $contest->blue_entry_id === $favourite ? $favourite : $contest->white_entry_id, 'win_reason' => 'ippon', 'finished_at' => now()])->save();
+
+        foreach ([[1, null], [2, 'elimination'], [3, 'pool']] as [$count, $format]) {
+            Entry::query()->update(['status' => EntryStatus::Withdrawn]);
+            Draw::query()->delete();
+            $this->athletes($count);
+            $draw = $this->draws->publish($this->agent, $this->draw(input: ['format' => $format]));
+            $contests = $draw->contests()->get();
+            $favourite = $contests->first()->white_entry_id;
+            if ($count > 1) {
+                $contests->skip(1)->each(fn (Contest $contest) => $finish($contest, $favourite));
+                $this->get($url)->assertOk()->assertSee('À déterminer')->assertDontSee('Médaille d’or');
+                $this->get("$url/impression")->assertOk()->assertSee('WINNER');
+                $finish($contests->first(), $favourite);
+            }
+            $champion = app(ProgressService::class)->champion($draw->fresh());
+            $this->assertSame($favourite, $champion?->id);
+            $this->get($url)->assertOk()->assertSeeInOrder(['Winner', $champion->person_name, 'Médaille d’or'])->assertDontSee('À déterminer');
+            $this->get("$url/impression")->assertOk()->assertSeeInOrder([mb_strtoupper($champion->athlete->last_name).' '.$champion->athlete->first_name, 'WINNER']);
+        }
+    }
+
+    public function test_each_bronze_final_ends_with_its_winner_and_a_bronze_medal(): void
+    {
+        $this->athletes(8);
+        $draw = $this->draws->publish($this->agent, $this->draw(input: ['format' => 'elimination']));
+        $url = "/calendrier/{$this->event->id}/tirages";
+        $bronzes = $draw->contests()->where('phase', 'bronze')->orderBy('position')->get();
+        $this->assertCount(2, $bronzes);
+        $this->get($url)->assertOk()->assertDontSee('Médaille de bronze');
+
+        // Blanc gagne la première finale de bronze, bleu la seconde.
+        $entries = $draw->contests()->where('round', 8)->where('phase', 'bracket')->get()->flatMap(fn (Contest $contest): array => [$contest->white, $contest->blue])->values();
+        $winners = [$entries[0], $entries[3]];
+        foreach ($bronzes as $i => $bronze) {
+            $bronze->forceFill(['white_entry_id' => $entries[2 * $i]->id, 'blue_entry_id' => $entries[2 * $i + 1]->id, 'winner_entry_id' => $winners[$i]->id, 'state' => 'finished', 'win_reason' => 'ippon', 'finished_at' => now()])->save();
+        }
+
+        $this->get($url)->assertOk()->assertDontSee('Médaille d’or')
+            ->assertSeeInOrder(['Winner', $winners[0]->person_name, 'Médaille de bronze', 'Winner', $winners[1]->person_name, 'Médaille de bronze']);
+        $names = array_map(fn (Entry $entry): string => mb_strtoupper($entry->athlete->last_name).' '.$entry->athlete->first_name, $winners);
+        $this->get("$url/impression")->assertOk()->assertSeeInOrder(['WINNER', $names[0], 'WINNER', $names[1], 'Résultats', '3.', $names[0], '3.', $names[1]]);
     }
 
     public function test_the_api_draws_publishes_and_withdraws(): void

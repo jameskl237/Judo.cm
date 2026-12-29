@@ -27,19 +27,40 @@ class DrawSheet
 
     private string $svg = '';
 
+    private ?Entry $champion = null;
+
     /** @var array<string, int> */
     private array $seeds = [];
+
+    public function __construct(private ProgressService $progress) {}
+
+    /** Médaille d'or ou de bronze dans un cadre de 24 sur 32 ; en gris tant que le vainqueur n'est pas connu. */
+    public static function medal(bool $won, bool $bronze = false): string
+    {
+        [$green, $red, $yellow] = $won ? ['#007a5e', '#ce1126', '#fcd116'] : ['#ddd', '#ccc', '#ddd'];
+        [$edge, $disc, $ink] = match (true) {
+            ! $won => ['#bbb', '#f3f3f3', '#999'],
+            $bronze => ['#8a4b1f', '#d9965f', '#4f2608'],
+            default => ['#b8860b', '#ffd43b', '#7a5600'],
+        };
+
+        return '<path d="M4 0h5.4l5 14H9z" fill="'.$green.'"/><path d="M20 0h-5.4l-5 14H15z" fill="'.$yellow.'"/><path d="M9.4 0h5.2L12 7.3z" fill="'.$red.'"/>'
+            .'<circle cx="12" cy="21" r="10" fill="'.$disc.'" stroke="'.$edge.'" stroke-width="1.4"/><circle cx="12" cy="21" r="7.3" fill="none" stroke="'.$edge.'" stroke-width=".7"/>'
+            .'<text x="12" y="24.8" font-size="10.5" font-weight="800" text-anchor="middle" fill="'.$ink.'">'.($bronze ? 3 : 1).'</text>';
+    }
 
     /** @return list<string> le contenu SVG de chaque page */
     public function pages(Draw $draw): array
     {
         $this->seeds = $draw->seeds();
+        $this->champion = $this->progress->champion($draw);
         $pages = $draw->contests->contains('phase', ContestPhase::Pool) ? $this->poolPages($draw) : [];
 
         if ($draw->format === DrawFormat::Walkover) {
             $this->box(20, 60, 154, 20, '#fff');
             $this->name($draw->contests->first()->white, 26, 72, 142, 5);
             $this->text(97, 95, __('Seul athlète pesé : vainqueur sans combat'), 4, anchor: 'middle');
+            $this->winner($this->champion, 62, 132, 70);
             $pages[] = $this->flush();
         } elseif ($draw->rounds()->isNotEmpty()) {
             array_push($pages, ...$this->bracketPages($draw));
@@ -128,7 +149,10 @@ class DrawSheet
                 }
                 $this->line($x + ($contest->isBye() ? 0 : .8), $y, $end + ($count > 1 ? .8 : 0), $y);
                 $this->number($contest, $x + .8, $y);
-                if ($contest->isBye() && $contest->white) {
+                if ($round === 2) {
+                    $this->winner($this->champion, $x + 4, $y, $column - 4);
+                }
+                if ($round !== 2 && $contest->isBye() && $contest->white) {
                     $this->text($x + 2, $y - 1, Str::upper(Str::before($contest->white->athlete->last_name, ' ')), min(2.8, $font), 600, width: $column - 5.5);
                 }
                 if ($i % 2 === 1) {
@@ -138,6 +162,28 @@ class DrawSheet
             $half = $count > 1 ? ($centers[1] - $centers[0]) / 2 : 0;
             $centers = $next;
         }
+    }
+
+    /** La dernière ligne : médaille et nom au-dessus, « Winner » et club en dessous. Vide, elle se complète à la main. */
+    private function winner(?Entry $entry, float $x, float $y, float $width, bool $bronze = false, ?string $label = null): void
+    {
+        $center = $x + $width / 2;
+        $this->svg .= sprintf('<g transform="translate(%.2f %.2f) scale(.36)">%s</g>', $center - 4.32, $y - 17.5, self::medal($entry !== null, $bronze));
+        $this->line($x, $y, $x + $width, $y, .5);
+        $this->text($center, $y + 4.6, Str::upper($label ?? __('Winner')), $bronze ? 3 : 3.6, 800, 'middle', match (true) {
+            $entry === null => '#777',
+            $bronze => '#7a3f12',
+            default => '#7a5600',
+        }, $width);
+        if ($entry) {
+            $this->text($center, $y - 1.4, $this->fullName($entry), min($bronze ? 3.6 : 4.2, $width * .13), 800, 'middle', width: $width - 3);
+            $this->text($center, $y + ($bronze ? 7.8 : 8.2), $entry->club->name, 2.6, color: '#555', anchor: 'middle', width: $width);
+        }
+    }
+
+    private function fullName(Entry $entry): string
+    {
+        return Str::upper($entry->athlete->last_name).' '.$entry->athlete->first_name;
     }
 
     private function repechage(Draw $draw, float $top): void
@@ -159,15 +205,17 @@ class DrawSheet
                 $this->line(50.8, $y + 9.5, 91, $y + 9.5);
                 $this->number($first, 50.8, $y + 9.5);
             } elseif ($bronze) {
-                $this->entrance($bronze->white, $bronze->white_from, 53, $y + 9.5, 38);
+                $this->entrance($bronze->white, $bronze->white_from, 53, $y + ($bronze->isBye() ? 14.75 : 9.5), 38);
             }
 
             if ($bronze?->isBye()) {
-                $this->text(93, $y + 10.5, __('Bronze sans combat'), 2.8);
+                $this->line(91, $y + 14.75, 95, $y + 14.75);
+                $this->winner($bronze->victor(), 95, $y + 14.75, 35, bronze: true, label: __('Bronze sans combat'));
             } elseif ($bronze) {
                 $this->entrance($bronze->blue, $bronze->blue_from, 53, $y + 20, 38);
                 $this->line(91.8, $y + 9.5, 91.8, $y + 20, .9, '#777');
-                $this->line(91.8, $y + 14.75, 130, $y + 14.75);
+                $this->line(91.8, $y + 14.75, 95, $y + 14.75);
+                $this->winner($bronze->victor(), 95, $y + 14.75, 35, bronze: true);
                 $this->number($bronze, 91.8, $y + 14.75);
             }
         }
@@ -189,6 +237,7 @@ class DrawSheet
             $draw->contests->where('phase', ContestPhase::Bronze)->contains(fn (Contest $contest): bool => ! $contest->isBye()) => [1, 2, 3, 3, 5, 5],
             default => [1, 2, 3, 3],
         }, 0, $count);
+        $bronzes = $draw->contests->where('phase', ContestPhase::Bronze)->sortBy('position')->values();
         $this->box(137, $top + 5, 55, 53, '#fff');
         $this->svg .= sprintf('<path d="M145 %.2fh39v9h-39z" fill="#eee" stroke="#222" stroke-width=".4"/>', $top);
         $this->text(164.5, $top + 6.2, __('Résultats'), 5, 700, 'middle');
@@ -196,6 +245,14 @@ class DrawSheet
             $y = $top + 15.5 + $i * 5.4;
             $this->text(141, $y, "{$place}.", 3, 700);
             $this->line(147, $y + .6, 189, $y + .6, .2, '#999');
+            $entry = match ($place) {
+                1 => $this->champion,
+                3 => $bronzes->get($i - 2)?->victor(),
+                default => null,
+            };
+            if ($entry) {
+                $this->text(147, $y, $this->fullName($entry), 3, 700, width: 42);
+            }
         }
     }
 
@@ -231,6 +288,14 @@ class DrawSheet
                 $this->line($x + 86.5, $line + 4.8, $x + 95, $line + 4.8, .2, '#999');
             }
             $y += $height;
+        }
+
+        if ($draw->format === DrawFormat::Pool) {
+            if ($y + 28 > self::HEIGHT) {
+                $pages[] = $this->flush();
+                $y = 0;
+            }
+            $this->winner($this->champion, 62, $y + 18, 70);
         }
 
         return [...$pages, $this->flush()];

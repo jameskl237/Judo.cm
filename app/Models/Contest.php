@@ -49,6 +49,14 @@ class Contest extends Model
         return $this->belongsTo(Entry::class, 'winner_entry_id');
     }
 
+    /** Le vainqueur, ou l'exempt qui passe sans combattre. Null tant qu'il n'est pas connu. */
+    public function victor(): ?Entry
+    {
+        $id = $this->isBye() ? $this->white_entry_id : $this->winner_entry_id;
+
+        return $id === null ? null : ($id === $this->white_entry_id ? $this->white : $this->blue);
+    }
+
     /** Journal du pupitre. @return HasMany<ContestAction, $this> */
     public function actions(): HasMany
     {

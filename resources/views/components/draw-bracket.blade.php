@@ -8,6 +8,7 @@
     $pools = $draw->contests->where('phase', ContestPhase::Pool)->groupBy('pool')->sortKeys();
     $last = $draw->contests->whereIn('phase', [ContestPhase::Repechage, ContestPhase::Bronze])->sortBy([['position', 'asc'], ['phase.value', 'desc']]);
     $first = $rounds->keys()->first();
+    $champion = app(App\Services\Competition\ProgressService::class)->champion($draw);
 @endphp
 <div {{ $attributes->class('space-y-8') }}>
     @if ($pools->isNotEmpty())
@@ -40,9 +41,15 @@
                             </ol>
                         </div>
                     @endforeach
+                    <div class="flex w-64 shrink-0 flex-col">
+                        <h3 class="eyebrow mb-2">{{ __('Vainqueur') }}</h3>
+                        <div class="relative flex flex-1 items-center py-1.5"><i class="absolute top-1/2 right-full w-8 border-t-2 border-line" aria-hidden="true"></i><x-champion :entry="$champion" /></div>
+                    </div>
                 </div>
             </div>
         </section>
+    @else
+        <x-champion :entry="$champion" class="max-w-sm" />
     @endif
     @if ($last->isNotEmpty())
         <section class="border-t-2 border-ink pt-4">
@@ -52,8 +59,16 @@
                 $last->contains(fn ($contest) => ! $contest->isBye()) => __('Le perdant du quart de chaque moitié affronte le demi-finaliste battu de l’autre moitié.'),
                 default => __('Un demi-finaliste battu reçoit une médaille de bronze sans autre combat.'),
             } }}</p>
-            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                @foreach ($last as $contest) <x-draw-contest :$contest :$seeds named class="self-start" /> @endforeach
+            @php($repechage = $last->contains('phase', ContestPhase::Repechage))
+            <div @class(['grid gap-x-8 gap-y-6', 'xl:grid-cols-2' => ! $repechage])>
+                @foreach ($last->groupBy('position') as $half)
+                    <div @class(['grid items-center gap-3', $repechage ? 'lg:grid-cols-3' : 'sm:grid-cols-2'])>
+                        @foreach ($half as $contest)
+                            <x-draw-contest :$contest :$seeds named />
+                            @if ($contest->phase === ContestPhase::Bronze) <x-champion :entry="$contest->victor()" bronze :label="$contest->isBye() ? __('Bronze sans combat') : null" /> @endif
+                        @endforeach
+                    </div>
+                @endforeach
             </div>
         </section>
     @endif
