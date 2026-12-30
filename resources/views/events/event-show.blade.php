@@ -131,6 +131,7 @@
                 @if ($federal && $weighIn) <a href="{{ route('events.weigh-ins', $event) }}" class="btn btn-light">{{ __('Pesée') }}</a> @endif
                 @if ($federal && $weighIn) <a href="{{ route('events.draws', $event) }}" class="btn btn-light"><x-icon name="grid" />{{ __('Tirages') }}</a> @endif
                 @if ($federal && $weighIn) <a href="{{ route('events.contests', $event) }}" class="btn btn-light">{{ __('Combats') }}</a> @endif
+                @if ($weighIn) @can('broadcast', $event) <a href="{{ route('events.streams', $event) }}" class="btn btn-light"><x-icon name="video" />{{ __('Direct vidéo') }}</a> @endcan @endif
                 @if ($event->published_at) <a href="{{ route('calendar.show', $event) }}" class="btn btn-light">{{ __('Page publique') }}</a> @endif
                 @if ($editable)
                     <button type="button" wire:click="askCancel" class="btn btn-danger">{{ __('Annuler l’événement') }}</button>

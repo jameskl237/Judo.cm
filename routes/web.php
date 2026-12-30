@@ -13,6 +13,7 @@ use App\Livewire\Events;
 use App\Livewire\Federation;
 use App\Livewire\Identity;
 use App\Livewire\Licences;
+use App\Livewire\Media;
 use App\Livewire\Search;
 use App\Models\Payment;
 use App\Services\Identity\AccountService;
@@ -41,6 +42,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier/{event}/tirages', Competition\PublicDraws::class)->name('calendar.draws');
     Route::get('/calendrier/{event}/tirages/impression', [DrawPrintController::class, 'public'])->name('calendar.draws.print');
     Route::get('/calendrier/{event}/passage', Competition\RunningOrder::class)->name('calendar.order');
+    Route::get('/calendrier/{event}/direct', Media\Live::class)->name('calendar.live');
     Route::get('/calendrier/{event}/resultats', Competition\Results::class)->name('calendar.results');
     Route::get('/calendrier/{event}/resultats/impression', [ResultsPrintController::class, 'public'])->name('calendar.results.print');
     Route::get('/ecrans/{event}/appel', Competition\CallScreen::class)->name('screens.call');
@@ -133,6 +135,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/mes-designations', Events\Designations::class)->middleware('can:view-designations')->name('designations');
     Route::get('/evenements/{event}/pesee', Events\WeighIns::class)->name('events.weigh-ins');
     Route::get('/evenements/{event}/combats', Competition\Contests::class)->name('events.contests');
+    Route::get('/evenements/{event}/direct', Media\Streams::class)->name('events.streams');
     Route::get('/pupitre/{event}/{tatami}', Competition\Desk::class)->whereNumber('tatami')->name('desk');
     Route::controller(DeskController::class)->prefix('/pupitre/combats/{contest}')->group(function () {
         Route::get('/', 'show')->name('desk.state');

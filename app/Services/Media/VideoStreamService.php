@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services\Media;
+
+use App\Contracts\VideoProvider;
+use App\Models\Event;
+use App\Models\User;
+use App\Models\VideoStream;
+use App\Services\Competition\DeskService;
+use App\Services\Competition\DrawService;
+use App\Services\Identity\AccessService;
+use App\Services\Identity\AuditLogger;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/** Direct vidéo d'une compétition (VID-01 à VID-03) : une caméra par tatami, envoyée au service vidéo sans passer par la salle. */
+class VideoStreamService
+{
+    public function __construct(private AccessService $access, private AuditLogger $audit, private DeskService $desk) {}
+
+    /** Prépare le direct d'un tatami. Déjà prêt, il garde sa clé : la caméra réglée continue de marcher. */
+    public function open(User $actor, Event $event, int $tatami): VideoStream
+    {
+        $this->authorize($actor, $event);
+
+        return DB::transaction(function () use ($actor, $event, $tatami) {
+            $event = Event::lockForUpdate()->findOrFail($event->id);
+
+            if (! DrawService::isOpen($event)) {
+                $this->refuse(__('Le direct se prépare pour une compétition publiée, ni annulée ni terminée.'));
+            }
+
+            if ($tatami < 1 || $tatami > $this->desk->tatamis($event)) {
+                $this->refuse(__('Ce tatami n\'existe pas dans cette compétition.'));
+            }
+
+            if ($known = VideoStream::where(['event_id' => $event->id, 'tatami' => $tatami])->first()) {
+                return $known;
+            }
+
+            $provider = app(VideoProvider::class);
+            $access = $provider->open($event, $tatami);
+            $stream = (new VideoStream)->forceFill([
+                'event_id' => $event->id, 'tatami' => $tatami, 'provider' => $provider->name(), 'provider_reference' => $access->reference,
+                'rtmp_url' => $access->rtmpUrl, 'stream_key' => $access->key, 'srt_url' => $access->srtUrl, 'playback_url' => $access->playbackUrl,
+            ]);
+            $stream->save();
+            $this->audit->record('direct.prepare', $actor, $event, ['tatami' => $tatami]);
+
+            return $stream;
+        });
+    }
+
+    /** Arrête le direct, même après la compétition. Le préparer de nouveau donne une autre clé. */
+    public function close(User $actor, VideoStream $stream): void
+    {
+        $this->authorize($actor, $stream->event);
+
+        DB::transaction(function () use ($actor, $stream) {
+            $stream = VideoStream::lockForUpdate()->find($stream->id);
+
+            if ($stream === null) {
+                return;
+            }
+
+            $stream->delete();
+            $this->audit->record('direct.arret', $actor, $stream->event, ['tatami' => $stream->tatami]);
+            app(VideoProvider::class)->close($stream->provider_reference);
+        });
+    }
+
+    /** Le service vidéo signale que l'image de la caméra arrive, ou n'arrive plus. */
+    public function signal(string $provider, string $reference, bool $receiving): void
+    {
+        $streams = VideoStream::where(['provider' => $provider, 'provider_reference' => $reference]);
+        // Un signal répété ne change pas l'heure de début.
+        $receiving ? $streams->whereNull('live_since')->update(['live_since' => now()]) : $streams->update(['live_since' => null]);
+    }
+
+    /** Les directs préparés, pour le staff. @return Collection<int, VideoStream> par tatami */
+    public function of(User $actor, Event $event): Collection
+    {
+        $this->authorize($actor, $event);
+
+        return VideoStream::where('event_id', $event->id)->orderBy('tatami')->get()->keyBy('tatami');
+    }
+
+    /** Ce que le public peut regarder maintenant. @return Collection<int, VideoStream> par tatami */
+    public function live(Event $event): Collection
+    {
+        return DrawService::isOpen($event)
+            ? VideoStream::where('event_id', $event->id)->whereNotNull('live_since')->orderBy('tatami')->get()->keyBy('tatami')
+            : new Collection;
+    }
+
+    private function authorize(User $actor, Event $event): void
+    {
+        throw_unless($this->access->canBroadcast($actor, $event->id), AuthorizationException::class, __('Vous n\'êtes pas désigné pour gérer le direct de cet événement.'));
+    }
+
+    private function refuse(string $message): never
+    {
+        throw ValidationException::withMessages(['stream' => $message]);
+    }
+}

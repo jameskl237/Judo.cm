@@ -3,13 +3,16 @@
 namespace App\Providers;
 
 use App\Contracts\PaymentGateway;
+use App\Contracts\VideoProvider;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\Athlete;
 use App\Models\EntryFee;
+use App\Models\Event;
 use App\Models\Licence;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
+use App\Services\Media\SimulatedVideo;
 use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\DevCommands;
@@ -30,6 +33,16 @@ class AppServiceProvider extends ServiceProvider
 
             return new SimulatedGateway;
         });
+
+        // De même pour le direct : l'image de test ne remplace jamais une vraie caméra en ligne.
+        $this->app->bind(VideoProvider::class, function (): VideoProvider {
+            abort_unless(
+                config('services.video.provider') === 'simulated' && $this->app->environment('local', 'testing'),
+                503, "Le direct vidéo n'est pas encore disponible.",
+            );
+
+            return new SimulatedVideo;
+        });
     }
 
     public function boot(): void
@@ -46,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('designate', fn (User $user): bool => app(AccessService::class)->canDesignate($user));
         Gate::define('decide-category-changes', fn (User $user): bool => app(AccessService::class)->canDecideCategoryChanges($user));
         Gate::define('manage-draws', fn (User $user): bool => app(AccessService::class)->canManageDraws($user));
+        Gate::define('broadcast', fn (User $user, Event $event): bool => app(AccessService::class)->canBroadcast($user, $event->id));
         Gate::define('view-designations', fn (User $user): bool => app(AccessService::class)->hasDesignations($user));
         Gate::define('manage-entries', fn (User $user): bool => app(AccessService::class)->eventClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);

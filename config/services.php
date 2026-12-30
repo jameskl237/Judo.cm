@@ -19,6 +19,11 @@ return [
         'gateway' => env('PAYMENT_GATEWAY', 'simulated'),
     ],
 
+    // Service qui reçoit les caméras : « simulated » tant que la fédération ne l'a pas choisi.
+    'video' => [
+        'provider' => env('VIDEO_PROVIDER', 'simulated'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

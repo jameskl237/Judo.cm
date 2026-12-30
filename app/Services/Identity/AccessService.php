@@ -37,9 +37,9 @@ class AccessService
                 return true;
             }
 
-            // Le staff ne gère la compétition que pour les événements où il est désigné.
+            // Le staff ne gère la compétition et sa vidéo que pour les événements où il est désigné.
             $limited = $level === AccessLevel::Contribute
-                || ($assignment->role === Role::TechnicalStaff && $module === Module::Competition);
+                || ($assignment->role === Role::TechnicalStaff && in_array($module, [Module::Competition, Module::Video], true));
 
             if (! $limited) {
                 return true;
@@ -99,6 +99,12 @@ class AccessService
     public function canRunCompetition(User $actor, string $eventId): bool
     {
         return $this->allows($actor, Module::Competition, AccessLevel::Manage, ScopeType::Event, $eventId);
+    }
+
+    /** VID-01 : le staff désigné pour cet événement, et l'administrateur. L'agent et le président n'ont que « contribuer ». */
+    public function canBroadcast(User $actor, string $eventId): bool
+    {
+        return $this->allows($actor, Module::Video, AccessLevel::Manage, ScopeType::Event, $eventId);
     }
 
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */

@@ -55,6 +55,7 @@ class AuditJournal
         'combats.reglages' => 'Réglages des combats modifiés', 'combats.repartition' => 'Combats répartis', 'combats.deplacement' => 'Combat déplacé',
         'combats.appel' => 'Combat appelé', 'combats.appel_annule' => 'Appel annulé', 'combats.correction' => 'Action annulée au pupitre', 'combats.resultat' => 'Résultat confirmé',
         'combats.reouverture' => 'Résultat rouvert', 'combats.decision' => 'Décision corrigée',
+        'direct.prepare' => 'Direct vidéo préparé', 'direct.arret' => 'Direct vidéo arrêté',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',

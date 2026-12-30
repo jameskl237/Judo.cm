@@ -1,0 +1,35 @@
+<div class="max-w-4xl space-y-6" wire:poll.10s>
+    <x-page-header :title="__('Direct vidéo')" :subtitle="$event->title.' · '.$event->dates">
+        <a href="{{ route('events.contests', $event) }}" class="btn btn-light">{{ __('Combats') }}</a>
+        <a href="{{ route('calendar.live', $event) }}" target="_blank" class="btn btn-light">{{ __('Page du public') }}</a>
+    </x-page-header>
+    <x-status />
+    <x-form-errors name="stream" />
+    @if (! $editable) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('L’événement est annulé ou terminé : le public ne voit plus de direct.') }}</p> @endif
+    @if ($simulated) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('Service vidéo simulé : une image de test remplace la caméra. Les adresses ci-dessous ne fonctionnent pas encore.') }}</p> @endif
+    <p class="text-muted">{{ __('Une caméra ou un encodeur par tatami. Elle envoie l’image par Internet, avec l’adresse et la clé de son tatami.') }}</p>
+    <ul class="grid gap-4">
+        @foreach ($tatamis as $tatami)
+            @php($stream = $streams->get($tatami))
+            <li wire:key="tatami-{{ $tatami }}" class="card">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="mr-auto text-lg font-extrabold">{{ __('Tatami :tatami', ['tatami' => $tatami]) }}</h2>
+                    <x-badge :tone="$stream?->live_since ? 'red' : ($stream ? 'yellow' : 'gray')">{{ $stream?->live_since ? __('En direct depuis :time', ['time' => $stream->live_since->timezone('Africa/Douala')->format('H:i')]) : ($stream ? __('En attente de la caméra') : __('Pas de direct')) }}</x-badge>
+                </div>
+                @if ($stream)
+                    @if ($showing === $stream->id)
+                        <x-details class="mt-4" :rows="[__('Adresse RTMP') => $stream->rtmp_url, __('Clé') => $stream->stream_key, ...($stream->srt_url ? [__('Adresse SRT') => $stream->srt_url] : [])]" />
+                        <p class="mt-3 text-sm text-muted">{{ __('Gardez la clé secrète : elle permet de diffuser à la place de la caméra. Si elle a circulé, arrêtez le direct puis préparez-le de nouveau.') }}</p>
+                    @endif
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button type="button" wire:click="show('{{ $stream->id }}')" aria-expanded="{{ $showing === $stream->id ? 'true' : 'false' }}" class="btn btn-light">{{ $showing === $stream->id ? __('Masquer la clé') : __('Afficher l’adresse et la clé') }}</button>
+                        @if ($simulated) <button type="button" wire:click="simulate('{{ $stream->id }}', {{ $stream->live_since ? 'false' : 'true' }})" class="btn btn-light">{{ $stream->live_since ? __('Simuler une coupure') : __('Simuler la caméra') }}</button> @endif
+                        <button type="button" wire:click="close('{{ $stream->id }}')" wire:confirm="{{ __('Arrêter le direct du tatami :tatami ? La clé de la caméra ne marchera plus.', ['tatami' => $tatami]) }}" class="btn btn-danger">{{ __('Arrêter le direct') }}</button>
+                    </div>
+                @elseif ($editable)
+                    <button type="button" wire:click="open({{ $tatami }})" wire:loading.attr="disabled" class="btn btn-primary mt-4">{{ __('Préparer le direct') }}</button>
+                @endif
+            </li>
+        @endforeach
+    </ul>
+</div>

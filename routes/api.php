@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\RankingController;
 use App\Http\Controllers\Api\ResultsController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TransferController;
+use App\Http\Controllers\Api\VideoStreamController;
 use App\Http\Controllers\DeskController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);
     Route::get('competitions/{event}/schedule', [ScheduleController::class, 'show']);
     Route::get('competitions/{event}/results', [ResultsController::class, 'show']);
+    Route::get('competitions/{event}/streams', [VideoStreamController::class, 'index']);
 });
 
 Route::middleware(['auth:sanctum', 'active'])->group(function () {

@@ -8,6 +8,7 @@
     <x-page-header :title="__('Combats')" :subtitle="$event->title.' · '.$event->dates">
         <a href="{{ $federal ? route('events.show', $event) : route('designations') }}" class="btn btn-light">{{ $federal ? __('Retour à l’événement') : __('Mes désignations') }}</a>
         @if ($visible) <a href="{{ route('calendar.order', $event) }}" target="_blank" class="btn btn-light">{{ __('Page des coachs') }}</a><a href="{{ route('screens.call', $event) }}" target="_blank" class="btn btn-light">{{ __('Écran d’appel') }}</a> @endif
+        @can('broadcast', $event) <a href="{{ route('events.streams', $event) }}" class="btn btn-light"><x-icon name="video" />{{ __('Direct vidéo') }}</a> @endcan
         @if ($started) <a href="{{ route('calendar.results', $event) }}" target="_blank" class="btn btn-light">{{ __('Résultats') }}</a>@if ($federal && $total) <a href="{{ route('events.results.print', $event) }}" target="_blank" class="btn btn-light">{{ __('Palmarès (PDF)') }}</a> @endif @endif
         @if ($open && $total)
             <button type="button" wire:click="plan" @if ($planned->isNotEmpty()) wire:confirm="{{ $started ? __('Refaire la répartition ? Une journée commencée garde son ordre ; les autres perdent leurs déplacements et leurs arbitres.') : __('Refaire la répartition ? Les déplacements et les arbitres déjà choisis seront perdus.') }}" @endif wire:loading.attr="disabled"
