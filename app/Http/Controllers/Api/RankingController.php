@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Season;
 use App\Models\WeightCategory;
+use App\Services\Competition\MedalTableService;
 use App\Services\Competition\RankingService;
+use App\Services\Federation\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
-/** GET /rankings?categorie=… (ATH-05). Sans catégorie, la première qui a des résultats. */
 class RankingController extends Controller
 {
-    public function __invoke(Request $request, RankingService $ranking): JsonResponse
+    /** GET /rankings?categorie=… (ATH-05). Sans catégorie, la première qui a des résultats. */
+    public function athletes(Request $request, RankingService $ranking): JsonResponse
     {
         $request->validate(['categorie' => ['nullable', 'string', 'max:26']]);
         $categories = $ranking->categories();
@@ -26,6 +30,26 @@ class RankingController extends Controller
                 'club' => $row['athlete']->club->only(['id', 'name']), 'region' => $row['athlete']->club->region->code,
                 'medals' => ['gold' => $row['medals'][1], 'silver' => $row['medals'][2], 'bronze' => $row['medals'][3]],
                 'results' => array_map(fn (array $result): array => ['event' => $result['event']->only(['id', 'title']), 'place' => $result['place'], 'points' => $result['points']], $row['results']),
+            ])->all(),
+        ]]);
+    }
+
+    /** GET /rankings/medals?par=clubs|regions&saison=… (ATH-07). Sans saison, celle en cours ; « toutes » pour les réunir. */
+    public function medals(Request $request, MedalTableService $medals, SettingsService $settings): JsonResponse
+    {
+        $input = $request->validate(['par' => ['required', Rule::in(['clubs', 'regions'])], 'saison' => ['nullable', 'string', 'max:26']]);
+        $wanted = $input['saison'] ?? null;
+        $season = match ($wanted) {
+            'toutes' => null,
+            null => $settings->currentSeason(),
+            default => $medals->seasons()->firstWhere('id', $wanted) ?? abort(404),
+        };
+
+        return response()->json(['data' => [
+            'season' => $season?->only(['id', 'name']),
+            'seasons' => $medals->seasons()->map(fn (Season $season): array => $season->only(['id', 'name']))->all(),
+            'delegations' => $medals->table($season, $input['par'] === 'clubs')->map(fn (array $row): array => [
+                'rank' => $row['rank'], 'name' => $row['name'], 'gold' => $row['counts'][1], 'silver' => $row['counts'][2], 'bronze' => $row['counts'][3],
             ])->all(),
         ]]);
     }

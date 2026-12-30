@@ -1682,5 +1682,16 @@
     "Aucun athlète classé à :title n’est engagé ici : numérotez-les à la main, ou laissez vide.": "No athlete placed at :title is entered here: number them by hand, or leave empty.",
     "Pas d’édition précédente : numérotez-les à la main, ou laissez vide.": "No previous edition: number them by hand, or leave empty.",
     "Reprendre les places de l’édition précédente": "Use the places from the previous edition",
-    "place précédente : :place": "previous place: :place"
+    "place précédente : :place": "previous place: :place",
+    "Statistiques": "Statistics",
+    "Combats disputés : :count": "Contests fought: :count",
+    "Victoires": "Wins",
+    "Défaites": "Losses",
+    "Gagnés par ippon": "Won by ippon",
+    "Pénalités reçues": "Penalties received",
+    "Aucune médaille pour cette saison.": "No medals for this season.",
+    "Total": "Total",
+    "L’or compte d’abord, puis l’argent, puis le bronze. À égalité, les 5es et 7es places départagent.": "Gold counts first, then silver, then bronze. Ties are broken by 5th and 7th places.",
+    "Les médailles gagnées aux compétitions de la saison": "Medals won at the season's competitions",
+    "Choisir un classement": "Choose a ranking"
 }

@@ -40,7 +40,8 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('athletes', [AthleteController::class, 'index']);
     Route::get('athletes/{athlete}', [AthleteController::class, 'show']);
     Route::get('athletes/{athlete}/results', [AthleteController::class, 'results']);
-    Route::get('rankings', RankingController::class);
+    Route::get('rankings', [RankingController::class, 'athletes']);
+    Route::get('rankings/medals', [RankingController::class, 'medals']);
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);

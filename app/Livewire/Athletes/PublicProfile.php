@@ -32,7 +32,7 @@ class PublicProfile extends Component
 
         return view('athletes.public-profile', [
             'athlete' => $athlete, 'ageCategory' => $service->ageCategory($athlete),
-            'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete), 'rankings' => $ranking->of($athlete),
+            'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete), 'statistics' => $history->statistics($athlete), 'rankings' => $ranking->of($athlete),
         ])
             ->title($athlete->full_name);
     }

@@ -52,6 +52,17 @@
             </ol>
         @endif
     </section>
+    @if ($statistics['contests'])
+        <section class="card" aria-labelledby="statistics-title">
+            <h2 id="statistics-title" class="text-xl font-extrabold">{{ __('Statistiques') }}</h2>
+            <p class="mt-1 text-sm text-muted">{{ __('Combats disputés : :count', ['count' => $statistics['contests']]) }}</p>
+            <dl class="mt-4 grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
+                @foreach (['wins' => __('Victoires'), 'losses' => __('Défaites'), 'ippons' => __('Gagnés par ippon'), 'penalties' => __('Pénalités reçues')] as $key => $name)
+                    <div class="flex flex-col-reverse justify-end rounded-xl bg-paper px-2 py-3"><dt class="text-sm text-muted">{{ $name }}</dt><dd class="text-2xl font-extrabold tabular-nums">{{ $statistics[$key] }}</dd></div>
+                @endforeach
+            </dl>
+        </section>
+    @endif
     @if ($contests->isNotEmpty())
         <section class="card" aria-labelledby="contests-title">
             <h2 id="contests-title" class="text-xl font-extrabold">{{ __('Derniers combats') }}</h2>

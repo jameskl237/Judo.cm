@@ -1682,5 +1682,16 @@
     "Aucun athlète classé à :title n’est engagé ici : numérotez-les à la main, ou laissez vide.": ":title の入賞者はこの階級にいません。手動で番号を付けるか、空のままにしてください。",
     "Pas d’édition précédente : numérotez-les à la main, ou laissez vide.": "前回大会がありません。手動で番号を付けるか、空のままにしてください。",
     "Reprendre les places de l’édition précédente": "前回大会の順位を使う",
-    "place précédente : :place": "前回順位::place"
+    "place précédente : :place": "前回順位::place",
+    "Statistiques": "統計",
+    "Combats disputés : :count": "試合数::count",
+    "Victoires": "勝ち",
+    "Défaites": "負け",
+    "Gagnés par ippon": "一本勝ち",
+    "Pénalités reçues": "受けた罰則",
+    "Aucune médaille pour cette saison.": "このシーズンのメダルはまだありません。",
+    "Total": "合計",
+    "L’or compte d’abord, puis l’argent, puis le bronze. À égalité, les 5es et 7es places départagent.": "金、銀、銅の順に比べます。同数の場合は5位と7位の数で決まります。",
+    "Les médailles gagnées aux compétitions de la saison": "シーズンの大会で獲得したメダル",
+    "Choisir un classement": "ランキングを選択"
 }

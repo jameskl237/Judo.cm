@@ -1,6 +1,9 @@
 <div class="space-y-6">
-    <x-page-header :title="__('Classement national')" :subtitle="__('Les points gagnés aux compétitions, par catégorie')" />
-    @if ($categories->isEmpty())
+    <x-page-header :title="match ($view) { 'clubs' => __('Classement des clubs'), 'regions' => __('Classement des régions'), default => __('Classement national') }" :subtitle="$view === 'athletes' ? __('Les points gagnés aux compétitions, par catégorie') : __('Les médailles gagnées aux compétitions de la saison')" />
+    <x-tabs action="show" :current="$view" :options="['athletes' => [__('Athlètes'), null], 'clubs' => [__('Clubs'), null], 'regions' => [__('Régions'), null]]" :label="__('Choisir un classement')" />
+    @if ($view !== 'athletes')
+        @include('competition.medal-table')
+    @elseif ($categories->isEmpty())
         <p class="card text-muted">{{ __('Aucune catégorie n’est classée pour le moment.') }}</p>
     @else
         <div class="max-w-md"><label for="category" class="mb-1.5 block text-sm font-semibold">{{ __('Catégorie') }}</label>

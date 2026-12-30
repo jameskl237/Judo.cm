@@ -228,6 +228,30 @@ class ResultsTest extends TestCase
         $this->assertSame([[], []], [$results($white)['competitions'], $results($white)['contests']]);
     }
 
+    public function test_the_athlete_page_counts_wins_losses_ippons_and_penalties(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 2);
+        $this->draw(81, 2);
+        $this->draw(90, 2);
+        $this->start();
+        $statistics = fn (?Entry $entry): array => array_values($this->getJson("/api/v1/athletes/{$entry->athlete_id}/results")->assertOk()->json('data.statistics'));
+
+        // Combats, victoires, défaites, ippons, pénalités.
+        $first = $this->play(['shido white', 'shido blue', 'shido blue', 'waza_ari white', 'waza_ari white']);
+        $this->assertSame([[1, 1, 0, 1, 1], [1, 0, 1, 0, 2]], [$statistics($first->white), $statistics($first->blue)]);
+        $second = $this->play(['shido white', 'hansoku_make white']);
+        $this->assertSame([[1, 0, 1, 0, 2], [1, 1, 0, 0, 0]], [$statistics($second->white), $statistics($second->blue)]);
+        $third = $this->play(['hansoku_make white', 'hansoku_make blue']);
+        $this->assertSame([1, 0, 0, 0, 1], $statistics($third->white));
+        $this->get("/judokas/{$first->white->athlete_id}")->assertOk()->assertSee('Statistiques')->assertSee('Gagnés par ippon');
+
+        // Un résultat rouvert ne compte plus.
+        $this->desk->reopen($this->staff, $third, 'Erreur de table', 's1');
+        $this->assertSame([0, 0, 0, 0, 0], $statistics($third->white));
+        $this->get("/judokas/{$third->white->athlete_id}")->assertOk()->assertDontSee('Statistiques');
+    }
+
     public function test_an_athlete_out_of_the_places_is_shown_unranked(): void
     {
         $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);

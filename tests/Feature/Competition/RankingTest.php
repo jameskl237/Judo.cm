@@ -5,6 +5,7 @@ namespace Tests\Feature\Competition;
 use App\Enums\EntryStatus;
 use App\Enums\ReferenceList;
 use App\Enums\Role;
+use App\Livewire\Competition\Rankings;
 use App\Livewire\Events\EventForm;
 use App\Livewire\Federation\Settings;
 use App\Models\Athlete;
@@ -15,6 +16,7 @@ use App\Models\Contest;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Models\Region;
+use App\Models\Season;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
@@ -30,7 +32,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** Classement national (ATH-05) et son barème (ATH-06). */
+/** Classement national (ATH-05), son barème (ATH-06), et les clubs et régions par médailles (ATH-07). */
 class RankingTest extends TestCase
 {
     use RefreshDatabase;
@@ -131,6 +133,41 @@ class RankingTest extends TestCase
         $this->get("/judokas/{$b->id}")->assertOk()->assertSee('N° 2')->assertSee('120 points');
         $this->getJson("/api/v1/rankings?categorie={$this->weight->id}")->assertOk()->assertJsonPath('data.athletes.0.points', 135)->assertJsonPath('data.athletes.0.athlete.id', $a->id)->assertJsonPath('data.athletes.0.medals', ['gold' => 1, 'silver' => 1, 'bronze' => 0]);
         $this->getJson('/api/v1/rankings?categorie=inconnue')->assertNotFound();
+    }
+
+    public function test_clubs_and_regions_are_ranked_by_medals_over_a_season(): void
+    {
+        [$a, $b, $c, $d, $e] = $this->athletes(5);
+        $a->club->update(['name' => 'Club Or', 'region_id' => Region::firstWhere('code', 'LIT')->id]);
+        $b->club->update(['name' => 'Club Argent', 'region_id' => Region::firstWhere('code', 'CEN')->id]);
+        foreach ([$c, $d, $e] as $other) {
+            $other->club->update(['region_id' => Region::firstWhere('code', 'CEN')->id]);
+        }
+        // Sans niveau, une compétition ne donne pas de points, mais ses médailles comptent.
+        $this->play($this->competition(null), [$a, $b, $c, $d, $e]);
+        // Transféré ensuite : la médaille reste au club de l'époque.
+        $a->forceFill(['club_id' => $e->club_id])->save();
+        $medals = fn (string $query): array => $this->getJson("/api/v1/rankings/medals?$query")->assertOk()->json('data.delegations');
+
+        $this->assertSame(['rank' => 1, 'name' => 'Club Or', 'gold' => 1, 'silver' => 0, 'bronze' => 0], $medals('par=clubs')[0]);
+        // Le cinquième n'a pas de médaille ; les deux troisièmes sont à égalité.
+        $this->assertSame([1, 2, 3, 3], array_column($medals('par=clubs'), 'rank'));
+        $this->assertSame([['Littoral', 1, 0, 0], ['Centre', 0, 1, 2]], array_map(fn (array $row): array => [$row['name'], $row['gold'], $row['silver'], $row['bronze']], $medals('par=regions')));
+        $this->get('/classement?vue=clubs')->assertOk()->assertSeeInOrder(['Club Or', 'Club Argent']);
+        $this->get('/classement?vue=regions')->assertOk()->assertSeeInOrder(['Littoral', 'Centre']);
+        $this->get('/classement?vue=inconnue')->assertOk()->assertSee('Classement national');
+
+        // Une autre saison repart de zéro.
+        $old = Season::sole();
+        $this->travelTo('2027-10-01 12:00');
+        Season::create(['name' => '2027-2028', 'starts_on' => '2027-09-01', 'ends_on' => '2028-08-31']);
+        $this->assertSame([], $medals('par=clubs'));
+        $this->assertCount(4, $medals("par=clubs&saison={$old->id}"));
+        $this->assertCount(4, $medals('par=clubs&saison=toutes'));
+        $this->get('/classement?vue=clubs')->assertOk()->assertSee('Aucune médaille pour cette saison');
+        Livewire::test(Rankings::class)->call('show', 'clubs')->set('season', Rankings::ALL)->assertSee('Club Or');
+        $this->getJson('/api/v1/rankings/medals?par=autre')->assertUnprocessable();
+        $this->getJson('/api/v1/rankings/medals?par=clubs&saison=x')->assertNotFound();
     }
 
     public function test_points_expire_after_their_validity(): void

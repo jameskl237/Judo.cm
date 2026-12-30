@@ -44,7 +44,7 @@ class AthleteController extends Controller
         return new AthleteResource($athlete->load(self::RELATIONS));
     }
 
-    /** Palmarès et derniers combats (ATH-04). */
+    /** Palmarès, statistiques et derniers combats (ATH-04, ATH-08). */
     public function results(Athlete $athlete, AthleteHistoryService $history): JsonResponse
     {
         $competitions = $history->competitions($athlete);
@@ -52,6 +52,7 @@ class AthleteController extends Controller
 
         return response()->json(['data' => [
             'medals' => ['gold' => $gold, 'silver' => $silver, 'bronze' => $bronze],
+            'statistics' => $history->statistics($athlete),
             'competitions' => $competitions->map(fn (array $line): array => [
                 'event' => ['id' => $line['event']->id, 'title' => $line['event']->title, 'starts_on' => $line['event']->starts_on->toDateString(), 'ends_on' => $line['event']->ends_on->toDateString()],
                 'category' => ['id' => $line['draw']->event_category_id, 'label' => $line['draw']->category->label], 'club' => $line['entry']->club->only(['id', 'name']),
