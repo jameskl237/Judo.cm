@@ -7,6 +7,8 @@ return [
     'acronym' => 'FECAJUDO',
     'address' => 'BP 13261 Yaoundé',
     'emails' => ['president@fecajudo.org', 'sg@fecajudo.org', 'dtn@fecajudo.org'],
+    // Reçoit les demandes de retrait d'une vidéo (VID-10).
+    'removal_email' => 'sg@fecajudo.org',
     'phone' => '+237 677 76 71 37',
     'website' => 'www.fecajudo.org',
 ];

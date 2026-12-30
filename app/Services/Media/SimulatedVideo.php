@@ -34,4 +34,6 @@ class SimulatedVideo implements VideoProvider
     {
         return new VideoClip('SIM-'.Str::upper(Str::random(10)), self::PLAYBACK);
     }
+
+    public function removeClip(string $reference): void {}
 }

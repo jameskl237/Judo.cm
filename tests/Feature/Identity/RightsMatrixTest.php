@@ -11,6 +11,7 @@ use App\Enums\TransferStatus;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Contest;
+use App\Models\ContestVideo;
 use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
@@ -40,6 +41,8 @@ use App\Services\Federation\ClubService;
 use App\Services\Federation\LicenceService;
 use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccountService;
+use App\Services\Media\ContestVideoService;
+use App\Services\Media\VideoStreamService;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -187,6 +190,11 @@ class RightsMatrixTest extends TestCase
             'CMP-10 à 13 dans un autre événement' => [self::FEDERATION, fn ($u) => $desk->act($u, $this->contest($otherEvent), [], null)],
             'CMP-13 confirmer un résultat, staff désigné' => [[...self::FEDERATION, 'technical_staff'], fn ($u) => $desk->confirm($u, $this->contest($event), null)],
             'CMP-13 confirmer dans un autre événement' => [self::FEDERATION, fn ($u) => $desk->confirm($u, $this->contest($otherEvent), null)],
+            'VID-01 préparer un direct, staff désigné' => [['administrator', 'technical_staff'], fn ($u) => app(VideoStreamService::class)->open($u, $event, 0)],
+            'VID-01 dans un autre événement' => [['administrator'], fn ($u) => app(VideoStreamService::class)->open($u, $otherEvent, 0)],
+            'VID-05 découper sans attendre, staff désigné' => [['administrator', 'technical_staff'], fn ($u) => app(ContestVideoService::class)->cutNow($u, $event)],
+            'VID-10 retirer une vidéo' => [self::FEDERATION, fn ($u) => app(ContestVideoService::class)->withdraw($u, new ContestVideo, '')],
+            'VID-10 voir les vidéos retirées' => [self::FEDERATION, fn ($u) => app(ContestVideoService::class)->withdrawn($u)],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],
             'Conception 10 photo d’un autre' => [self::FEDERATION, fn ($u) => $athletes->updatePhoto($u, $foreign, $photo())],
         ];

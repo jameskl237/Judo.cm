@@ -93,6 +93,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('contests/{contest}/corrections', [DeskController::class, 'correct']);
     Route::post('contests/{contest}/reopen', [DeskController::class, 'reopen']);
 
+    Route::delete('videos/{video}', [VideoController::class, 'destroy']);
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);
     Route::patch('licences/{licence}', [LicenceController::class, 'update']);

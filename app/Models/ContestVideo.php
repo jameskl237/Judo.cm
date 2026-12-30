@@ -15,13 +15,25 @@ class ContestVideo extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime'];
+        return ['starts_at' => 'immutable_datetime', 'ends_at' => 'immutable_datetime', 'withdrawn_at' => 'immutable_datetime', 'clip_removed_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<Contest, $this> */
     public function contest(): BelongsTo
     {
         return $this->belongsTo(Contest::class);
+    }
+
+    /** @return BelongsTo<VideoRecording, $this> */
+    public function recording(): BelongsTo
+    {
+        return $this->belongsTo(VideoRecording::class, 'video_recording_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function withdrawnBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'withdrawn_by_id');
     }
 
     /** « 4:32 » @return Attribute<string, never> */

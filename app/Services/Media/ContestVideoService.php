@@ -14,17 +14,21 @@ use App\Models\Entry;
 use App\Models\Event;
 use App\Models\User;
 use App\Models\VideoRecording;
+use App\Notifications\Phrase;
 use App\Services\Competition\DeskService;
 use App\Services\Identity\AccessService;
+use App\Services\Identity\AuditLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Une vidéo par combat (VID-05 à VID-07), découpée dans l'enregistrement de son tatami aux heures du pupitre.
+ * Une vidéo par combat (VID-05 à VID-07, VID-10), découpée dans l'enregistrement de son tatami aux heures du pupitre.
  * Le planificateur découpe ; relancer ne découpe rien deux fois, et rattrape un arrêt du serveur.
  */
 class ContestVideoService
@@ -39,7 +43,7 @@ class ContestVideoService
 
     private const RELATIONS = ['contest.draw.event', 'contest.draw.category', 'contest.white.athlete', 'contest.white.club.region', 'contest.blue.athlete', 'contest.blue.club.region'];
 
-    public function __construct(private AccessService $access, private DeskService $desk) {}
+    public function __construct(private AccessService $access, private AuditLogger $audit, private DeskService $desk) {}
 
     /** @return int nombre de vidéos découpées */
     public function cutPending(?Event $event = null): int
@@ -72,7 +76,7 @@ class ContestVideoService
         $this->authorize($actor, $event);
 
         return [
-            'ready' => ContestVideo::whereRelation('contest.draw', 'event_id', $event->id)->count(),
+            'ready' => ContestVideo::whereNull('withdrawn_at')->whereRelation('contest.draw', 'event_id', $event->id)->count(),
             'waiting' => $this->pending($event)->count(),
         ];
     }
@@ -84,6 +88,84 @@ class ContestVideoService
      * @return Builder<ContestVideo>
      */
     public function published(array $filters = []): Builder
+    {
+        return $this->search($filters)->whereNull('withdrawn_at');
+    }
+
+    /** Vidéos retirées, pour la fédération. @param array{athlete?: ?string, event?: ?string, category?: ?string, q?: ?string} $filters @return Builder<ContestVideo> */
+    public function withdrawn(User $actor, array $filters = []): Builder
+    {
+        $this->authorizeWithdrawal($actor);
+
+        return $this->search($filters)->whereNotNull('withdrawn_at')->with('withdrawnBy');
+    }
+
+    /** Retire la vidéo de toutes les pages publiques, tout de suite, même si le service vidéo ne répond pas. */
+    public function withdraw(User $actor, ContestVideo $video, ?string $reason): void
+    {
+        $this->authorizeWithdrawal($actor);
+        ['reason' => $reason] = Validator::make(['reason' => trim((string) $reason)], ['reason' => ['required', 'string', 'min:3', 'max:500']], [], ['reason' => __('motif')])->validate();
+
+        DB::transaction(function () use ($actor, $video, $reason) {
+            $video = ContestVideo::lockForUpdate()->findOrFail($video->id);
+
+            if ($video->withdrawn_at === null) {
+                $video->forceFill(['withdrawn_at' => now(), 'withdrawn_by_id' => $actor->id, 'withdrawal_reason' => $reason])->save();
+                $this->audit->record('video.retrait', $actor, $video->contest->draw->event, [...$this->details($video), 'raison' => $reason]);
+            }
+        });
+        $this->removeClips();
+    }
+
+    /** Retrait fait par erreur : l'extrait est découpé de nouveau aux mêmes heures. */
+    public function restore(User $actor, ContestVideo $video): void
+    {
+        $this->authorizeWithdrawal($actor);
+
+        DB::transaction(function () use ($actor, $video) {
+            $video = ContestVideo::with('recording')->lockForUpdate()->findOrFail($video->id);
+
+            if ($video->withdrawn_at === null) {
+                return;
+            }
+
+            if ($video->clip_removed_at !== null) {
+                try {
+                    $clip = app(VideoProvider::class)->clip($video->recording, $video->starts_at, $video->ends_at);
+                } catch (Throwable $e) {
+                    report($e);
+                    throw ValidationException::withMessages(['video' => __('Le service vidéo ne répond pas. Réessayez dans quelques minutes.')]);
+                }
+                $video->forceFill(['provider_reference' => $clip->reference, 'playback_url' => $clip->playbackUrl]);
+            }
+
+            $video->forceFill(['withdrawn_at' => null, 'withdrawn_by_id' => null, 'withdrawal_reason' => null, 'clip_removed_at' => null])->save();
+            $this->audit->record('video.retablissement', $actor, $video->contest->draw->event, $this->details($video));
+        });
+    }
+
+    /** Efface chez le service vidéo les extraits retirés. Un échec est réessayé par le planificateur. */
+    public function removeClips(): void
+    {
+        foreach (ContestVideo::whereNotNull('withdrawn_at')->whereNull('clip_removed_at')->pluck('id') as $id) {
+            try {
+                DB::transaction(function () use ($id) {
+                    // Une vidéo remise en ligne entre-temps garde son extrait.
+                    $video = ContestVideo::whereNotNull('withdrawn_at')->whereNull('clip_removed_at')->lockForUpdate()->find($id);
+
+                    if ($video) {
+                        app(VideoProvider::class)->removeClip($video->provider_reference);
+                        $video->forceFill(['clip_removed_at' => now()])->save();
+                    }
+                });
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    /** @param array{athlete?: ?string, event?: ?string, category?: ?string, q?: ?string} $filters @return Builder<ContestVideo> */
+    private function search(array $filters): Builder
     {
         $contests = Contest::whereIn('draw_id', Draw::published()->whereRelation('event', 'status', EventStatus::Published)
             ->when($filters['event'] ?? null, fn (Builder $query, string $id) => $query->where('event_id', $id))
@@ -101,10 +183,10 @@ class ContestVideoService
         return ContestVideo::with(self::RELATIONS)->whereIn('contest_id', $contests->select('id'))->latest('starts_at')->latest('id');
     }
 
-    /** Compétitions qui ont des vidéos, la plus récente d'abord. @return Collection<int, Event> */
-    public function events(): Collection
+    /** Leurs compétitions, la plus récente d'abord. @param Builder<ContestVideo> $videos @return Collection<int, Event> */
+    public function events(Builder $videos): Collection
     {
-        return Event::whereIn('id', Draw::whereIn('id', Contest::whereIn('id', $this->published()->reorder()->select('contest_id'))->select('draw_id'))->select('event_id'))
+        return Event::whereIn('id', Draw::whereIn('id', Contest::whereIn('id', $videos->clone()->reorder()->select('contest_id'))->select('draw_id'))->select('event_id'))
             ->orderByDesc('starts_on')->orderBy('title')->get()->toBase();
     }
 
@@ -166,6 +248,19 @@ class ContestVideoService
                 'playback_url' => $clip->playbackUrl, 'starts_at' => $from, 'ends_at' => $to,
             ])->save();
         });
+    }
+
+    /** @return array<string, mixed> */
+    private function details(ContestVideo $video): array
+    {
+        $contest = $video->contest;
+
+        return ['categorie' => Phrase::french(fn (): string => $contest->draw->category->label), 'combat' => $contest->number, 'blanc' => $contest->white->person_name, 'bleu' => $contest->blue->person_name];
+    }
+
+    private function authorizeWithdrawal(User $actor): void
+    {
+        throw_unless($this->access->canWithdrawVideos($actor), AuthorizationException::class, __('Seule la fédération retire une vidéo.'));
     }
 
     private function authorize(User $actor, Event $event): void

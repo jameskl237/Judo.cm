@@ -70,10 +70,16 @@ class Contest extends Model
         return $this->hasMany(ContestReferee::class)->orderBy('position');
     }
 
-    /** @return HasOne<ContestVideo, $this> */
+    /** Sa vidéo, même retirée. Les pages publiques lisent publicVideo. @return HasOne<ContestVideo, $this> */
     public function video(): HasOne
     {
         return $this->hasOne(ContestVideo::class);
+    }
+
+    /** @return HasOne<ContestVideo, $this> */
+    public function publicVideo(): HasOne
+    {
+        return $this->video()->whereNull('withdrawn_at');
     }
 
     /** Un des combattants sort de cet autre combat du même tirage, ou de sa poule. */

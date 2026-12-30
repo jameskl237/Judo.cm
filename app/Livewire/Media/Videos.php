@@ -5,6 +5,9 @@ namespace App\Livewire\Media;
 use App\Models\Athlete;
 use App\Services\Media\ContestVideoService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -31,6 +34,10 @@ class Videos extends Component
     #[Url]
     public string $athlete = '';
 
+    /** Les vidéos retirées, pour la fédération. */
+    #[Url(as: 'retirees')]
+    public bool $withdrawn = false;
+
     public function updated(string $property): void
     {
         $this->resetPage();
@@ -42,14 +49,16 @@ class Videos extends Component
 
     public function render(ContestVideoService $videos): View
     {
-        $events = $videos->events();
+        $this->withdrawn = $this->withdrawn && Gate::allows('withdraw-videos');
+        $search = fn (array $filters = []): Builder => $this->withdrawn ? $videos->withdrawn(Auth::user(), $filters) : $videos->published($filters);
+        $events = $videos->events($search());
         $event = $events->firstWhere('id', $this->event);
         $filters = ['athlete' => $this->athlete ?: null, 'event' => $this->event ?: null, 'category' => $this->category ?: null, 'q' => $this->search];
 
         return view('media.videos', [
-            'videos' => $videos->published($filters)->paginate(12),
+            'videos' => $search($filters)->paginate(12),
             'events' => $events,
-            'categories' => $event?->categories()->whereIn('id', $videos->published(['event' => $event->id])->get()->pluck('contest.draw.event_category_id'))->get() ?? collect(),
+            'categories' => $event?->categories()->whereIn('id', $search(['event' => $event->id])->get()->pluck('contest.draw.event_category_id'))->get() ?? collect(),
             'judoka' => $this->athlete !== '' ? Athlete::find($this->athlete) : null,
         ]);
     }

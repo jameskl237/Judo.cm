@@ -60,7 +60,7 @@ class AthleteController extends Controller
             ])->all(),
             'contests' => $history->contests($athlete)->map(fn (array $fight): array => [
                 'id' => $fight['contest']->id, 'event_id' => $fight['contest']->draw->event_id, 'stage' => $fight['contest']->stage(), 'opponent' => ResultsService::fighter($fight['opponent']),
-                'won' => $fight['won'], 'win_reason' => $fight['contest']->win_reason?->value, 'finished_at' => $fight['contest']->finished_at->toIso8601String(), 'video_id' => $fight['contest']->video?->id,
+                'won' => $fight['won'], 'win_reason' => $fight['contest']->win_reason?->value, 'finished_at' => $fight['contest']->finished_at->toIso8601String(), 'video_id' => $fight['contest']->publicVideo?->id,
             ])->all(),
         ]]);
     }

@@ -42,7 +42,7 @@
                         <li wire:key="last-{{ $contest->id }}" class="py-3">
                             <p class="flex justify-between gap-3 text-sm text-muted"><span>{{ $contest->draw->category->label }} · {{ $contest->stage() }}</span><span class="shrink-0 tabular-nums">{{ $contest->finished_at->timezone('Africa/Douala')->format('H:i') }}</span></p>
                             <x-contest-sides :$contest />
-                            @if ($contest->video) <a href="{{ route('videos.show', $contest->video) }}" class="link mt-1 inline-block text-sm" aria-label="{{ __('Voir la vidéo : :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name]) }}">{{ __('Voir la vidéo') }}</a> @endif
+                            @if ($contest->publicVideo) <a href="{{ route('videos.show', $contest->publicVideo) }}" class="link mt-1 inline-block text-sm" aria-label="{{ __('Voir la vidéo : :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name]) }}">{{ __('Voir la vidéo') }}</a> @endif
                         </li>
                     @endforeach
                 </ol>

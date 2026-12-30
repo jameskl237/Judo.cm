@@ -107,6 +107,12 @@ class AccessService
         return $this->allows($actor, Module::Video, AccessLevel::Manage, ScopeType::Event, $eventId);
     }
 
+    /** VID-10 : le droit à l'image se traite à la fédération, pas dans la salle. */
+    public function canWithdrawVideos(User $actor): bool
+    {
+        return $this->allows($actor, Module::Admin, AccessLevel::Manage);
+    }
+
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */
     public function canManageDraws(User $actor): bool
     {

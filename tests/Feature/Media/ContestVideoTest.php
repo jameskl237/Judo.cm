@@ -5,7 +5,9 @@ namespace Tests\Feature\Media;
 use App\Contracts\VideoProvider;
 use App\Livewire\Media\Streams;
 use App\Livewire\Media\Videos;
+use App\Livewire\Media\VideoShow;
 use App\Models\Athlete;
+use App\Models\AuditLog;
 use App\Models\Contest;
 use App\Models\ContestVideo;
 use App\Models\VideoRecording;
@@ -17,6 +19,7 @@ use App\Services\Media\VideoClip;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Console\Scheduling\Schedule;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use RuntimeException;
 
@@ -202,5 +205,72 @@ class ContestVideoTest extends MediaTestCase
         $this->event->forceFill(['status' => 'cancelled'])->save();
         $this->get($link)->assertNotFound();
         $this->getJson('/api/v1/videos')->assertJsonCount(0, 'data');
+    }
+
+    private function published(): ContestVideo
+    {
+        $this->filmed();
+        $this->travel(1)->minutes();
+        app(ContestVideoService::class)->cutPending();
+
+        return ContestVideo::sole();
+    }
+
+    public function test_the_federation_takes_a_video_down_at_once(): void
+    {
+        $video = $this->published();
+        $link = "/videos/{$video->id}";
+        $this->get($link)->assertSee('demander son retrait')->assertDontSee('Retirer cette vidéo');
+        $this->actingAs($this->staff)->get($link)->assertDontSee('Retirer cette vidéo');
+        Livewire::actingAs($this->staff)->test(VideoShow::class, ['video' => $video->id])->set('reason', 'Non autorisé')->call('withdraw')->assertForbidden();
+
+        $page = Livewire::actingAs($this->agent)->test(VideoShow::class, ['video' => $video->id])->call('askWithdraw')->call('withdraw')->assertHasErrors('reason')
+            ->set('reason', 'Demande du parent')->call('withdraw')->assertHasNoErrors()->assertSee('Motif : Demande du parent')->assertDontSee('<video', false);
+        $log = AuditLog::where('action', 'video.retrait')->sole();
+        $this->assertSame([$this->agent->id, 'Demande du parent'], [$log->actor_id, $log->details['raison']]);
+        $this->actingAs($this->agent)->get('/videos?retirees=1')->assertSee($link)->assertSee('Demande du parent');
+
+        // Le staff et le public ne trouvent plus rien, et le planificateur ne la découpe pas de nouveau.
+        $this->travel(2)->minutes();
+        $this->artisan('videos:decouper')->expectsOutput('Vidéos découpées : 0');
+        foreach ([$this->staff, null] as $user) {
+            $user ? $this->actingAs($user) : auth()->logout();
+            $this->get($link)->assertNotFound();
+            foreach (['/videos', '/videos?retirees=1', "/judokas/{$video->contest->white->athlete_id}", "/calendrier/{$this->event->id}/resultats"] as $url) {
+                $this->get($url)->assertOk()->assertDontSee($link)->assertDontSee('Demande du parent');
+            }
+        }
+        $this->getJson("/api/v1$link")->assertNotFound();
+        $this->getJson('/api/v1/videos')->assertJsonCount(0, 'data');
+        $this->assertNull($this->getJson("/api/v1/athletes/{$video->contest->white->athlete_id}/results")->json('data.contests.0.video_id'));
+
+        Livewire::actingAs($this->agent)->test(VideoShow::class, ['video' => $video->id])->call('restore')->assertHasNoErrors()->assertSee('<video', false);
+        $this->assertNotSame($video->provider_reference, $video->refresh()->provider_reference);
+        $this->assertNull($video->withdrawal_reason);
+        auth()->logout();
+        $this->get($link)->assertOk();
+    }
+
+    public function test_a_video_is_hidden_even_when_the_video_service_is_down(): void
+    {
+        $video = $this->published();
+        $this->app->bind(VideoProvider::class, fn () => new class extends SimulatedVideo
+        {
+            public function removeClip(string $reference): void
+            {
+                throw new RuntimeException('Service vidéo indisponible');
+            }
+        });
+        Sanctum::actingAs($this->staff);
+        $this->deleteJson("/api/v1/videos/{$video->id}", ['reason' => 'Essai'])->assertForbidden();
+        Sanctum::actingAs($this->agent);
+        $this->deleteJson("/api/v1/videos/{$video->id}")->assertUnprocessable();
+        $this->deleteJson("/api/v1/videos/{$video->id}", ['reason' => 'Mineur'])->assertNoContent();
+        $this->getJson('/api/v1/videos')->assertJsonCount(0, 'data');
+        $this->assertNull($video->refresh()->clip_removed_at);
+
+        $this->app->bind(VideoProvider::class, SimulatedVideo::class);
+        $this->artisan('videos:decouper');
+        $this->assertNotNull($video->refresh()->clip_removed_at);
     }
 }
