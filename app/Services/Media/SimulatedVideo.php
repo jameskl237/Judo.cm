@@ -6,7 +6,10 @@ use App\Contracts\VideoProvider;
 use App\Models\Event;
 use App\Models\VideoRecording;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Remplace le service vidéo tant que la fédération ne l'a pas choisi : une image de test à la place de la caméra.
@@ -35,5 +38,18 @@ class SimulatedVideo implements VideoProvider
         return new VideoClip('SIM-'.Str::upper(Str::random(10)), self::PLAYBACK);
     }
 
-    public function removeClip(string $reference): void {}
+    /** La vraie vidéo, gardée sur le poste de développement. */
+    public function store(string $path, string $extension): VideoClip
+    {
+        $file = Storage::disk('public')->putFileAs('videos', new File($path), Str::ulid().'.'.$extension) ?: throw new RuntimeException('Vidéo non enregistrée.');
+
+        return new VideoClip($file, "/storage/{$file}");
+    }
+
+    public function removeClip(string $reference): void
+    {
+        if (Str::startsWith($reference, 'videos/')) {
+            Storage::disk('public')->delete($reference);
+        }
+    }
 }

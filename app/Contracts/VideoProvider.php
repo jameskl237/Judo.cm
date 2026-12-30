@@ -22,6 +22,9 @@ interface VideoProvider
     /** Découpe un extrait dans l'enregistrement d'un direct (VID-05), même si la caméra filme encore. */
     public function clip(VideoRecording $recording, CarbonImmutable $from, CarbonImmutable $to): VideoClip;
 
-    /** Efface un extrait (VID-10) : son adresse ne marche plus. L'enregistrement complet, jamais public, reste. Déjà effacé, rien ne change. */
+    /** Prend une vidéo filmée hors direct (VID-08). Le fichier reste à l'appelant. */
+    public function store(string $path, string $extension): VideoClip;
+
+    /** Efface un extrait ou une vidéo ajoutée (VID-10) : son adresse ne marche plus. L'enregistrement complet, jamais public, reste. Déjà effacé, rien ne change. */
     public function removeClip(string $reference): void;
 }

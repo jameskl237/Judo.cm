@@ -1,6 +1,7 @@
 <div class="space-y-6">
     <h1 class="text-3xl font-extrabold">{{ $judoka ? __('Vidéos de :name', ['name' => $judoka->full_name]) : __('Vidéos des combats') }}</h1>
     @if ($judoka) <p class="flex flex-wrap gap-x-5 gap-y-1"><a href="{{ route('judokas.show', $judoka) }}" class="link">{{ __('Sa fiche') }}</a><a href="{{ route('videos') }}" class="link">{{ __('Toutes les vidéos') }}</a></p> @endif
+    <x-status />
     <x-filters :active="[$event, $category]">
         @unless ($judoka) <x-slot:search><input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Nom d’un judoka') }}" aria-label="{{ __('Rechercher un judoka') }}" class="input"></x-slot:search> @endunless
         <select wire:model.live="event" aria-label="{{ __('Compétition') }}" class="input"><option value="">{{ __('Toutes les compétitions') }}</option>

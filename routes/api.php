@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\TransferController;
 use App\Http\Controllers\Api\VideoController;
 use App\Http\Controllers\Api\VideoStreamController;
 use App\Http\Controllers\DeskController;
+use App\Http\Controllers\VideoUploadController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->controller(AuthController::class)->group(function () {
@@ -93,6 +94,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::post('contests/{contest}/corrections', [DeskController::class, 'correct']);
     Route::post('contests/{contest}/reopen', [DeskController::class, 'reopen']);
 
+    Route::post('contests/{contest}/video', [VideoUploadController::class, 'store']);
+    Route::post('video-uploads/{upload}', [VideoUploadController::class, 'append'])->middleware('throttle:1200,1');
     Route::delete('videos/{video}', [VideoController::class, 'destroy']);
     Route::get('licences', [LicenceController::class, 'index']);
     Route::post('licences', [LicenceController::class, 'store']);

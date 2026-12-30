@@ -36,10 +36,20 @@ class ContestVideo extends Model
         return $this->belongsTo(User::class, 'withdrawn_by_id');
     }
 
-    /** « 4:32 » @return Attribute<string, never> */
+    /** Ajoutée à la main puis effacée : aucun enregistrement ne permet de la refaire. */
+    public function isLost(): bool
+    {
+        return $this->clip_removed_at !== null && $this->video_recording_id === null;
+    }
+
+    /** « 4:32 », inconnue pour une vidéo ajoutée à la main. @return Attribute<?string, never> */
     protected function duration(): Attribute
     {
-        return Attribute::get(function (): string {
+        return Attribute::get(function (): ?string {
+            if ($this->ends_at === null) {
+                return null;
+            }
+
             $seconds = (int) $this->starts_at->diffInSeconds($this->ends_at);
 
             return sprintf('%d:%02d', intdiv($seconds, 60), $seconds % 60);

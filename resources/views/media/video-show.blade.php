@@ -18,7 +18,10 @@
                 <a href="{{ route('calendar.results', $event) }}#c-{{ $contest->draw->event_category_id }}" class="link">{{ __('Résultats de la catégorie') }}</a></p>
             @can('withdraw-videos')
                 <div class="mt-5 grid gap-3 border-t border-line pt-5">
-                    @if ($video->withdrawn_at)
+                    @if ($video->withdrawn_at && $video->isLost())
+                        <p class="text-sm text-muted">{{ __('Cette vidéo ajoutée à la main est effacée : elle ne peut pas être remise en ligne.') }}</p>
+                        <button type="button" wire:click="restore" wire:confirm="{{ __('Permettre au staff d’ajouter une nouvelle vidéo de ce combat ?') }}" wire:loading.attr="disabled" class="btn btn-light">{{ __('Permettre un nouvel ajout') }}</button>
+                    @elseif ($video->withdrawn_at)
                         <button type="button" wire:click="restore" wire:confirm="{{ __('Remettre cette vidéo en ligne ? Tout le monde pourra la voir.') }}" wire:loading.attr="disabled" class="btn btn-light">{{ __('Remettre en ligne') }}</button>
                     @elseif ($withdrawing)
                         <form wire:submit="withdraw" class="grid gap-3"><x-field name="reason" :label="__('Motif du retrait')" :hint="__('Vu par la fédération seulement. Exemple : demande du parent d’un mineur.')" maxlength="500" required />

@@ -44,8 +44,15 @@ class VideoShow extends Component
     public function restore(ContestVideoService $videos): void
     {
         $this->resetErrorBag();
-        $videos->restore(Auth::user() ?? abort(403), ContestVideo::findOrFail($this->videoId));
-        session()->flash('status', __('Vidéo remise en ligne.'));
+
+        if ($videos->restore(Auth::user() ?? abort(403), ContestVideo::findOrFail($this->videoId))) {
+            session()->flash('status', __('Vidéo remise en ligne.'));
+
+            return;
+        }
+
+        session()->flash('status', __('Le staff peut de nouveau ajouter la vidéo de ce combat.'));
+        $this->redirectRoute('videos', ['retirees' => 1]);
     }
 
     public function render(ContestVideoService $videos): View

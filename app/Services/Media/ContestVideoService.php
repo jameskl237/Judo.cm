@@ -111,22 +111,33 @@ class ContestVideoService
 
             if ($video->withdrawn_at === null) {
                 $video->forceFill(['withdrawn_at' => now(), 'withdrawn_by_id' => $actor->id, 'withdrawal_reason' => $reason])->save();
-                $this->audit->record('video.retrait', $actor, $video->contest->draw->event, [...$this->details($video), 'raison' => $reason]);
+                $this->audit->record('video.retrait', $actor, $video->contest->draw->event, [...self::details($video), 'raison' => $reason]);
             }
         });
         $this->removeClips();
     }
 
-    /** Retrait fait par erreur : l'extrait est découpé de nouveau aux mêmes heures. */
-    public function restore(User $actor, ContestVideo $video): void
+    /**
+     * Retrait fait par erreur : l'extrait est découpé de nouveau aux mêmes heures.
+     *
+     * @return bool faux si la vidéo, ajoutée à la main puis effacée, doit être envoyée de nouveau
+     */
+    public function restore(User $actor, ContestVideo $video): bool
     {
         $this->authorizeWithdrawal($actor);
 
-        DB::transaction(function () use ($actor, $video) {
+        return DB::transaction(function () use ($actor, $video): bool {
             $video = ContestVideo::with('recording')->lockForUpdate()->findOrFail($video->id);
 
             if ($video->withdrawn_at === null) {
-                return;
+                return true;
+            }
+
+            if ($video->isLost()) {
+                $video->delete();
+                $this->audit->record('video.nouvel_ajout', $actor, $video->contest->draw->event, self::details($video));
+
+                return false;
             }
 
             if ($video->clip_removed_at !== null) {
@@ -140,7 +151,9 @@ class ContestVideoService
             }
 
             $video->forceFill(['withdrawn_at' => null, 'withdrawn_by_id' => null, 'withdrawal_reason' => null, 'clip_removed_at' => null])->save();
-            $this->audit->record('video.retablissement', $actor, $video->contest->draw->event, $this->details($video));
+            $this->audit->record('video.retablissement', $actor, $video->contest->draw->event, self::details($video));
+
+            return true;
         });
     }
 
@@ -250,8 +263,8 @@ class ContestVideoService
         });
     }
 
-    /** @return array<string, mixed> */
-    private function details(ContestVideo $video): array
+    /** Le combat, pour le journal. @return array<string, mixed> */
+    public static function details(ContestVideo $video): array
     {
         $contest = $video->contest;
 

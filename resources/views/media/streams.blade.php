@@ -38,6 +38,7 @@
         <x-details class="mt-4" :rows="[__('Prêtes') => $videos['ready'], __('À découper') => $videos['waiting']]" />
         <div class="mt-4 flex flex-wrap gap-3">
             @if ($videos['waiting']) <button type="button" wire:click="cut" wire:loading.attr="disabled" class="btn btn-primary">{{ __('Découper maintenant') }}</button> @endif
+            <a href="{{ route('events.videos.add', $event) }}" class="btn btn-light"><x-icon name="plus" />{{ __('Ajouter une vidéo') }}</a>
             @if ($videos['ready']) <a href="{{ route('videos', ['competition' => $event->id]) }}" target="_blank" class="btn btn-light">{{ __('Voir les vidéos') }}</a> @endif
         </div>
     </section>

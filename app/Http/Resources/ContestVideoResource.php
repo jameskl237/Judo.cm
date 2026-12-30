@@ -16,7 +16,7 @@ class ContestVideoResource extends JsonResource
         $contest = $this->contest;
 
         return [
-            'id' => $this->id, 'playback_url' => url($this->playback_url), 'starts_at' => $this->starts_at->toIso8601String(), 'ends_at' => $this->ends_at->toIso8601String(),
+            'id' => $this->id, 'playback_url' => url($this->playback_url), 'starts_at' => $this->starts_at->toIso8601String(), 'ends_at' => $this->ends_at?->toIso8601String(),
             'competition' => $contest->draw->event->only(['id', 'title']), 'category' => $contest->draw->category->only(['id', 'label']),
             'contest' => ['id' => $contest->id, 'stage' => $contest->stage(), 'white' => ResultsService::fighter($contest->white), 'blue' => ResultsService::fighter($contest->blue), ...$contest->outcome()],
         ];

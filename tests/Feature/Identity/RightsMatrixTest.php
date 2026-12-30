@@ -43,6 +43,7 @@ use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccountService;
 use App\Services\Media\ContestVideoService;
 use App\Services\Media\VideoStreamService;
+use App\Services\Media\VideoUploadService;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -193,6 +194,8 @@ class RightsMatrixTest extends TestCase
             'VID-01 préparer un direct, staff désigné' => [['administrator', 'technical_staff'], fn ($u) => app(VideoStreamService::class)->open($u, $event, 0)],
             'VID-01 dans un autre événement' => [['administrator'], fn ($u) => app(VideoStreamService::class)->open($u, $otherEvent, 0)],
             'VID-05 découper sans attendre, staff désigné' => [['administrator', 'technical_staff'], fn ($u) => app(ContestVideoService::class)->cutNow($u, $event)],
+            'VID-08 ajouter une vidéo, staff désigné' => [['administrator', 'technical_staff'], fn ($u) => app(VideoUploadService::class)->start($u, $this->contest($event), [])],
+            'VID-08 dans un autre événement' => [['administrator'], fn ($u) => app(VideoUploadService::class)->start($u, $this->contest($otherEvent), [])],
             'VID-10 retirer une vidéo' => [self::FEDERATION, fn ($u) => app(ContestVideoService::class)->withdraw($u, new ContestVideo, '')],
             'VID-10 voir les vidéos retirées' => [self::FEDERATION, fn ($u) => app(ContestVideoService::class)->withdrawn($u)],
             'Conception 10 changer sa photo' => [[...self::WITH_CLUB, 'athlete'], fn ($u) => $athletes->updatePhoto($u, $athlete, $photo())],

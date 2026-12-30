@@ -7,6 +7,7 @@ use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LicenceCardController;
 use App\Http\Controllers\ResultsPrintController;
+use App\Http\Controllers\VideoUploadController;
 use App\Livewire\Athletes;
 use App\Livewire\Competition;
 use App\Livewire\Events;
@@ -137,6 +138,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/mes-designations', Events\Designations::class)->middleware('can:view-designations')->name('designations');
     Route::get('/evenements/{event}/pesee', Events\WeighIns::class)->name('events.weigh-ins');
     Route::get('/evenements/{event}/combats', Competition\Contests::class)->name('events.contests');
+    Route::get('/evenements/{event}/videos/ajouter', Media\AddVideo::class)->name('events.videos.add');
+    Route::middleware('throttle:1200,1')->controller(VideoUploadController::class)->group(function () {
+        Route::post('/combats/{contest}/video', 'store')->name('videos.uploads.store');
+        Route::post('/videos/envois/{upload}', 'append')->name('videos.uploads.append');
+    });
     Route::get('/evenements/{event}/direct', Media\Streams::class)->name('events.streams');
     Route::get('/pupitre/{event}/{tatami}', Competition\Desk::class)->whereNumber('tatami')->name('desk');
     Route::controller(DeskController::class)->prefix('/pupitre/combats/{contest}')->group(function () {
