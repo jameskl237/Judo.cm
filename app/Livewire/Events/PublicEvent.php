@@ -7,6 +7,7 @@ use App\Services\Competition\CallService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ResultsService;
 use App\Services\Events\EntryService;
+use App\Services\Media\ContestVideoService;
 use App\Services\Media\VideoStreamService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -25,13 +26,14 @@ class PublicEvent extends Component
         $this->eventId = $event->id;
     }
 
-    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams): View
+    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams, ContestVideoService $videos): View
     {
         $event = Event::public()->with(['region', 'categories', 'minGrade'])->findOrFail($this->eventId);
 
         return view('events.public-event', [
             'event' => $event,
             'filmed' => $streams->live($event)->isNotEmpty(),
+            'hasVideos' => $videos->exist($event),
             'hasOrder' => $calls->isVisible($event),
             'hasResults' => $results->hasStarted($event),
             'hasDraws' => $draws->public($event)->exists(),

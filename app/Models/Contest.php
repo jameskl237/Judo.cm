@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Combat d'un tirage, ou place d'un exempt. */
 class Contest extends Model
@@ -67,6 +68,12 @@ class Contest extends Model
     public function referees(): HasMany
     {
         return $this->hasMany(ContestReferee::class)->orderBy('position');
+    }
+
+    /** @return HasOne<ContestVideo, $this> */
+    public function video(): HasOne
+    {
+        return $this->hasOne(ContestVideo::class);
     }
 
     /** Un des combattants sort de cet autre combat du même tirage, ou de sa poule. */

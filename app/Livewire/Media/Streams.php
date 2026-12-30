@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\VideoStream;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
+use App\Services\Media\ContestVideoService;
 use App\Services\Media\SimulatedVideo;
 use App\Services\Media\VideoStreamService;
 use Illuminate\Contracts\View\View;
@@ -51,6 +52,12 @@ class Streams extends Component
         $this->showing = $this->showing === $streamId ? null : $streamId;
     }
 
+    public function cut(ContestVideoService $videos): void
+    {
+        $count = $videos->cutNow(Auth::user(), $this->event());
+        session()->flash('status', $count === 0 ? __('Aucune vidéo à découper.') : __('Vidéos découpées : :count', ['count' => $count]));
+    }
+
     /** Joue le rôle de la caméra, en développement seulement. */
     public function simulate(string $streamId, bool $receiving, VideoStreamService $streams): void
     {
@@ -60,7 +67,7 @@ class Streams extends Component
         $streams->signal($stream->provider, $stream->provider_reference, $receiving);
     }
 
-    public function render(VideoStreamService $streams, DeskService $desk): View
+    public function render(VideoStreamService $streams, DeskService $desk, ContestVideoService $videos): View
     {
         $event = $this->event();
         $open = $streams->of(Auth::user(), $event);
@@ -69,6 +76,7 @@ class Streams extends Component
             'event' => $event,
             'editable' => DrawService::isOpen($event),
             'streams' => $open,
+            'videos' => $videos->progress(Auth::user(), $event),
             'tatamis' => range(1, max($desk->tatamis($event), (int) $open->keys()->max())),
             'simulated' => config('services.video.provider') === 'simulated',
         ]);

@@ -285,6 +285,27 @@ class DeskService
         return $this->public($this->describe($contest, $this->actions($contest)));
     }
 
+    /**
+     * De hajime à la fin du combat, pour découper sa vidéo (VID-05). Un résultat rouvert plus tard ne l'allonge pas.
+     *
+     * @return array{from: CarbonImmutable, to: CarbonImmutable}|null null si le combat n'a pas été disputé
+     */
+    public function played(Contest $contest): ?array
+    {
+        $actions = $this->actions($contest)->takeUntil(fn (ContestAction $action): bool => $action->type === ContestActionType::Reopen)->values();
+        $cancelled = $actions->where('type', ContestActionType::Undo)->pluck('cancels_id');
+        $first = $actions->first(fn (ContestAction $action): bool => $action->type === ContestActionType::Hajime && ! $cancelled->contains($action->id));
+
+        if ($first === null) {
+            return null;
+        }
+
+        // Fin du temps ou de l'immobilisation, sans action ; ou dernière décision, comme hantei.
+        $last = $actions->reject(fn (ContestAction $action): bool => $action->type->isCorrection())->last()->occurred_at;
+
+        return ['from' => $first->occurred_at, 'to' => $last->max(CarbonImmutable::createFromTimestampMs($this->replay($contest, $actions)->stoppedAt()))];
+    }
+
     /** Nombre de tatamis, même si un réglage a changé depuis la répartition. */
     public function tatamis(Event $event): int
     {

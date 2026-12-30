@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\RankingController;
 use App\Http\Controllers\Api\ResultsController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TransferController;
+use App\Http\Controllers\Api\VideoController;
 use App\Http\Controllers\Api\VideoStreamController;
 use App\Http\Controllers\DeskController;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +44,8 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('athletes/{athlete}/results', [AthleteController::class, 'results']);
     Route::get('rankings', [RankingController::class, 'athletes']);
     Route::get('rankings/medals', [RankingController::class, 'medals']);
+    Route::get('videos', [VideoController::class, 'index']);
+    Route::get('videos/{video}', [VideoController::class, 'show']);
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);

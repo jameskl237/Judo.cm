@@ -4,6 +4,8 @@ namespace App\Services\Media;
 
 use App\Contracts\VideoProvider;
 use App\Models\Event;
+use App\Models\VideoRecording;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
@@ -12,7 +14,7 @@ use Illuminate\Support\Str;
  */
 class SimulatedVideo implements VideoProvider
 {
-    public const PLAYBACK = '/videos/direct-test.mp4';
+    public const PLAYBACK = '/images/direct-test.mp4';
 
     public function name(): string
     {
@@ -27,4 +29,9 @@ class SimulatedVideo implements VideoProvider
     }
 
     public function close(string $reference): void {}
+
+    public function clip(VideoRecording $recording, CarbonImmutable $from, CarbonImmutable $to): VideoClip
+    {
+        return new VideoClip('SIM-'.Str::upper(Str::random(10)), self::PLAYBACK);
+    }
 }

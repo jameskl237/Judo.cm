@@ -53,7 +53,7 @@ class ResultsService
     /** Derniers résultats validés, sans les victoires sans adversaire. @return Collection<int, Contest> */
     public function latest(Event $event, int $limit = 10): Collection
     {
-        return $this->contests($event)->whereNotNull('called_at')->where('state', ContestState::Finished)->with(self::FIGHTERS)->latest('finished_at')->latest('id')->limit($limit)->get()->toBase();
+        return $this->contests($event)->whereNotNull('called_at')->where('state', ContestState::Finished)->with(['video', ...self::FIGHTERS])->latest('finished_at')->latest('id')->limit($limit)->get()->toBase();
     }
 
     /** La compétition a commencé : la page des résultats a quelque chose à montrer. */

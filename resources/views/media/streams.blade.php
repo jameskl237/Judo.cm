@@ -32,4 +32,13 @@
             </li>
         @endforeach
     </ul>
+    <section class="card" aria-labelledby="videos-title">
+        <h2 id="videos-title" class="text-lg font-extrabold">{{ __('Vidéos des combats') }}</h2>
+        <p class="mt-1 text-muted">{{ __('Chaque combat filmé est découpé tout seul, de hajime à la fin, dans les minutes qui suivent son résultat.') }}</p>
+        <x-details class="mt-4" :rows="[__('Prêtes') => $videos['ready'], __('À découper') => $videos['waiting']]" />
+        <div class="mt-4 flex flex-wrap gap-3">
+            @if ($videos['waiting']) <button type="button" wire:click="cut" wire:loading.attr="disabled" class="btn btn-primary">{{ __('Découper maintenant') }}</button> @endif
+            @if ($videos['ready']) <a href="{{ route('videos', ['competition' => $event->id]) }}" target="_blank" class="btn btn-light">{{ __('Voir les vidéos') }}</a> @endif
+        </div>
+    </section>
 </div>

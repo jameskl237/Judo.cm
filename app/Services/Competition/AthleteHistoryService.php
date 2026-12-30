@@ -61,7 +61,7 @@ class AthleteHistoryService
     {
         $entries = Entry::where('athlete_id', $athlete->id)->pluck('id')->all();
 
-        return $this->fought($entries)->with(['draw.event', 'draw.category', 'white.athlete', 'white.club.region', 'blue.athlete', 'blue.club.region'])
+        return $this->fought($entries)->with(['video', 'draw.event', 'draw.category', 'white.athlete', 'white.club.region', 'blue.athlete', 'blue.club.region'])
             ->latest('finished_at')->latest('id')->limit($limit)->get()->toBase()
             ->map(fn (Contest $contest): array => [
                 'contest' => $contest, 'opponent' => in_array($contest->white_entry_id, $entries, true) ? $contest->blue : $contest->white,

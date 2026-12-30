@@ -1,4 +1,3 @@
-@php($sides = ['white' => [__('Blanc'), 'bg-white'], 'blue' => [__('Bleu'), 'bg-blue-800']])
 <div class="space-y-6" wire:poll.15s>
     @assets @vite('resources/js/app.js') @endassets
     <a href="{{ route('calendar.show', $event) }}" class="link">← {{ $event->title }}</a>
@@ -42,13 +41,8 @@
                     @foreach ($latest as $contest)
                         <li wire:key="last-{{ $contest->id }}" class="py-3">
                             <p class="flex justify-between gap-3 text-sm text-muted"><span>{{ $contest->draw->category->label }} · {{ $contest->stage() }}</span><span class="shrink-0 tabular-nums">{{ $contest->finished_at->timezone('Africa/Douala')->format('H:i') }}</span></p>
-                            @foreach ($sides as $side => [$color, $tone])
-                                @php($won = $contest->winner_entry_id === $contest->$side->id)
-                                <p class="mt-1 flex items-center gap-2"><i class="size-3 shrink-0 rounded-sm border border-muted/60 {{ $tone }}" aria-hidden="true"></i><span class="sr-only">{{ $color }} : </span>
-                                    <span @class(['min-w-0', 'font-bold' => $won, 'text-muted' => ! $won])>{{ $contest->$side->person_name }} <span class="text-sm font-normal text-muted">{{ $contest->$side->club->name }}</span></span>
-                                    @if ($won) <span class="ml-auto shrink-0 rounded bg-black px-1.5 py-0.5 text-xs font-bold text-white uppercase"><span class="sr-only">{{ __('Vainqueur :') }} </span>{{ $contest->win_reason->label() }}</span> @endif</p>
-                            @endforeach
-                            @unless ($contest->winner_entry_id) <p class="mt-1 text-sm font-semibold">{{ __('Aucun vainqueur') }}</p> @endunless
+                            <x-contest-sides :$contest />
+                            @if ($contest->video) <a href="{{ route('videos.show', $contest->video) }}" class="link mt-1 inline-block text-sm" aria-label="{{ __('Voir la vidéo : :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name]) }}">{{ __('Voir la vidéo') }}</a> @endif
                         </li>
                     @endforeach
                 </ol>

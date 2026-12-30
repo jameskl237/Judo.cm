@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Contracts\VideoProvider;
 use App\Models\Event;
 use App\Models\User;
+use App\Models\VideoRecording;
 use App\Models\VideoStream;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
@@ -65,18 +66,29 @@ class VideoStreamService
                 return;
             }
 
+            $this->endRecording($stream);
             $stream->delete();
             $this->audit->record('direct.arret', $actor, $stream->event, ['tatami' => $stream->tatami]);
             app(VideoProvider::class)->close($stream->provider_reference);
         });
     }
 
-    /** Le service vidéo signale que l'image de la caméra arrive, ou n'arrive plus. */
+    /** Le service vidéo signale que l'image de la caméra arrive, ou n'arrive plus. Il enregistre tout ce qu'il reçoit (VID-05). */
     public function signal(string $provider, string $reference, bool $receiving): void
     {
-        $streams = VideoStream::where(['provider' => $provider, 'provider_reference' => $reference]);
-        // Un signal répété ne change pas l'heure de début.
-        $receiving ? $streams->whereNull('live_since')->update(['live_since' => now()]) : $streams->update(['live_since' => null]);
+        DB::transaction(function () use ($provider, $reference, $receiving) {
+            $stream = VideoStream::where(['provider' => $provider, 'provider_reference' => $reference])->lockForUpdate()->first();
+
+            // Un signal répété ne change pas l'heure de début.
+            if ($stream === null || $receiving === ($stream->live_since !== null)) {
+                return;
+            }
+
+            $stream->forceFill(['live_since' => $receiving ? now() : null])->save();
+            $receiving ? (new VideoRecording)->forceFill([
+                'event_id' => $stream->event_id, 'tatami' => $stream->tatami, 'provider' => $provider, 'provider_reference' => $reference, 'started_at' => now(),
+            ])->save() : $this->endRecording($stream);
+        });
     }
 
     /** Les directs préparés, pour le staff. @return Collection<int, VideoStream> par tatami */
@@ -93,6 +105,11 @@ class VideoStreamService
         return DrawService::isOpen($event)
             ? VideoStream::where('event_id', $event->id)->whereNotNull('live_since')->orderBy('tatami')->get()->keyBy('tatami')
             : new Collection;
+    }
+
+    private function endRecording(VideoStream $stream): void
+    {
+        VideoRecording::where(['provider' => $stream->provider, 'provider_reference' => $stream->provider_reference])->whereNull('ended_at')->update(['ended_at' => now()]);
     }
 
     private function authorize(User $actor, Event $event): void

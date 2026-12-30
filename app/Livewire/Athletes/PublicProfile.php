@@ -6,6 +6,7 @@ use App\Models\Athlete;
 use App\Services\Athletes\AthleteService;
 use App\Services\Competition\AthleteHistoryService;
 use App\Services\Competition\RankingService;
+use App\Services\Media\ContestVideoService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -24,7 +25,7 @@ class PublicProfile extends Component
         $this->athleteId = $athlete->id;
     }
 
-    public function render(AthleteService $service, AthleteHistoryService $history, RankingService $ranking): View
+    public function render(AthleteService $service, AthleteHistoryService $history, RankingService $ranking, ContestVideoService $videos): View
     {
         $athlete = Athlete::with(['club.region', 'grade', 'weightCategory'])->findOrFail($this->athleteId);
 
@@ -33,6 +34,7 @@ class PublicProfile extends Component
         return view('athletes.public-profile', [
             'athlete' => $athlete, 'ageCategory' => $service->ageCategory($athlete),
             'competitions' => $competitions, 'medals' => AthleteHistoryService::medals($competitions), 'contests' => $history->contests($athlete), 'statistics' => $history->statistics($athlete), 'rankings' => $ranking->of($athlete),
+            'hasVideos' => $videos->published(['athlete' => $athlete->id])->exists(),
         ])
             ->title($athlete->full_name);
     }

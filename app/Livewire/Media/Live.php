@@ -6,6 +6,7 @@ use App\Enums\EventType;
 use App\Models\Event;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
+use App\Services\Media\ContestVideoService;
 use App\Services\Media\VideoStreamService;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -39,7 +40,7 @@ class Live extends Component
         $this->tatami = $tatami;
     }
 
-    public function render(VideoStreamService $streams, DeskService $desk, CallService $calls): View
+    public function render(VideoStreamService $streams, DeskService $desk, CallService $calls, ContestVideoService $videos): View
     {
         $event = Event::public()->where('type', EventType::Competition)->findOrFail($this->eventId);
         $live = $streams->live($event);
@@ -51,6 +52,7 @@ class Live extends Component
         return view('media.live', [
             'event' => $event,
             'streams' => $live,
+            'hasVideos' => $live->isEmpty() && $videos->exist($event),
             'shown' => $shown,
             'stream' => $live->get($shown),
             'contest' => $contest,

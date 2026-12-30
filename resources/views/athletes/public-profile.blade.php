@@ -71,10 +71,12 @@
                     <li class="py-3">
                         <p class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"><span class="min-w-0">{{ __('contre') }} <a href="{{ route('judokas.show', $opponent->athlete_id) }}" class="font-bold hover:underline">{{ $opponent->person_name }}</a> <span class="text-sm text-muted">{{ $opponent->club->name }}</span></span>
                             <x-badge :tone="$won ? 'green' : 'gray'">{{ $won === null ? __('Aucun vainqueur') : ($won ? __('Victoire') : __('Défaite')).' · '.$contest->win_reason->label() }}</x-badge></p>
-                        <p class="mt-0.5 text-sm text-muted">{{ $contest->finished_at->timezone('Africa/Douala')->format(__('d/m/Y')) }} · {{ $contest->draw->event->title }} · {{ $contest->stage() }}</p>
+                        <p class="mt-0.5 text-sm text-muted">{{ $contest->finished_at->timezone('Africa/Douala')->format(__('d/m/Y')) }} · {{ $contest->draw->event->title }} · {{ $contest->stage() }}
+                            @if ($contest->video) · <a href="{{ route('videos.show', $contest->video) }}" class="link" aria-label="{{ __('Voir la vidéo : :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name]) }}">{{ __('Voir la vidéo') }}</a> @endif</p>
                     </li>
                 @endforeach
             </ol>
+            @if ($hasVideos) <a href="{{ route('videos', ['athlete' => $athlete->id]) }}" class="btn btn-light mt-4"><x-icon name="video" />{{ __('Toutes ses vidéos') }}</a> @endif
         </section>
     @endif
 </div>
