@@ -8,6 +8,7 @@ use App\Http\Resources\DrawResource;
 use App\Models\Draw;
 use App\Models\Event;
 use App\Services\Competition\DrawService;
+use App\Services\Competition\SeedingService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
@@ -60,6 +61,19 @@ class Draws extends Component
         $last = Draw::where(['event_id' => $this->eventId, 'event_category_id' => $category])->latest('id')->first();
         $this->format = $last?->settings['format'] ?? '';
         $this->ranks = array_map(strval(...), $last?->seeds() ?? []);
+
+        if ($last === null) {
+            $this->propose(app(SeedingService::class));
+        }
+    }
+
+    /** Numérote d'après l'édition précédente ; l'agent peut encore tout changer. */
+    public function propose(SeedingService $seeding): void
+    {
+        $category = $this->event()->categories()->find($this->category);
+        $order = $category ? array_keys($seeding->places($this->event(), $category)) : [];
+        $this->ranks = array_map(fn (int $index): string => (string) ($index + 1), array_flip($order));
+        $this->resetErrorBag();
     }
 
     public function saveSettings(DrawService $draws): void
@@ -67,6 +81,7 @@ class Draws extends Component
         $this->resetErrorBag();
         $input = array_map(fn (mixed $value): mixed => $value === '' ? null : $value, $this->settings);
         $this->settings = $draws->settings($draws->configure(Auth::user(), $this->event(), $input));
+        $this->select($this->category);
         session()->flash('status', __('Critères enregistrés. Ils s\'appliquent aux prochains tirages.'));
     }
 
@@ -119,7 +134,7 @@ class Draws extends Component
         session()->flash('status', __('Tirage retiré. Vous pouvez le refaire.'));
     }
 
-    public function render(DrawService $draws): View
+    public function render(DrawService $draws, SeedingService $seeding): View
     {
         $this->authorize('manage-draws');
         $event = $this->event();
@@ -144,6 +159,10 @@ class Draws extends Component
             'unweighed' => $category ? $category->entries()->where('status', 'validated')->doesntHave('weighIns')->count() : 0,
             'unpaid' => $category ? $event->entries()->with('weighIn')->where('status', 'awaiting_payment')->get()->where('weighIn.event_category_id', $category->id)->count() : 0,
             'withdrawn' => $category ? Draw::with('withdrawnBy')->where(['event_category_id' => $category->id, 'status' => DrawStatus::Withdrawn])->latest('id')->get() : collect(),
+            'previous' => $seeding->previous($event),
+            'sameName' => $seeding->sameName($event),
+            'candidates' => $seeding->candidates($event),
+            'places' => $category ? $seeding->places($event, $category) : [],
             'seedCount' => $draws->settings($event)['seeds'],
         ]);
     }

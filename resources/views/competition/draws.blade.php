@@ -37,7 +37,7 @@
                 @endif
             </section>
             @if ($open)
-                <details class="card" @if ($errors->hasAny(['pool_max', 'groups_max'])) open @endif wire:ignore.self>
+                <details class="card" @if ($errors->hasAny(['pool_max', 'groups_max', 'previous'])) open @endif wire:ignore.self>
                     <summary class="cursor-pointer text-lg font-extrabold">{{ __('Critères de la compétition') }}</summary>
                     <form wire:submit="saveSettings" class="mt-4 grid gap-4">
                         @foreach (['pool_max' => [__('Poule unique jusqu’à'), __('2 à 10 athlètes')], 'groups_max' => [__('Poules puis tableau jusqu’à'), __('Vide : jamais. Au-delà, élimination directe avec repêchage.')]] as $name => [$label, $hint])
@@ -47,6 +47,13 @@
                         @endforeach
                         <div><label for="seeds" class="mb-1.5 block text-sm font-semibold">{{ __('Têtes de série au plus') }}</label>
                             <select id="seeds" wire:model="settings.seeds" class="input"><option value="0">{{ __('Aucune') }}</option><option value="4">4</option><option value="8">8</option></select></div>
+                        <div><label for="previous" class="mb-1.5 block text-sm font-semibold">{{ __('Édition précédente') }}</label>
+                            <select id="previous" wire:model="settings.previous" class="input" aria-describedby="previous-hint">
+                                <option value="">{{ $sameName ? __('Automatique : :title', ['title' => $sameName->title.' · '.$sameName->dates]) : __('Automatique : aucune du même nom') }}</option>
+                                <option value="{{ App\Services\Competition\SeedingService::MANUAL }}">{{ __('Aucune : têtes de série à la main') }}</option>
+                                @foreach ($candidates as $option) <option value="{{ $option->id }}">{{ $option->title }} · {{ $option->dates }}</option> @endforeach
+                            </select>
+                            <p id="previous-hint" @class(['mt-1.5 text-sm', 'font-medium text-flag-red' => $errors->has('previous'), 'text-muted' => ! $errors->has('previous')])>{{ $errors->first('previous') ?: __('Ses places, du 1er aux 7es, donnent les têtes de série.') }}</p></div>
                         <x-checkbox name="settings.separate_clubs">{{ __('Éloigner les athlètes d’un même club') }}</x-checkbox>
                         <x-checkbox name="settings.separate_regions">{{ __('Éloigner aussi ceux d’une même région') }}</x-checkbox>
                         <button class="btn btn-light" wire:loading.attr="disabled">{{ __('Enregistrer les critères') }}</button>
@@ -103,13 +110,18 @@
                         </x-select>
                         @if ($seedCount)
                             <div><h3 class="text-sm font-semibold">{{ __('Têtes de série') }}</h3>
-                                <p class="mt-1 text-sm text-muted">{{ __('Numérotez-les dans l’ordre du classement national. Le classement les placera seul quand il existera sur Judo.cm.') }}</p></div>
+                                <p class="mt-1 text-sm text-muted">{{ match (true) {
+                                    $places !== [] => __('Proposées d’après les places de :title (:dates). Vous pouvez les changer.', ['title' => $previous->title, 'dates' => $previous->dates]),
+                                    $previous !== null => __('Aucun athlète classé à :title n’est engagé ici : numérotez-les à la main, ou laissez vide.', ['title' => $previous->title]),
+                                    default => __('Pas d’édition précédente : numérotez-les à la main, ou laissez vide.'),
+                                } }}</p>
+                                @if ($places !== []) <button type="button" wire:click="propose" class="link mt-1 text-sm">{{ __('Reprendre les places de l’édition précédente') }}</button> @endif</div>
                             <x-form-errors name="seeds" />
                             @foreach ($errors->get('seeds.*') as $messages) <p class="text-sm font-medium text-flag-red">{{ $messages[0] }}</p> @endforeach
                             <ul class="grid gap-x-6 sm:grid-cols-2">
                                 @foreach ($entries as $entry)
                                     <li wire:key="rank-{{ $entry->id }}" class="flex items-center justify-between gap-3 border-b border-line py-2">
-                                        <span class="min-w-0"><span class="block font-semibold">{{ $entry->person_name }}</span><span class="block text-sm text-muted">{{ $entry->club->name }}</span></span>
+                                        <span class="min-w-0"><span class="block font-semibold">{{ $entry->person_name }}</span><span class="block text-sm text-muted">{{ $entry->club->name }}@isset($places[$entry->id]) · {{ __('place précédente : :place', ['place' => $places[$entry->id]]) }}@endisset</span></span>
                                         <select wire:model="ranks.{{ $entry->id }}" aria-label="{{ __('Tête de série de :person_name', ['person_name' => $entry->person_name]) }}" class="input w-20! shrink-0 px-2!"><option value="">—</option>
                                             @for ($rank = 1; $rank <= min($seedCount, $entries->count()); $rank++) <option value="{{ $rank }}">{{ __('TS:rank', ['rank' => $rank]) }}</option> @endfor
                                         </select></li>

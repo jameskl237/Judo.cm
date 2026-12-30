@@ -161,7 +161,7 @@ class DrawTest extends TestCase
         $half = fn (Entry $entry): int => intdiv($draw->contests()->where('round', 8)->where(fn ($query) => $query
             ->where('white_entry_id', $entry->id)->orWhere('blue_entry_id', $entry->id))->sole()->position - 1, 2);
         $this->assertSame([0, 1], [$half($entries[5]), $half($entries[2])]);
-        $this->assertInvalid('seeds', fn () => $this->draw(input: ['seeds' => $entries->take(5)->pluck('id')->all()]));
+        $this->assertInvalid('seeds', fn () => $this->draw(input: ['seeds' => [...$entries->pluck('id'), 'neuf']]));
         $this->assertInvalid('seeds.0', fn () => $this->draw(input: ['seeds' => [$this->athletes(1, 81)[0]->id]]));
     }
 

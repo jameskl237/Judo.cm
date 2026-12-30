@@ -916,7 +916,6 @@
     "Nouvelle photo": "New photo",
     "Numéro à débiter": "Number to charge",
     "Numérotez les têtes de série de 1 en 1, sans doublon ni trou.": "Number the seeds 1, 2, 3…, with no duplicate and no gap.",
-    "Numérotez-les dans l’ordre du classement national. Le classement les placera seul quand il existera sur Judo.cm.": "Number them in national ranking order. The ranking will place them automatically once it exists on Judo.cm.",
     "N° de licence": "Licence no.",
     "Objet": "Subject",
     "Obligatoire pour les comptes fédéraux": "Required for federation accounts",
@@ -1673,5 +1672,15 @@
     "points": "points",
     "Détail des points": "Points breakdown",
     "Aucun athlète n’a encore de points dans cette catégorie.": "No athlete has points in this category yet.",
-    "N° :rank": "No. :rank"
+    "N° :rank": "No. :rank",
+    "Édition précédente": "Previous edition",
+    "Automatique : :title": "Automatic: :title",
+    "Automatique : aucune du même nom": "Automatic: none with the same name",
+    "Aucune : têtes de série à la main": "None: seeds set by hand",
+    "Ses places, du 1er aux 7es, donnent les têtes de série.": "Its places, from 1st to 7th, give the seeds.",
+    "Proposées d’après les places de :title (:dates). Vous pouvez les changer.": "Suggested from the places at :title (:dates). You can change them.",
+    "Aucun athlète classé à :title n’est engagé ici : numérotez-les à la main, ou laissez vide.": "No athlete placed at :title is entered here: number them by hand, or leave empty.",
+    "Pas d’édition précédente : numérotez-les à la main, ou laissez vide.": "No previous edition: number them by hand, or leave empty.",
+    "Reprendre les places de l’édition précédente": "Use the places from the previous edition",
+    "place précédente : :place": "previous place: :place"
 }

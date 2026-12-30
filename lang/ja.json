@@ -916,7 +916,6 @@
     "Nouvelle photo": "新しい写真",
     "Numéro à débiter": "支払いに使う電話番号",
     "Numérotez les têtes de série de 1 en 1, sans doublon ni trou.": "シードは1から順に、重複や欠番なく番号を付けてください。",
-    "Numérotez-les dans l’ordre du classement national. Le classement les placera seul quand il existera sur Judo.cm.": "全国ランキング順に番号を付けてください。Judo.cmにランキングができれば自動で配置されます。",
     "N° de licence": "ライセンス番号",
     "Objet": "対象",
     "Obligatoire pour les comptes fédéraux": "連盟アカウントでは必須",
@@ -1673,5 +1672,15 @@
     "points": "ポイント",
     "Détail des points": "ポイントの内訳",
     "Aucun athlète n’a encore de points dans cette catégorie.": "この階級でポイントを獲得した選手はまだいません。",
-    "N° :rank": ":rank位"
+    "N° :rank": ":rank位",
+    "Édition précédente": "前回大会",
+    "Automatique : :title": "自動::title",
+    "Automatique : aucune du même nom": "自動:同名の大会なし",
+    "Aucune : têtes de série à la main": "なし:シードは手動で設定",
+    "Ses places, du 1er aux 7es, donnent les têtes de série.": "前回の1位から7位までがシードになります。",
+    "Proposées d’après les places de :title (:dates). Vous pouvez les changer.": ":title(:dates)の順位から提案しています。変更できます。",
+    "Aucun athlète classé à :title n’est engagé ici : numérotez-les à la main, ou laissez vide.": ":title の入賞者はこの階級にいません。手動で番号を付けるか、空のままにしてください。",
+    "Pas d’édition précédente : numérotez-les à la main, ou laissez vide.": "前回大会がありません。手動で番号を付けるか、空のままにしてください。",
+    "Reprendre les places de l’édition précédente": "前回大会の順位を使う",
+    "place précédente : :place": "前回順位::place"
 }

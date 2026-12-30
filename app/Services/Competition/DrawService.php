@@ -34,8 +34,8 @@ use Illuminate\Validation\ValidationException;
 /** Tirages (CMP-01 à CMP-04) : la fédération règle, tire, contrôle puis publie. */
 class DrawService
 {
-    /** Valeurs du cahier de conception, chapitre 08. */
-    public const DEFAULTS = ['pool_max' => 5, 'groups_max' => null, 'seeds' => 4, 'separate_clubs' => true, 'separate_regions' => false];
+    /** Valeurs du cahier de conception, chapitre 08. previous : édition dont viennent les têtes de série, null pour la dernière du même nom. */
+    public const DEFAULTS = ['pool_max' => 5, 'groups_max' => null, 'seeds' => 8, 'separate_clubs' => true, 'separate_regions' => false, 'previous' => null];
 
     /** Une poule imposée reste jouable en une journée. */
     private const POOL_LIMIT = 10;
@@ -55,6 +55,7 @@ class DrawService
             'pool_max' => ['bail', 'required', 'integer', 'between:2,'.self::POOL_LIMIT],
             'groups_max' => ['bail', 'nullable', 'integer', 'gt:pool_max', 'min:'.DrawFormat::Groups->minimum(), 'max:64'],
             'seeds' => ['required', Rule::in([0, 4, 8])],
+            'previous' => ['nullable', 'string', Rule::in([SeedingService::MANUAL, ...$this->seeding()->candidates($event)->pluck('id')])],
             'separate_clubs' => ['required', 'boolean'],
             'separate_regions' => ['required', 'boolean'],
         ], ['groups_max.gt' => __('Ce nombre doit dépasser celui de la poule unique.')])->validate();
@@ -64,6 +65,7 @@ class DrawService
             $settings = [
                 'pool_max' => (int) $data['pool_max'], 'groups_max' => ($data['groups_max'] ?? null) === null ? null : (int) $data['groups_max'], 'seeds' => (int) $data['seeds'],
                 'separate_clubs' => filter_var($data['separate_clubs'], FILTER_VALIDATE_BOOLEAN), 'separate_regions' => filter_var($data['separate_regions'], FILTER_VALIDATE_BOOLEAN),
+                'previous' => $data['previous'] ?? null,
             ];
 
             // MySQL ne garde pas l'ordre des clés : on compare sans lui.
@@ -85,7 +87,7 @@ class DrawService
     /**
      * Tire une catégorie. Un brouillon se relance avec une nouvelle graine ; chaque essai reste dans le journal.
      *
-     * @param  array<string, mixed>  $input  format imposé, et seeds : engagements dans l'ordre du classement national
+     * @param  array<string, mixed>  $input  format imposé, et seeds : engagements dans l'ordre ; sans seeds, les places de l'édition précédente
      */
     public function generate(User $actor, Event $event, string $categoryId, array $input = []): Draw
     {
@@ -101,6 +103,7 @@ class DrawService
             }
 
             $entries = $this->eligible($event)->where('event_category_id', $category->id)->with('club')->orderBy('id')->get();
+            $input['seeds'] ??= array_keys($this->seeding()->places($event, $category));
             $settings = ['version' => DrawEngine::VERSION, 'format' => null, ...$this->settings($event)];
             [$settings['format'], $seeds] = $this->options($input, $entries->modelKeys(), $settings['seeds']);
             $entrants = $entries->toBase()->map(fn (Entry $entry): array => [
@@ -283,6 +286,12 @@ class DrawService
         }
 
         return [$format?->value, array_map(fn (int $rank): int => $rank + 1, array_flip($data['seeds'] ?? []))];
+    }
+
+    /** Demandé au moment voulu : SeedingService a lui-même besoin de ce service. */
+    private function seeding(): SeedingService
+    {
+        return app(SeedingService::class);
     }
 
     /** @param list<array{type: string, id: string, count: int, round: ?int}> $clashes @return list<string> */
