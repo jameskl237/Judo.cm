@@ -1811,5 +1811,13 @@
     "retard de l'image": "picture delay",
     "Tatami :tatami : le score attend l'image :seconds s.": "Mat :tatami: the score waits :seconds s for the picture.",
     "Retard de l’image, en secondes": "Picture delay, in seconds",
-    "Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.": "Open the public page next to the mat and count the seconds between a move and its arrival on screen. The score on the picture waits as long."
+    "Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.": "Open the public page next to the mat and count the seconds between a move and its arrival on screen. The score on the picture waits as long.",
+    "Partager": "Share",
+    "Commencer à": "Start at",
+    "Pour choisir un autre moment, déplacez la vidéo ou mettez-la en pause.": "To choose another moment, move the video or pause it.",
+    "Lien à partager": "Link to share",
+    "Copier le lien": "Copy the link",
+    "Envoyer": "Send",
+    "Lien copié.": "Link copied.",
+    "Copie impossible : sélectionnez le lien et copiez-le.": "Could not copy: select the link and copy it."
 }

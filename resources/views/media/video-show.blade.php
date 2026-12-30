@@ -1,4 +1,5 @@
 <div class="space-y-5">
+    @assets @vite('resources/js/app.js') @endassets
     <a href="{{ route('videos', ['competition' => $event->id]) }}" class="link">← {{ __('Vidéos de la compétition') }}</a>
     <x-page-header :title="$contest->draw->category->label.' · '.$contest->stage()" :subtitle="$event->title.' · '.$video->starts_at->timezone('Africa/Douala')->format(__('d/m/Y à H:i'))" />
     <x-status />
@@ -10,7 +11,12 @@
     @endif
     <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         @if ($video->withdrawn_at) <p class="card text-muted">{{ __('Cette vidéo n’est plus diffusée.') }}</p>
-        @else <x-video-player :src="$video->playback_url" :label="__('Vidéo du combat, :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name])" /> @endif
+        @else
+            <div x-data="share({ url: @js(route('videos.show', $video)), title: @js(__(':white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name])) })" x-on:pause.capture="read()" x-on:seeked.capture="read()">
+                <x-video-player :src="$video->playback_url" :label="__('Vidéo du combat, :white contre :blue', ['white' => $contest->white->person_name, 'blue' => $contest->blue->person_name])" />
+                <x-share-video class="mt-4" />
+            </div>
+        @endif
         <section class="card" aria-labelledby="fight-title">
             <h2 id="fight-title" class="text-lg font-extrabold">{{ __('Le combat') }}</h2>
             <div class="mt-2"><x-contest-sides :$contest links /></div>
