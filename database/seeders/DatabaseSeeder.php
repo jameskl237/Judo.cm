@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\Club;
 use App\Models\Entry;
+use App\Models\Event;
 use App\Models\Fee;
 use App\Models\Grade;
 use App\Models\Licence;
@@ -24,6 +25,7 @@ use App\Services\Federation\AnnouncementService;
 use App\Services\Federation\LicenceService;
 use App\Services\Payments\PaymentService;
 use App\Services\Payments\SimulatedGateway;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 
 /**
@@ -156,10 +158,12 @@ class DatabaseSeeder extends Seeder
     private function weighIn(EventService $events, EntryService $entries, DesignationService $designations): void
     {
         [$president, $agent] = [User::firstWhere('email', 'president@judo.test'), User::firstWhere('email', 'agent@judo.test')];
-        $tomorrow = today()->addDay()->toDateString();
+        // Le jour de Douala : entre minuit et une heure, today() est encore la veille.
+        $today = Event::today();
+        $tomorrow = CarbonImmutable::parse($today)->addDay()->toDateString();
         $event = $events->publish($agent, $events->create($agent, [
             'type' => 'competition', 'title' => 'Open de Douala', 'region_id' => Region::firstWhere('code', 'LIT')->id, 'city' => 'Douala',
-            'starts_on' => $tomorrow, 'ends_on' => $tomorrow, 'entry_deadline' => today()->toDateString(), 'categories' => WeightCategory::pluck('id')->all(),
+            'starts_on' => $tomorrow, 'ends_on' => $tomorrow, 'entry_deadline' => $today, 'categories' => WeightCategory::pluck('id')->all(),
         ]));
         app(CategoryChangeService::class)->configure($president, $event, ['accepted' => true, 'fee' => 10000]);
         foreach (['staff' => ['technical_staff', 'Responsable de la pesée'], 'arbitre' => ['referee', 'National']] as $login => [$role, $position]) {
