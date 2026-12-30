@@ -1,5 +1,6 @@
 import './desk';
 import './live';
+import './player';
 import './scoreboard';
 import './upload';
 

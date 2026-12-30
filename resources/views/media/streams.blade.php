@@ -5,6 +5,7 @@
     </x-page-header>
     <x-status />
     <x-form-errors name="stream" />
+    <x-form-errors name="delay" />
     @if (! $editable) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('L’événement est annulé ou terminé : le public ne voit plus de direct.') }}</p> @endif
     @if ($simulated) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('Service vidéo simulé : une image de test remplace la caméra. Les adresses ci-dessous ne fonctionnent pas encore.') }}</p> @endif
     <p class="text-muted">{{ __('Une caméra ou un encodeur par tatami. Elle envoie l’image par Internet, avec l’adresse et la clé de son tatami.') }}</p>
@@ -26,6 +27,11 @@
                         @if ($simulated) <button type="button" wire:click="simulate('{{ $stream->id }}', {{ $stream->live_since ? 'false' : 'true' }})" class="btn btn-light">{{ $stream->live_since ? __('Simuler une coupure') : __('Simuler la caméra') }}</button> @endif
                         <button type="button" wire:click="close('{{ $stream->id }}')" wire:confirm="{{ __('Arrêter le direct du tatami :tatami ? La clé de la caméra ne marchera plus.', ['tatami' => $tatami]) }}" class="btn btn-danger">{{ __('Arrêter le direct') }}</button>
                     </div>
+                    <form wire:key="delay-{{ $stream->id }}-{{ $stream->delay_seconds }}" x-data="{ seconds: '{{ $stream->delay_seconds }}' }" x-on:submit.prevent="$wire.setDelay('{{ $stream->id }}', String(seconds))" class="mt-5 border-t border-line pt-4">
+                        <label for="delay-{{ $tatami }}" class="mb-1.5 block text-sm font-semibold">{{ __('Retard de l’image, en secondes') }}</label>
+                        <div class="flex gap-3"><input id="delay-{{ $tatami }}" x-model="seconds" inputmode="numeric" maxlength="2" class="input w-20! text-center"><button class="btn btn-light">{{ __('Enregistrer') }}</button></div>
+                        <p class="mt-1.5 text-sm text-muted">{{ __('Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.') }}</p>
+                    </form>
                 @elseif ($editable)
                     <button type="button" wire:click="open({{ $tatami }})" wire:loading.attr="disabled" class="btn btn-primary mt-4">{{ __('Préparer le direct') }}</button>
                 @endif

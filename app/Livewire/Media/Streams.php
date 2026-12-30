@@ -47,6 +47,15 @@ class Streams extends Component
         session()->flash('status', __('Direct du tatami :tatami arrêté.', ['tatami' => $stream->tatami]));
     }
 
+    /** @param string $seconds saisi à côté du tatami */
+    public function setDelay(string $streamId, string $seconds, VideoStreamService $streams): void
+    {
+        $this->resetErrorBag();
+        $stream = VideoStream::where('event_id', $this->eventId)->findOrFail($streamId);
+        $streams->setDelay(Auth::user(), $stream, $seconds);
+        session()->flash('status', __('Tatami :tatami : le score attend l\'image :seconds s.', ['tatami' => $stream->tatami, 'seconds' => $stream->delay_seconds]));
+    }
+
     public function show(string $streamId): void
     {
         $this->showing = $this->showing === $streamId ? null : $streamId;

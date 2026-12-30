@@ -16,7 +16,7 @@ class VideoStream extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['tatami' => 'integer', 'stream_key' => 'encrypted', 'srt_url' => 'encrypted', 'live_since' => 'immutable_datetime'];
+        return ['tatami' => 'integer', 'delay_seconds' => 'integer', 'stream_key' => 'encrypted', 'srt_url' => 'encrypted', 'live_since' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<Event, $this> */

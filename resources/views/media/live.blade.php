@@ -1,4 +1,4 @@
-<div class="space-y-5" wire:poll.10s>
+<div class="space-y-5" wire:poll.10s x-data="direct(@js("competition.{$event->id}"))" data-delay="{{ $delay }}">
     @assets @vite('resources/js/app.js') @endassets
     <a href="{{ route('calendar.show', $event) }}" class="link">← {{ $event->title }}</a>
     <x-page-header :title="__('Direct vidéo')" :subtitle="$event->title.' · '.$event->dates">
@@ -15,14 +15,15 @@
         <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="min-w-0">
                 @if ($stream)
-                    {{-- La page se met à jour sans relancer l'image. --}}
-                    <x-video-player wire:key="video-{{ $stream->id }}-{{ $stream->live_since->getTimestamp() }}" :src="$stream->playback_url" :label="__('Direct du tatami :tatami', ['tatami' => $shown])" :loop="$stream->provider === 'simulated'" live />
-                    <p class="mt-2 text-sm text-muted">{{ __('L’image arrive quelques secondes après le score. Le son est coupé au départ.') }}</p>
+                    <x-live-player wire:key="player" :$stream :label="__('Direct du tatami :tatami', ['tatami' => $shown])">
+                        @if ($contest) <x-score-overlay wire:key="overlay-{{ $contest->id }}-{{ $delay }}" :$event :$contest :$state :$delay /> @endif
+                    </x-live-player>
+                    <p class="mt-2 text-sm text-muted">{{ __('L’image arrive avec quelques secondes de retard ; le score attend pour rester avec elle.') }}</p>
                 @else
                     <p class="card text-muted">{{ __('Le direct du tatami :tatami est interrompu. Il reprendra ici dès que l’image revient.', ['tatami' => $shown]) }}</p>
                 @endif
             </div>
-            @if ($contest) <x-live-contest wire:key="live-{{ $contest->id }}-{{ $state['sequence'] }}" :$event :$contest :$state />
+            @if ($contest) <x-live-contest wire:key="live-{{ $contest->id }}-{{ $delay }}" :$event :$contest :$state :$delay />
             @else <p class="card text-muted">{{ __('Aucun combat appelé sur ce tatami.') }}</p> @endif
         </div>
     @endif

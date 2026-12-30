@@ -1,7 +1,7 @@
-@props(['event', 'contest', 'state'])
+@props(['event', 'contest', 'state', 'delay' => 0])
 {{-- Score d'un combat, suivi par resources/js/live.js : page des résultats et direct vidéo. --}}
 @php($sides = ['white' => [__('Blanc'), 'bg-white'], 'blue' => [__('Bleu'), 'bg-blue-800']])
-<article wire:ignore {{ $attributes->class('card') }} x-data="live(@js(['state' => $state, 'contest' => $contest->id, 'channel' => "tatami.{$event->id}.{$contest->tatami}", 'url' => route('scoreboard.state', $contest)]))">
+<article wire:ignore {{ $attributes->class('card') }} x-data="live(@js(['state' => $state, 'contest' => $contest->id, 'channel' => "tatami.{$event->id}.{$contest->tatami}", 'delay' => $delay * 1000, 'url' => route('scoreboard.state', [$contest, ...($delay ? ['retard' => $delay] : [])])]))">
     <div class="flex items-start justify-between gap-3">
         <p class="min-w-0 text-sm text-muted"><strong class="block text-base text-ink">{{ __('Tatami :tatami', ['tatami' => $contest->tatami]) }}</strong>{{ $contest->draw->category->label }} · {{ $contest->stage() }}</p>
         <p class="shrink-0 text-right"><strong class="block text-2xl leading-none font-extrabold tabular-nums" role="timer" x-text="clock"></strong>

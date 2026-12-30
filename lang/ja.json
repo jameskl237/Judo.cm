@@ -1724,7 +1724,6 @@
     "Direct du tatami :tatami": "第:tatami試合場のライブ",
     "L’image ne se charge pas. Vérifiez votre connexion, puis réessayez.": "映像を読み込めません。接続を確認して、もう一度お試しください。",
     "Réessayer": "再試行",
-    "L’image arrive quelques secondes après le score. Le son est coupé au départ.": "映像は得点より数秒遅れて届きます。最初は音声が切れています。",
     "Le direct du tatami :tatami est interrompu. Il reprendra ici dès que l’image revient.": "第:tatami試合場のライブが中断しています。映像が戻りしだい、ここで再開します。",
     "Aucun combat appelé sur ce tatami.": "この試合場で呼び出された試合はありません。",
     "Direct vidéo préparé": "ライブ映像を準備",
@@ -1802,5 +1801,15 @@
     "Envoyer la vidéo": "動画をアップロード",
     "Arrêter l’envoi": "アップロードを停止",
     "Vidéo ajoutée": "動画を追加",
-    "Nouvel ajout de vidéo permis": "動画の再追加を許可"
+    "Nouvel ajout de vidéo permis": "動画の再追加を許可",
+    "L’image arrive avec quelques secondes de retard ; le score attend pour rester avec elle.": "映像は数秒遅れて届きます。得点は映像に合わせて表示されます。",
+    "Lecture": "再生",
+    "Pause": "一時停止",
+    "Masquer le score": "得点を隠す",
+    "Afficher le score": "得点を表示",
+    "Quitter le plein écran": "全画面を終了",
+    "retard de l'image": "映像の遅れ",
+    "Tatami :tatami : le score attend l'image :seconds s.": "第:tatami試合場：得点は映像に合わせて:seconds秒待ちます。",
+    "Retard de l’image, en secondes": "映像の遅れ（秒）",
+    "Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.": "試合場のそばで一般公開ページを開き、動きが画面に届くまでの秒数を数えてください。映像上の得点も同じだけ待ちます。"
 }

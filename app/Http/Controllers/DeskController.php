@@ -6,6 +6,8 @@ use App\Enums\DrawStatus;
 use App\Models\Contest;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
+use App\Services\Media\VideoStreamService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -19,13 +21,14 @@ class DeskController extends Controller
         return response()->json(['data' => $this->desk->show($request->user(), $contest)]);
     }
 
-    /** Public : ce qu'affiche le tableau de la salle. Rien avant l'appel du combat. */
-    public function watch(string $contest, CallService $calls): JsonResponse
+    /** Public : ce qu'affiche le tableau de la salle. Rien avant l'appel du combat. retard : secondes de retard de l'image du direct (VID-04). */
+    public function watch(Request $request, string $contest, CallService $calls): JsonResponse
     {
+        $delay = (int) ($request->validate(['retard' => ['nullable', 'integer', 'between:0,'.VideoStreamService::MAX_DELAY]])['retard'] ?? 0);
         $contest = Contest::whereNotNull('called_at')->whereRelation('draw', 'status', DrawStatus::Published)->findOrFail($contest);
         abort_unless($calls->isVisible($contest->draw->event), 404);
 
-        return response()->json(['data' => $this->desk->watch($contest)]);
+        return response()->json(['data' => $this->desk->watch($contest, $delay ? CarbonImmutable::now()->subSeconds($delay) : null)]);
     }
 
     /** type, side et sequence ; en-tête Idempotency-Key. */

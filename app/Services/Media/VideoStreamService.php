@@ -14,11 +14,15 @@ use App\Services\Identity\AuditLogger;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /** Direct vidéo d'une compétition (VID-01 à VID-03) : une caméra par tatami, envoyée au service vidéo sans passer par la salle. */
 class VideoStreamService
 {
+    /** Au-delà, ce n'est plus un direct. */
+    public const MAX_DELAY = 60;
+
     public function __construct(private AccessService $access, private AuditLogger $audit, private DeskService $desk) {}
 
     /** Prépare le direct d'un tatami. Déjà prêt, il garde sa clé : la caméra réglée continue de marcher. */
@@ -48,10 +52,19 @@ class VideoStreamService
                 'rtmp_url' => $access->rtmpUrl, 'stream_key' => $access->key, 'srt_url' => $access->srtUrl, 'playback_url' => $access->playbackUrl,
             ]);
             $stream->save();
+            $stream->refresh();
             $this->audit->record('direct.prepare', $actor, $event, ['tatami' => $tatami]);
 
             return $stream;
         });
+    }
+
+    /** Le score attend l'image : le staff compte les secondes entre un geste sur le tatami et son arrivée à l'écran (VID-04). */
+    public function setDelay(User $actor, VideoStream $stream, mixed $seconds): void
+    {
+        $this->authorize($actor, $stream->event);
+        ['delay' => $seconds] = Validator::make(['delay' => $seconds], ['delay' => ['required', 'integer', 'between:0,'.self::MAX_DELAY]], [], ['delay' => __('retard de l\'image')])->validate();
+        $stream->forceFill(['delay_seconds' => (int) $seconds])->save();
     }
 
     /** Arrête le direct, même après la compétition. Le préparer de nouveau donne une autre clé. */

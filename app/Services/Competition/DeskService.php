@@ -279,10 +279,26 @@ class DeskService
         return $this->describe($contest, $this->actions($contest));
     }
 
-    /** Tableau d'affichage (CMP-15) : ce que toute la salle peut voir, sans l'opérateur ni le journal. @return array<string, mixed> */
-    public function watch(Contest $contest): array
+    /**
+     * Tableau d'affichage (CMP-15) : ce que toute la salle peut voir, sans l'opérateur ni le journal.
+     *
+     * @param  CarbonImmutable|null  $at  l'état à cet instant passé, pour une image qui arrive en retard (VID-04)
+     * @return array<string, mixed>
+     */
+    public function watch(Contest $contest, ?CarbonImmutable $at = null): array
     {
-        return $this->public($this->describe($contest, $this->actions($contest)));
+        $actions = $this->actions($contest);
+
+        if ($at) {
+            // Une correction porte l'instant de l'arrêt du temps, mais n'est connue qu'à sa saisie.
+            $actions = $actions->takeWhile(fn (ContestAction $action): bool => $action->occurred_at <= $at && $action->created_at <= $at)->values();
+
+            if ($contest->state === ContestState::Finished && $contest->finished_at > $at) {
+                $contest = (clone $contest)->forceFill(['state' => $actions->isEmpty() ? ContestState::Pending : ContestState::InProgress]);
+            }
+        }
+
+        return $this->public($this->describe($contest, $actions, $at));
     }
 
     /**
@@ -312,10 +328,10 @@ class DeskService
         return max($this->schedule->settings($event)['tatamis'], (int) $this->schedule->contests($event)->max('tatami'));
     }
 
-    /** Le combat en cours d'un tatami : celui qui se joue ou se corrige, sinon le dernier appelé. */
-    public function current(Event $event, int $tatami): ?Contest
+    /** Le combat en cours d'un tatami : celui qui se joue ou se corrige, sinon le dernier appelé. $at : à cet instant passé. */
+    public function current(Event $event, int $tatami, ?CarbonImmutable $at = null): ?Contest
     {
-        return $this->schedule->contests($event)->where('tatami', $tatami)->whereNotNull('called_at')
+        return $this->schedule->contests($event)->where('tatami', $tatami)->whereNotNull('called_at')->when($at, fn ($query) => $query->where('called_at', '<=', $at))
             ->orderByRaw('case when state = ? then 0 else 1 end', [ContestState::InProgress->value])->latest('called_at')->latest('running_order')->first();
     }
 

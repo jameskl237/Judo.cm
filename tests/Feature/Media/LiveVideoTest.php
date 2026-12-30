@@ -6,9 +6,12 @@ use App\Enums\Role;
 use App\Livewire\Media\Live;
 use App\Livewire\Media\Streams;
 use App\Models\AuditLog;
+use App\Models\Contest;
 use App\Models\User;
 use App\Models\VideoStream;
 use App\Services\Competition\CallService;
+use App\Services\Competition\DeskService;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -104,6 +107,7 @@ class LiveVideoTest extends MediaTestCase
             $this->receive($this->streams->open($this->staff, $this->event->refresh(), $tatami));
         }
 
+        $this->travel(10)->seconds();
         Livewire::test(Live::class, ['event' => $this->event])->assertSee($contest->white->person_name)->assertSee($contest->blue->person_name)
             ->call('show', '2')->assertDontSee($contest->white->person_name)->assertSee('Aucun combat appelé sur ce tatami');
     }
@@ -113,5 +117,72 @@ class LiveVideoTest extends MediaTestCase
         $this->app->detectEnvironment(fn (): string => 'production');
         Livewire::actingAs($this->staff)->test(Streams::class, ['event' => $this->event])->call('open', 1)->assertStatus(503);
         $this->assertSame(0, VideoStream::count());
+    }
+
+    public function test_the_score_waits_for_the_picture(): void
+    {
+        [$first, $second] = $this->contests();
+        $stream = $this->streams->open($this->staff, $this->event, 1);
+        $this->streams->setDelay($this->staff, $stream, '10');
+        $this->receive($stream);
+        [$desk, $calls] = [app(DeskService::class), app(CallService::class)];
+        $page = fn () => Livewire::test(Live::class, ['event' => $this->event]);
+        $score = fn (string $query = '?retard=10'): array => $this->getJson("/tableau/combats/{$first->id}$query")->assertOk()->json('data');
+
+        $calls->call($this->staff, $first);
+        $page()->assertSee('Aucun combat appelé sur ce tatami')->assertDontSee('data-score', false);
+        $this->travel(20)->seconds();
+        $page()->assertSee('data-score', false)->assertSee($first->white->person_name);
+        $desk->act($this->staff, $first, ['type' => 'hajime'], 'a');
+        $this->travel(15)->seconds();
+        $desk->act($this->staff, $first, ['type' => 'ippon', 'side' => 'white'], 'b');
+        $this->travel(4)->seconds();
+        $desk->confirm($this->staff, $first, 2);
+
+        // La salle a vu l'ippon ; l'image, pas encore.
+        $this->assertSame([1, 'finished'], [$score('')['white']['ippon'], $score('')['state']]);
+        $late = $score();
+        $this->assertSame([0, null, true, 9000, 'in_progress'], [$late['white']['ippon'], $late['end'], $late['running'], $late['clock_ms'], $late['state']]);
+        $this->travel(7)->seconds();
+        $this->assertSame([1, 'white', 15000], [$score()['white']['ippon'], $score()['end']['winner'], $score()['clock_ms']]);
+
+        // Le combat suivant ne remplace pas le précédent avant que l'image le montre.
+        $calls->call($this->staff, $second);
+        $page()->assertViewHas('contest', fn (Contest $shown): bool => $shown->is($first));
+        $this->travel(11)->seconds();
+        $page()->assertViewHas('contest', fn (Contest $shown): bool => $shown->is($second));
+        $this->getJson("/tableau/combats/{$first->id}?retard=61")->assertUnprocessable();
+    }
+
+    public function test_a_correction_shows_only_once_it_is_entered(): void
+    {
+        $contest = $this->contests()[0];
+        $desk = app(DeskService::class);
+        app(CallService::class)->call($this->staff, $contest);
+        $desk->act($this->staff, $contest, ['type' => 'hajime'], 'a');
+        $this->travel(5)->seconds();
+        $desk->act($this->staff, $contest, ['type' => 'yuko', 'side' => 'white'], 'b');
+        $desk->act($this->staff, $contest, ['type' => 'matte'], 'c');
+        $this->travel(30)->seconds();
+        $desk->correct($this->staff, $contest, ['target' => 2, 'decision' => 'waza_ari', 'side' => 'white'], 'd');
+        $yuko = fn (int $delay): array => array_intersect_key($desk->watch($contest->refresh(), CarbonImmutable::now()->subSeconds($delay))['white'], ['yuko' => 0, 'waza_ari' => 0]);
+        $this->assertEquals(['waza_ari' => 0, 'yuko' => 1], $yuko(10));
+        $this->travel(10)->seconds();
+        $this->assertEquals(['waza_ari' => 1, 'yuko' => 0], $yuko(10));
+    }
+
+    public function test_staff_sets_the_delay_of_each_camera(): void
+    {
+        $stream = $this->streams->open($this->staff, $this->event, 1);
+        $this->assertSame(8, $stream->delay_seconds);
+        $page = Livewire::actingAs($this->staff)->test(Streams::class, ['event' => $this->event]);
+        foreach (['', '61', '-1', 'dix'] as $wrong) {
+            $page->call('setDelay', $stream->id, $wrong)->assertHasErrors('delay');
+        }
+        $page->call('setDelay', $stream->id, '12')->assertHasNoErrors();
+        $this->assertSame(12, $stream->refresh()->delay_seconds);
+        $this->assertThrows(fn () => $this->streams->setDelay($this->agent, $stream, 5), AuthorizationException::class);
+        $this->receive($stream);
+        $this->getJson("/api/v1/competitions/{$this->event->id}/streams")->assertJsonPath('data.0.delay_seconds', 12);
     }
 }

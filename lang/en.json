@@ -1724,7 +1724,6 @@
     "Direct du tatami :tatami": "Live from mat :tatami",
     "L’image ne se charge pas. Vérifiez votre connexion, puis réessayez.": "The picture is not loading. Check your connection, then try again.",
     "Réessayer": "Try again",
-    "L’image arrive quelques secondes après le score. Le son est coupé au départ.": "The picture arrives a few seconds after the score. Sound is off at first.",
     "Le direct du tatami :tatami est interrompu. Il reprendra ici dès que l’image revient.": "The live stream for mat :tatami is interrupted. It will resume here as soon as the picture returns.",
     "Aucun combat appelé sur ce tatami.": "No contest called on this mat.",
     "Direct vidéo préparé": "Live video prepared",
@@ -1802,5 +1801,15 @@
     "Envoyer la vidéo": "Upload the video",
     "Arrêter l’envoi": "Stop the upload",
     "Vidéo ajoutée": "Video added",
-    "Nouvel ajout de vidéo permis": "New video upload allowed"
+    "Nouvel ajout de vidéo permis": "New video upload allowed",
+    "L’image arrive avec quelques secondes de retard ; le score attend pour rester avec elle.": "The picture arrives a few seconds late; the score waits to stay in step with it.",
+    "Lecture": "Play",
+    "Pause": "Pause",
+    "Masquer le score": "Hide the score",
+    "Afficher le score": "Show the score",
+    "Quitter le plein écran": "Exit full screen",
+    "retard de l'image": "picture delay",
+    "Tatami :tatami : le score attend l'image :seconds s.": "Mat :tatami: the score waits :seconds s for the picture.",
+    "Retard de l’image, en secondes": "Picture delay, in seconds",
+    "Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.": "Open the public page next to the mat and count the seconds between a move and its arrival on screen. The score on the picture waits as long."
 }
