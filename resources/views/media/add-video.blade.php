@@ -16,9 +16,7 @@
             <div><label for="file" class="mb-1.5 block text-sm font-semibold">{{ __('Fichier vidéo') }}</label>
                 <input id="file" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" x-on:change="choose($el.files[0])" x-bind:disabled="busy" required class="input h-auto! py-2.5!">
                 <p class="mt-1.5 text-sm text-muted">{{ __('MP4, MOV ou WebM, :size Mo au plus. Vérifiez que l’on voit bien ce combat.', ['size' => intdiv(App\Services\Media\VideoUploadService::MAX_BYTES, 1024 * 1024)]) }}</p></div>
-            <div style="display: none" x-show="busy" role="status"><div class="h-3 overflow-hidden rounded-full bg-soft"><div class="h-full bg-brand transition-[width]" x-bind:style="`width: ${percent}%`"></div></div>
-                <p class="mt-1.5 text-sm font-semibold" x-text="waiting ? @js(__('Connexion coupée. L’envoi reprendra tout seul…')) : percent === 100 ? @js(__('Mise en ligne…')) : @js(__('Envoi en cours, gardez cette page ouverte :')) + ' ' + percent + ' %'"></p></div>
-            <p style="display: none" x-show="error" x-text="error" role="alert" class="rounded-xl bg-rose p-4 text-sm font-medium text-rose-ink"></p>
+            <x-upload-progress />
             <div class="flex flex-wrap gap-3">
                 <button class="btn btn-primary" x-bind:disabled="busy">{{ __('Envoyer la vidéo') }}</button>
                 <button type="button" style="display: none" x-show="busy" x-on:click="stop()" class="btn btn-light">{{ __('Arrêter l’envoi') }}</button>

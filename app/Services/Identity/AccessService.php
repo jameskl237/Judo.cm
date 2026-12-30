@@ -113,6 +113,18 @@ class AccessService
         return $this->allows($actor, Module::Admin, AccessLevel::Manage);
     }
 
+    /** ACA-01 : l'expert, le staff technique et l'administrateur écrivent des contenus. */
+    public function canWriteContents(User $actor): bool
+    {
+        return $this->allows($actor, Module::Academy, AccessLevel::Manage);
+    }
+
+    /** ACA-03 : un expert ne valide pas ; le staff technique, ou l'administrateur, le fait. */
+    public function canReviewContents(User $actor): bool
+    {
+        return $this->canWriteContents($actor) && ($actor->hasRole(Role::TechnicalStaff) || $actor->hasRole(Role::Administrator));
+    }
+
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */
     public function canManageDraws(User $actor): bool
     {

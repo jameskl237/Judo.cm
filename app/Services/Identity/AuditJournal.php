@@ -9,6 +9,7 @@ use App\Models\Club;
 use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
+use App\Models\LearningContent;
 use App\Models\Licence;
 use App\Models\Payment;
 use App\Models\Season;
@@ -24,7 +25,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo', 'contenu' => 'Contenu technique',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -58,6 +59,8 @@ class AuditJournal
         'direct.prepare' => 'Direct vidéo préparé', 'direct.arret' => 'Direct vidéo arrêté',
         'video.ajout' => 'Vidéo ajoutée', 'video.nouvel_ajout' => 'Nouvel ajout de vidéo permis',
         'video.retrait' => 'Vidéo retirée', 'video.retablissement' => 'Vidéo remise en ligne',
+        'contenu.creation' => 'Contenu créé', 'contenu.modification' => 'Contenu modifié', 'contenu.fichier' => 'Fichier du contenu envoyé', 'contenu.soumission' => 'Contenu envoyé pour validation',
+        'contenu.publication' => 'Contenu publié', 'contenu.renvoi' => 'Contenu renvoyé à son auteur', 'contenu.suppression' => 'Contenu supprimé',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
@@ -69,6 +72,7 @@ class AuditJournal
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
         'Event' => [Event::class, []], 'Entry' => [Entry::class, ['athlete', 'user', 'event']],
         'Draw' => [Draw::class, ['event', 'category']], 'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
+        'LearningContent' => [LearningContent::class, []],
     ];
 
     public static function label(AuditLog $log): string
@@ -127,7 +131,7 @@ class AuditJournal
             $subject instanceof Entry => $subject->person_name.' · '.$subject->event->title,
             $subject instanceof Draw => $subject->category->label.' · '.$subject->event->title,
             $subject instanceof Event => $subject->title,
-            $subject instanceof Announcement => $subject->title,
+            $subject instanceof Announcement, $subject instanceof LearningContent => $subject->title,
             default => $subject->name,
         };
     }

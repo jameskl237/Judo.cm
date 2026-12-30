@@ -17,7 +17,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\File;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -30,11 +29,6 @@ class VideoUploadService
 {
     /** Quelques minutes filmées au téléphone. */
     public const MAX_BYTES = 500 * 1024 * 1024;
-
-    /** Taille conseillée d'un morceau, et la plus grande acceptée. */
-    public const CHUNK_BYTES = 1024 * 1024;
-
-    private const MAX_CHUNK_BYTES = 2 * self::CHUNK_BYTES;
 
     /** Le contenu du fichier décide, pas son nom. */
     private const TYPES = ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm'];
@@ -75,19 +69,21 @@ class VideoUploadService
     }
 
     /**
-     * Ajoute un morceau. Reçu à la mauvaise place, il est ignoré : received() dit où reprendre.
+     * Ajoute un morceau.
      *
      * @return ContestVideo|null la vidéo en ligne, une fois le dernier morceau reçu
      */
     public function append(User $actor, VideoUpload $upload, int $offset, string $bytes): ?ContestVideo
     {
+        abort_if($upload->contest === null, 404);
+
         if ($upload->user_id !== $actor->id) {
             throw new AuthorizationException(__('Cet envoi appartient à un autre compte.'));
         }
 
         $this->authorize($actor, $upload->contest->draw->event);
 
-        if (strlen($bytes) > self::MAX_CHUNK_BYTES || $offset + strlen($bytes) > $upload->size) {
+        if ($upload->isTooLarge($offset, $bytes)) {
             $this->refuse(__('Ce morceau est trop grand.'));
         }
 
@@ -95,35 +91,14 @@ class VideoUploadService
         return DB::transaction(function () use ($actor, $upload, $offset, $bytes): ?ContestVideo {
             $upload = VideoUpload::lockForUpdate()->findOrFail($upload->id);
 
-            if ($offset === $upload->received() && $bytes !== '') {
-                $this->write($upload, $bytes);
-                $upload->touch();
-            }
-
-            return $upload->received() === $upload->size ? $this->finish($actor, $upload) : null;
+            return $upload->receive($offset, $bytes) ? $this->finish($actor, $upload) : null;
         });
     }
 
     /** Efface les envois abandonnés depuis un jour. */
     public function purge(): void
     {
-        VideoUpload::where('updated_at', '<', now()->subDay())->get()->each($this->discard(...));
-    }
-
-    private function write(VideoUpload $upload, string $bytes): void
-    {
-        Storage::disk('local')->makeDirectory('video-uploads');
-        $received = $upload->received();
-
-        if (@file_put_contents($upload->path(), $bytes, FILE_APPEND | LOCK_EX) !== strlen($bytes)) {
-            // Disque plein : le morceau incomplet part, l'envoi pourra reprendre.
-            if ($file = @fopen($upload->path(), 'r+')) {
-                ftruncate($file, $received);
-                fclose($file);
-            }
-
-            abort(507, __('Le serveur n\'a plus de place pour cette vidéo.'));
-        }
+        VideoUpload::where('updated_at', '<', now()->subDay())->get()->each(fn (VideoUpload $upload) => $upload->discard());
     }
 
     private function finish(User $actor, VideoUpload $upload): ContestVideo
@@ -152,7 +127,7 @@ class VideoUploadService
         ]);
         $video->save();
         $this->audit->record('video.ajout', $actor, $contest->draw->event, ContestVideoService::details($video));
-        $this->discard($upload);
+        $upload->discard();
 
         return $video;
     }
@@ -167,13 +142,6 @@ class VideoUploadService
         if ($video = $contest->video()->first()) {
             $this->refuse($video->withdrawn_at ? __('La fédération a retiré la vidéo de ce combat.') : __('Ce combat a déjà une vidéo.'));
         }
-    }
-
-    private function discard(VideoUpload $upload): void
-    {
-        $upload->delete();
-        // Après la transaction : si elle échoue, le fichier est encore là.
-        DB::afterCommit(fn () => Storage::disk('local')->delete("video-uploads/{$upload->id}"));
     }
 
     private function authorize(User $actor, Event $event): void

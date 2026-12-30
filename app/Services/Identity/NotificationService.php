@@ -15,6 +15,13 @@ use Illuminate\Support\Facades\Notification;
 /** Alertes dans l'application. */
 class NotificationService
 {
+    /** Ceux qui valident les contenus techniques, sauf leur auteur. */
+    public function toContentReviewers(InAppNotification $notification, User $author): void
+    {
+        Notification::send(User::where('status', AccountStatus::Active)->whereKeyNot($author->id)->whereHas('roleAssignments', fn ($query) => $query
+            ->whereIn('role', [Role::TechnicalStaff, Role::Administrator]))->get(), $notification);
+    }
+
     /** Ceux qui traitent les dossiers au quotidien. */
     public function toFederation(InAppNotification $notification): void
     {

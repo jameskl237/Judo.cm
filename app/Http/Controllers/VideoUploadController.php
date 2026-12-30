@@ -18,7 +18,7 @@ class VideoUploadController extends Controller
     {
         $upload = $this->uploads->start($request->user(), $contest, $request->only(['name', 'size']));
 
-        return response()->json(['data' => ['id' => $upload->id, 'received' => $upload->received(), 'chunk' => VideoUploadService::CHUNK_BYTES]], 201);
+        return response()->json(['data' => ['id' => $upload->id, 'received' => $upload->received(), 'chunk' => VideoUpload::CHUNK_BYTES]], 201);
     }
 
     /** Corps : les octets. offset : leur place dans le fichier. */

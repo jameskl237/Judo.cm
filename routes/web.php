@@ -5,9 +5,11 @@ use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LanguageController;
+use App\Http\Controllers\LearningContentController;
 use App\Http\Controllers\LicenceCardController;
 use App\Http\Controllers\ResultsPrintController;
 use App\Http\Controllers\VideoUploadController;
+use App\Livewire\Academy;
 use App\Livewire\Athletes;
 use App\Livewire\Competition;
 use App\Livewire\Events;
@@ -33,6 +35,13 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/judokas', Athletes\PublicSearch::class)->name('judokas');
     Route::get('/judokas/{athlete}', Athletes\PublicProfile::class)->name('judokas.show');
 });
+
+// Académie (ACA-01 à ACA-03) : contenus techniques. Le fichier n'a pas de limite, une lecture demande beaucoup de petites parties.
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/academie', Academy\Contents::class)->name('academy');
+    Route::get('/academie/contenus/{content}', Academy\ContentShow::class)->name('academy.show');
+});
+Route::get('/academie/contenus/{content}/fichier', [LearningContentController::class, 'show'])->name('academy.file');
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
@@ -151,6 +160,16 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/resultat', 'confirm')->name('desk.confirm');
         Route::post('/corrections', 'correct')->name('desk.correct');
         Route::post('/reouverture', 'reopen')->name('desk.reopen');
+    });
+
+    Route::middleware('can:write-contents')->group(function () {
+        Route::get('/academie/gestion', Academy\ManageContents::class)->name('academy.manage');
+        Route::get('/academie/gestion/nouveau', Academy\ContentForm::class)->name('academy.create');
+        Route::get('/academie/gestion/{content}', Academy\ContentForm::class)->name('academy.edit');
+        Route::middleware('throttle:1200,1')->controller(LearningContentController::class)->group(function () {
+            Route::post('/academie/gestion/{content}/fichier', 'store')->name('academy.uploads.store');
+            Route::post('/academie/envois/{upload}', 'append')->name('academy.uploads.append');
+        });
     });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');

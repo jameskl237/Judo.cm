@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ClubController;
 use App\Http\Controllers\Api\DrawController;
 use App\Http\Controllers\Api\EntryController;
 use App\Http\Controllers\Api\EventController;
+use App\Http\Controllers\Api\LearningContentController;
 use App\Http\Controllers\Api\LicenceController;
 use App\Http\Controllers\Api\PaymentWebhookController;
 use App\Http\Controllers\Api\RankingController;
@@ -47,6 +48,8 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('rankings/medals', [RankingController::class, 'medals']);
     Route::get('videos', [VideoController::class, 'index']);
     Route::get('videos/{video}', [VideoController::class, 'show']);
+    Route::get('contents', [LearningContentController::class, 'index']);
+    Route::get('contents/{content}', [LearningContentController::class, 'show']);
     Route::get('events', [EventController::class, 'index']);
     Route::get('events/{event}', [EventController::class, 'show'])->name('api.events.show');
     Route::get('competitions/{event}/draws', [DrawController::class, 'index']);

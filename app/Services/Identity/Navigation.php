@@ -19,6 +19,8 @@ class Navigation
             ['athletes', 'Athlètes', 'users', ['athletes', 'athletes.create', 'athletes.edit'], 'manage-athletes', 'Les fiches des judokas'],
             ['athletes.transfers', 'Transferts', 'swap', 'athletes.transfer*', 'manage-athletes', 'Passer un athlète d\'un club à un autre'],
             ['events', 'Événements', 'calendar', ['events', 'events.*'], 'manage-entries', 'Compétitions, engagements et résultats'],
+            ['academy.manage', 'Contenus', 'book', ['academy.manage', 'academy.create', 'academy.edit'], 'write-contents', 'Écrire, valider et publier les contenus'],
+            ['academy', 'Académie', 'video', ['academy', 'academy.show'], null, 'Les vidéos et documents des experts'],
             ['payments', 'Paiements', 'cash', 'payments', 'manage-licences', 'Les reçus et les paiements en attente'],
             ['announcements', 'Annonces', 'megaphone', 'announcements', 'send-announcements', 'Écrire aux clubs, arbitres ou régions'],
         ],
@@ -30,12 +32,12 @@ class Navigation
     ];
 
     /** Barre du bas sur téléphone, du plus utile au moins utile. Les écrans publics complètent les comptes simples. */
-    private const SHORTCUTS = ['licences', 'events', 'athletes', 'designations', 'my-athlete', 'licences.check'];
+    private const SHORTCUTS = ['licences', 'events', 'athletes', 'designations', 'my-athlete', 'licences.check', 'academy.manage'];
 
     /** L'écran d'où l'on vient, quand ce n'est pas une entrée du menu. */
     private const PARENTS = [
         'athletes.*' => 'athletes', 'licences.create' => 'licences', 'clubs.*' => 'clubs', 'accounts.*' => 'accounts',
-        'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
+        'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
     ];
 
     /** @return array<string, list<array{route: string, label: string, icon: string, pattern: string|list<string>, hint: string}>> */
