@@ -1,7 +1,11 @@
 <div class="max-w-4xl space-y-6">
     <x-page-header :title="__('Commandes')" :subtitle="$all ? __('Toutes les commandes de la boutique') : __('Vos commandes et leur état')"><a href="{{ route('shop') }}" class="btn btn-light">{{ __('Voir la boutique') }}</a></x-page-header>
     <x-status />
-    @if ($orders->isEmpty()) <p class="card text-center text-muted">{{ __('Aucune commande pour le moment.') }}</p>
+    @if ($all)
+        <div><x-tabs :current="$status" :options="$tabs" />
+            <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Numéro, acheteur ou club…') }}" aria-label="{{ __('Rechercher une commande') }}" class="input sm:max-w-sm"></div>
+    @endif
+    @if ($orders->isEmpty()) <p class="card text-center text-muted">{{ $status !== '' || $search !== '' ? __('Aucune commande ne correspond.') : __('Aucune commande pour le moment.') }}</p>
     @else
         <ul class="card divide-y divide-line py-1!">
             @foreach ($orders as $order)

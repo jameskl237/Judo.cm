@@ -19,6 +19,7 @@ use App\Notifications\SecurityCodeNotification;
 use App\Services\Payments\PaymentReport;
 use App\Services\Payments\PaymentService;
 use App\Services\Payments\SimulatedGateway;
+use App\Services\Shop\OrderService;
 use App\Services\Shop\ProductService;
 use App\Services\Shop\ShoppingCart;
 use Database\Seeders\ReferenceDataSeeder;
@@ -164,5 +165,43 @@ class OrderTest extends TestCase
 
         app(PaymentService::class)->handleCallback((new SimulatedGateway)->callback($order->payment, true));
         $this->assertSame(OrderStatus::Paid, $order->refresh()->status);
+    }
+
+    public function test_the_president_moves_a_paid_order_step_by_step_and_the_club_is_told(): void
+    {
+        $club = Club::factory()->create();
+        $manager = User::factory()->role(Role::ClubManager, $club->id)->create();
+        $colleague = User::factory()->role(Role::ClubManager, $club->id)->create();
+        $order = $this->order($manager, 1, $club->id);
+        $page = fn (User $user) => Livewire::actingAs($user)->test(OrderShow::class, ['order' => $order->id]);
+        $page($this->president)->assertDontSee('Traiter la commande')->call('move', 'preparing')->assertHasErrors('status');
+        app(OrderService::class)->markAsPaid($order);
+
+        $page($manager)->assertSee('Suivi')->assertDontSee('Traiter la commande')->call('move', 'preparing')->assertForbidden();
+        $agent = User::factory()->role(Role::FederationAgent)->create();
+        $page($agent)->assertDontSee('Traiter la commande')->call('move', 'preparing')->assertForbidden();
+
+        $page($this->president)->call('move', 'delivered')->assertHasErrors('status')
+            ->call('move', 'preparing')->assertHasNoErrors()->call('move', 'preparing')->assertHasErrors('status')
+            ->set('message', 'À retirer au siège samedi.')->call('move', 'ready')->assertHasNoErrors()->assertSet('message', '')
+            ->call('move', 'preparing')->call('move', 'ready')->call('move', 'delivered')->assertHasNoErrors();
+        $this->assertSame(OrderStatus::Delivered, $order->refresh()->status);
+        $this->assertSame(['preparing', 'ready', 'preparing', 'ready', 'delivered'], $order->steps->map(fn ($step) => $step->status->value)->all());
+        // Payée, puis cinq changements, pour chacun des deux responsables.
+        $this->assertSame([6, 6], [$manager->notifications()->count(), $colleague->notifications()->count()]);
+        $this->assertTrue($manager->notifications->contains(fn ($alert) => $alert->data['title'] === 'Commande prête' && str_contains($alert->data['body'], 'au siège samedi')));
+        $page($colleague)->assertSee('À retirer au siège samedi.')->assertSee('Livrée');
+    }
+
+    public function test_the_federation_finds_the_orders_by_status_and_buyer(): void
+    {
+        $paid = $this->order($this->buyer);
+        app(OrderService::class)->markAsPaid($paid);
+        $unpaid = $this->order(User::factory()->role(Role::Athlete)->create(['last_name' => 'Zambo', 'first_name' => 'Luc']));
+
+        Livewire::actingAs($this->president)->test(Orders::class)->assertSee([$paid->number, $unpaid->number])
+            ->call('filter', 'paid')->assertSee($paid->number)->assertDontSee($unpaid->number)
+            ->call('filter', '')->set('search', 'luc zambo')->assertSee($unpaid->number)->assertDontSee($paid->number);
+        Livewire::actingAs($this->buyer)->test(Orders::class)->assertSee($paid->number)->assertDontSee($unpaid->number)->assertDontSee('Rechercher une commande');
     }
 }

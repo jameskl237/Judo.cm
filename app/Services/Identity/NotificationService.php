@@ -6,6 +6,7 @@ use App\Enums\AccountStatus;
 use App\Enums\Role;
 use App\Enums\ScopeType;
 use App\Models\Announcement;
+use App\Models\Order;
 use App\Models\User;
 use App\Notifications\InAppNotification;
 use Illuminate\Notifications\DatabaseNotification;
@@ -34,6 +35,17 @@ class NotificationService
     {
         Notification::send(User::where('status', AccountStatus::Active)->whereHas('roleAssignments', fn ($query) => $query
             ->whereIn('role', [Role::President, Role::Administrator]))->get(), $notification);
+    }
+
+    /** L'acheteur et, pour une commande de club, les autres responsables de ce club. */
+    public function toOrderOwners(Order $order, InAppNotification $notification): void
+    {
+        $order->buyer->notify($notification);
+
+        if ($order->club_id !== null) {
+            Notification::send(User::where('status', AccountStatus::Active)->whereKeyNot($order->user_id)->whereHas('roleAssignments', fn ($query) => $query
+                ->where(['role' => Role::ClubManager, 'scope_type' => ScopeType::Club, 'scope_id' => $order->club_id]))->get(), $notification);
+        }
     }
 
     public function toClub(string $clubId, InAppNotification $notification): void

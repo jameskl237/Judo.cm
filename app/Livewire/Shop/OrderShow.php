@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
-/** Une commande : ses articles, son état, son paiement et son reçu (BOU-02, BOU-03). */
+/** Une commande : ses articles, son état, son paiement, son reçu et son suivi (BOU-02 à BOU-05). */
 class OrderShow extends Component
 {
     #[Locked]
@@ -23,6 +23,9 @@ class OrderShow extends Component
     public string $operator = 'mtn';
 
     public string $phone = '';
+
+    /** Message facultatif du président à l'acheteur, avec le changement d'état. */
+    public string $message = '';
 
     public function mount(string $order): void
     {
@@ -49,9 +52,18 @@ class OrderShow extends Component
         session()->flash('status', __('Commande annulée.'));
     }
 
+    /** Le président : état suivant, ou précédent pour corriger. */
+    public function move(string $status, OrderService $orders): void
+    {
+        $this->resetErrorBag();
+        $order = $orders->move(Auth::user(), $this->order($orders), OrderStatus::tryFrom($status) ?? abort(404), ['message' => $this->message]);
+        $this->reset('message');
+        session()->flash('status', __('Commande : :status. L’acheteur est prévenu.', ['status' => mb_strtolower($order->status->label())]));
+    }
+
     private function order(OrderService $orders): Order
     {
-        return $orders->visibleTo(Auth::user())->with(['buyer', 'club', 'lines', 'payment'])->findOrFail($this->orderId);
+        return $orders->visibleTo(Auth::user())->with(['buyer', 'club', 'lines', 'payment', 'steps'])->findOrFail($this->orderId);
     }
 
     public function render(OrderService $orders, AccessService $access): View
@@ -63,6 +75,7 @@ class OrderShow extends Component
             'order' => $order,
             'payable' => $order->status === OrderStatus::Unpaid && $access->canOrder($user)
                 && ($order->user_id === $user->id || in_array($order->club_id, $access->shopClubIds($user), true)),
+            'manages' => $access->canManageShop($user),
             'simulated' => config('services.payments.gateway') === 'simulated',
         ])->title($order->number);
     }

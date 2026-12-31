@@ -40,6 +40,12 @@ class Order extends Model implements Payable
         return $this->hasMany(OrderLine::class)->orderBy('id');
     }
 
+    /** @return HasMany<OrderStep, $this> */
+    public function steps(): HasMany
+    {
+        return $this->hasMany(OrderStep::class)->orderBy('id');
+    }
+
     /** Le dernier essai de paiement. @return MorphOne<Payment, $this> */
     public function payment(): MorphOne
     {

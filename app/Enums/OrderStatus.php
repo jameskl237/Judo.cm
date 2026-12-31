@@ -24,6 +24,28 @@ enum OrderStatus: string
         };
     }
 
+    /** L'état suivant pour la fédération, une fois la commande payée. */
+    public function next(): ?self
+    {
+        return match ($this) {
+            self::Paid => self::Preparing,
+            self::Preparing => self::Ready,
+            self::Ready => self::Delivered,
+            default => null,
+        };
+    }
+
+    /** Pour corriger une erreur. */
+    public function previous(): ?self
+    {
+        return match ($this) {
+            self::Preparing => self::Paid,
+            self::Ready => self::Preparing,
+            self::Delivered => self::Ready,
+            default => null,
+        };
+    }
+
     public function tone(): string
     {
         return match ($this) {

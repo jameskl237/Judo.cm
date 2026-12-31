@@ -5,6 +5,7 @@ namespace App\Services\Shop;
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\OrderStep;
 use App\Models\Payment;
 use App\Models\User;
 use App\Notifications\InAppNotification;
@@ -18,10 +19,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 
-/** Commandes de la boutique, pour soi ou pour son club (BOU-02), et leur paiement (BOU-03). */
+/** Commandes de la boutique, pour soi ou pour son club (BOU-02), leur paiement (BOU-03) et leur suivi (BOU-04, BOU-05). */
 class OrderService
 {
     /** Au-delà, l'opérateur refuserait de toute façon ; la fédération s'en occupe directement. */
@@ -41,6 +43,21 @@ class OrderService
             ->unless($this->access->canViewOrders($actor), fn (Builder $query) => $query
                 ->where(fn (Builder $query) => $query->where('user_id', $actor->id)->orWhereIn('club_id', $this->access->shopClubIds($actor))))
             ->latest()->latest('id');
+    }
+
+    /** @return Builder<Order> */
+    public function search(User $actor, string $term = ''): Builder
+    {
+        $term = Str::squish($term);
+
+        return $this->visibleTo($actor)->when($term !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($term) {
+            $like = '%'.addcslashes($term, '%_\\').'%';
+            $query->where('number', 'like', $like)->orWhereRelation('club', 'name', 'like', $like)->orWhereHas('buyer', function (Builder $query) use ($term) {
+                foreach (explode(' ', $term) as $word) {
+                    $query->whereAny(['last_name', 'first_name'], 'like', '%'.addcslashes($word, '%_\\').'%');
+                }
+            });
+        }));
     }
 
     /**
@@ -139,13 +156,45 @@ class OrderService
         // Une réponse tardive rouvre une commande annulée : l'acheteur a payé.
         $order->forceFill(['status' => OrderStatus::Paid, 'paid_at' => now()])->save();
         $this->audit->record('boutique.commande_payee', null, $order, ['montant' => $order->amount]);
-        $order->buyer->notify($this->alert($order, Phrase::of('Commande payée')));
+        $this->notifications->toOrderOwners($order, $this->alert($order, Phrase::of('Commande payée')));
         $this->notifications->toShopManagers($this->alert($order, Phrase::of('Commande à préparer')));
     }
 
-    private function alert(Order $order, Phrase $title): InAppNotification
+    /**
+     * Le président fait avancer une commande payée, un état à la fois, ou revient d'un état après une erreur (BOU-05).
+     *
+     * @param  array<string, mixed>  $input  message, facultatif : par exemple où retirer la commande
+     */
+    public function move(User $actor, Order $order, OrderStatus $status, array $input = []): Order
     {
-        return new InAppNotification($title, $order->number.' · '.($order->club->name ?? $order->buyer->full_name), 'bag', route('orders.show', $order, absolute: false));
+        throw_unless($this->access->canManageShop($actor), AuthorizationException::class, __('Les commandes sont traitées par le président de la fédération.'));
+        $message = Validator::make($input, ['message' => ['nullable', 'string', 'max:300']], attributes: ['message' => __('message')])->validate()['message'] ?? null;
+
+        return DB::transaction(function () use ($actor, $order, $status, $message): Order {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+
+            if (! in_array($status, [$order->status->next(), $order->status->previous()], true)) {
+                $this->refuse(__('L\'état de cette commande a déjà changé. Vérifiez avant de continuer.'), 'status');
+            }
+
+            $order->forceFill(['status' => $status])->save();
+            (new OrderStep)->forceFill(['order_id' => $order->id, 'user_id' => $actor->id, 'status' => $status, 'message' => $message])->save();
+            $this->audit->record('boutique.commande_etat', $actor, $order, ['etat' => $status->value]);
+            $title = match ($status) {
+                OrderStatus::Preparing => Phrase::of('Commande en préparation'),
+                OrderStatus::Ready => Phrase::of('Commande prête'),
+                OrderStatus::Delivered => Phrase::of('Commande livrée'),
+                default => Phrase::of('Commande de nouveau en attente de préparation'),
+            };
+            $this->notifications->toOrderOwners($order, $this->alert($order, $title, implode(' · ', array_filter([$order->number, $message]))));
+
+            return $order;
+        });
+    }
+
+    private function alert(Order $order, Phrase $title, ?string $body = null): InAppNotification
+    {
+        return new InAppNotification($title, $body ?? $order->number.' · '.($order->club->name ?? $order->buyer->full_name), 'bag', route('orders.show', $order, absolute: false));
     }
 
     /** L'acheteur, ou un responsable du club ; la fédération suit sans payer à leur place. */
