@@ -1,4 +1,4 @@
-@php($labels = ['size' => __('Taille'), 'color' => __('Couleur'), 'price' => __('Prix en FCFA')])
+@php($labels = ['size' => __('Taille'), 'color' => __('Couleur'), 'price' => __('Prix en FCFA'), 'stock' => __('Stock')])
 <div class="max-w-4xl space-y-6">
     <x-page-header :title="$product ? __('Modifier :name', ['name' => $product->name]) : __('Nouveau produit')" />
     <x-status />
@@ -38,13 +38,15 @@
 
         <section class="card space-y-4" aria-labelledby="rows-title">
             <div><h2 id="rows-title" class="text-lg font-extrabold">{{ __('Tailles, couleurs et prix') }}</h2>
-                <p class="mt-1 text-sm text-muted">{{ __('Une ligne par taille et couleur. Pour un produit sans choix, laissez une seule ligne avec seulement le prix.') }}</p></div>
+                <p class="mt-1 text-sm text-muted">{{ __('Une ligne par taille et couleur. Pour un produit sans choix, laissez une seule ligne avec seulement le prix.') }}</p>
+                <p class="mt-1 text-sm text-muted">{{ __('Le stock baisse à chaque commande payée. Laissez-le vide pour vendre sans compter.') }}</p></div>
             <details class="rounded-xl bg-paper p-4" @if (! $product) open @endif>
                 <summary class="cursor-pointer font-semibold">{{ __('Remplir plusieurs lignes d’un coup') }}</summary>
-                <div class="mt-4 grid items-end gap-4 sm:grid-cols-3">
+                <div class="mt-4 grid items-end gap-4 sm:grid-cols-2">
                     <x-field name="sizes" :label="__('Tailles, séparées par des virgules')" placeholder="150, 160, 170" wire:keydown.enter.prevent="fillRows" />
                     <x-field name="colors" :label="__('Couleurs, séparées par des virgules')" :placeholder="__('Blanc, Bleu')" wire:keydown.enter.prevent="fillRows" />
                     <x-field name="price" :label="__('Prix en FCFA')" type="number" min="1" inputmode="numeric" wire:keydown.enter.prevent="fillRows" />
+                    <x-field name="stock" :label="__('Stock de chaque ligne (facultatif)')" type="number" min="0" inputmode="numeric" wire:keydown.enter.prevent="fillRows" />
                 </div>
                 <button type="button" wire:click="fillRows" class="btn btn-light mt-4">{{ __('Ajouter ces lignes') }}</button>
             </details>
@@ -56,8 +58,8 @@
                         <tr wire:key="{{ $row['id'] ?? 'ligne-'.$index }}">
                             @foreach ($labels as $column => $label)
                                 @php($model = "rows.$index.$column")
-                                <td data-label="{{ $label }}"><input type="{{ $column === 'price' ? 'number' : 'text' }}" @if ($column === 'price') min="1" inputmode="numeric" @else maxlength="40" @endif wire:model="{{ $model }}" aria-label="{{ __(':value, ligne :value_2', ['value' => $label, 'value_2' => $index + 1]) }}" class="input min-w-24">
-                                    @error($model) <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @enderror</td>
+                                <td data-label="{{ $label }}"><input type="{{ in_array($column, ['price', 'stock']) ? 'number' : 'text' }}" @if ($column === 'price') min="1" inputmode="numeric" @elseif ($column === 'stock') min="0" inputmode="numeric" @else maxlength="40" @endif wire:model="{{ $model }}" aria-label="{{ __(':value, ligne :value_2', ['value' => $label, 'value_2' => $index + 1]) }}" class="input min-w-24">
+                                    @foreach ([...$errors->get($model), ...($column === 'stock' ? $errors->get($model.'_seen') : [])] as $message) <p class="mt-1 text-sm font-medium text-flag-red">{{ $message }}</p> @endforeach</td>
                             @endforeach
                             <td data-label="{{ __('En vente') }}"><input type="checkbox" wire:model="rows.{{ $index }}.available" aria-label="{{ __(':value, ligne :value_2', ['value' => __('En vente'), 'value_2' => $index + 1]) }}" class="mt-3 ml-1 size-5 accent-brand"></td>
                             <td>@if (count($rows) > 1) <button type="button" wire:click="removeRow({{ $index }})" class="link mt-3 text-sm">{{ __('Retirer') }}</button> @endif</td>

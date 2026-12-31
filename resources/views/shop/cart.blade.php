@@ -12,9 +12,10 @@
                         <span class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl border border-line bg-white text-line">
                             @if ($url = Arr::first($variant->product->photo_urls)) <img src="{{ $url }}" alt="" class="size-full object-contain"> @else <x-icon name="bag" class="size-8!" /> @endif</span>
                         <div class="min-w-0 flex-1 basis-40"><a href="{{ route('shop.show', $variant->product) }}" class="font-bold break-words hover:underline">{{ $variant->product->name }}</a>
-                            <p class="text-sm text-muted">{{ implode(' · ', array_filter([$variant->label, $money($variant->price)])) }}</p></div>
+                            <p class="text-sm text-muted">{{ implode(' · ', array_filter([$variant->label, $money($variant->price)])) }}</p>
+                            @if ($variant->stock !== null && $items[$variant->id] > $variant->stock) <p class="text-sm font-semibold text-flag-red">{{ __('Il en reste :count', ['count' => $variant->stock]) }}</p> @endif</div>
                         <div class="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                            <input type="number" min="1" max="{{ App\Services\Shop\ShoppingCart::MAX_QUANTITY }}" inputmode="numeric" value="{{ $items[$variant->id] }}" wire:key="{{ $variant->id }}-{{ $items[$variant->id] }}"
+                            <input type="number" min="1" max="{{ min($variant->stock ?? PHP_INT_MAX, App\Services\Shop\ShoppingCart::MAX_QUANTITY) }}" inputmode="numeric" value="{{ $items[$variant->id] }}" wire:key="{{ $variant->id }}-{{ $items[$variant->id] }}"
                                 x-on:change="$wire.change('{{ $variant->id }}', Math.max(1, parseInt($el.value) || 1))" aria-label="{{ __('Quantité de :name', ['name' => trim($variant->product->name.' '.$variant->label)]) }}" class="input w-20! text-center">
                             <strong class="min-w-28 text-right whitespace-nowrap">{{ $money($variant->price * $items[$variant->id]) }}</strong>
                             <button type="button" wire:click="change('{{ $variant->id }}', 0)" aria-label="{{ __('Retirer :name', ['name' => trim($variant->product->name.' '.$variant->label)]) }}" title="{{ __('Retirer') }}" class="grid size-10 place-items-center rounded-lg text-muted hover:bg-rose hover:text-flag-red"><x-icon name="close" /></button>

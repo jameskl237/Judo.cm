@@ -35,6 +35,7 @@ class OrderService
         private AuditLogger $audit,
         private NotificationService $notifications,
         private PaymentService $payments,
+        private StockService $stock,
     ) {}
 
     /** Les siennes et celles de ses clubs ; toutes pour la fédération. @return Builder<Order> */
@@ -102,6 +103,8 @@ class OrderService
             $this->refuse(__('Cette commande est trop importante pour un paiement en ligne. Contactez la fédération.'));
         }
 
+        $this->stock->check($lines, 'cart');
+
         // Un seul numéro de commande à la fois.
         return Cache::lock('shop-orders', 10)->block(5, fn (): Order => DB::transaction(function () use ($actor, $clubId, $data, $lines, $amount): Order {
             $order = (new Order)->forceFill([
@@ -126,6 +129,8 @@ class OrderService
     public function pay(User $actor, Order $order, #[SensitiveParameter] array $input): Payment
     {
         $this->authorize($actor, $order);
+        // Commander ne réserve rien : le stock a pu partir depuis.
+        $this->stock->check($order->lines()->with('productVariant.product')->get()->map(fn (OrderLine $line): array => ['variant' => $line->productVariant, 'quantity' => $line->quantity]), 'payment');
 
         return $this->payments->start($actor, $order, $input);
     }
@@ -165,9 +170,14 @@ class OrderService
 
         // Une réponse tardive rouvre une commande annulée : l'acheteur a payé.
         $order->forceFill(['status' => OrderStatus::Paid, 'paid_at' => now()])->save();
-        $this->audit->record('boutique.commande_payee', null, $order, ['montant' => $order->amount]);
+        $missing = $this->stock->take($order);
+        $this->audit->record('boutique.commande_payee', null, $order, array_filter(['montant' => $order->amount, 'manquants' => $missing]));
         $this->notifications->toOrderOwners($order, $this->alert($order, Phrase::of('Commande payée')));
         $this->notifications->toShopManagers($this->alert($order, Phrase::of('Commande à préparer')));
+
+        if ($missing !== []) {
+            $this->notifications->toShopManagers($this->alert($order, Phrase::of('Stock insuffisant pour une commande payée'), $order->number.' · '.implode(', ', $missing)));
+        }
     }
 
     /**

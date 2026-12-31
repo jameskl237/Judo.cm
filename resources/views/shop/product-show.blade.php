@@ -29,9 +29,11 @@
                 <fieldset><legend class="text-lg font-extrabold">{{ $product->variants->count() > 1 ? __('Choisissez un modèle') : __('Prix') }}</legend>
                     <div class="mt-2 divide-y divide-line">
                         @foreach ($product->variants as $variant)
-                            <label @class(['flex flex-wrap items-center justify-between gap-3 py-3', 'cursor-pointer' => $variant->available])><span class="flex items-center gap-3">
-                                @if ($product->variants->count() > 1) <input type="radio" wire:model="variant" value="{{ $variant->id }}" @disabled(! $variant->available) class="size-5 accent-brand"> @endif{{ $variant->label ?: __('Modèle unique') }}</span>
-                                <span class="flex items-center gap-3">@unless ($variant->available) <x-badge>{{ __('Épuisé') }}</x-badge> @endunless <strong @class(['text-muted' => ! $variant->available])>{{ number_format($variant->price, 0, ',', ' ') }} FCFA</strong></span></label>
+                            <label @class(['flex flex-wrap items-center justify-between gap-3 py-3', 'cursor-pointer' => $variant->on_sale])><span class="flex items-center gap-3">
+                                @if ($product->variants->count() > 1) <input type="radio" wire:model="variant" value="{{ $variant->id }}" @disabled(! $variant->on_sale) class="size-5 accent-brand"> @endif{{ $variant->label ?: __('Modèle unique') }}</span>
+                                <span class="flex items-center gap-3">@unless ($variant->on_sale) <x-badge>{{ __('Épuisé') }}</x-badge> @endunless
+                                    @if (Gate::allows('manage-shop') && $variant->stock) <span class="text-sm text-muted">{{ __('Stock : :count', ['count' => $variant->stock]) }}</span>
+                                    @elseif ($variant->on_sale && $variant->stock !== null && $variant->stock <= 5) <span class="text-sm font-semibold text-flag-red">{{ __('Il en reste :count', ['count' => $variant->stock]) }}</span> @endif <strong @class(['text-muted' => ! $variant->on_sale])>{{ number_format($variant->price, 0, ',', ' ') }} FCFA</strong></span></label>
                         @endforeach
                     </div></fieldset>
                 <x-form-errors name="variant" class="mt-3" />

@@ -29,7 +29,7 @@ class BibOrderService
     /** Les dossards en vente. @return Collection<int, ProductVariant> */
     public function models(): Collection
     {
-        return ProductVariant::with('product')->where('available', true)
+        return ProductVariant::with('product')->sellable()
             ->whereHas('product', fn (Builder $query) => $query->where(['visible' => true, 'kind' => ProductKind::Bib]))
             ->get()->sortBy(fn (ProductVariant $variant): string => $variant->product->name.sprintf('%05d', $variant->position))->values();
     }

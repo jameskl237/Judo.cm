@@ -20,7 +20,8 @@
                     <div class="flex flex-1 flex-col border-t border-line p-3 sm:p-4"><p class="text-xs text-muted">{{ $product->kind->label() }}</p>
                         <a href="{{ route('shop.show', $product) }}" class="font-extrabold break-words after:absolute after:inset-0">{{ $product->name }}</a>
                         <p class="mt-auto pt-2 text-sm font-semibold text-brand">{{ $product->price_label }}</p>
-                        @unless ($product->visible) <p class="mt-2"><x-badge>{{ __('Masqué') }}</x-badge></p> @endunless</div>
+                        @unless ($product->visible) <p class="mt-2"><x-badge>{{ __('Masqué') }}</x-badge></p> @endunless
+                        @if (Gate::allows('manage-shop') && $out = $product->variants->where('stock', '===', 0)->count()) <p class="mt-2"><x-badge tone="red">{{ __('Modèles épuisés : :count', ['count' => $out]) }}</x-badge></p> @endif</div>
                 </li>
             @endforeach
         </ul>

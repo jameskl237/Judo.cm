@@ -48,7 +48,7 @@ class ProductService
     }
 
     /**
-     * @param  array<string, mixed>  $input  name, kind, description, visible et rows : id, size, color, price, available
+     * @param  array<string, mixed>  $input  name, kind, description, visible et rows : id, size, color, price, available, et facultatifs stock (vide : sans compter) et stock_seen, le stock affiché avant la saisie
      * @param  list<string>  $keptPhotos  photos actuelles à garder, dans l'ordre voulu
      * @param  list<UploadedFile>  $newPhotos
      */
@@ -101,9 +101,9 @@ class ProductService
      */
     private function saveVariants(Product $product, array $rows): array
     {
-        $existing = $product->variants()->get()->keyBy('id');
+        $existing = $product->variants()->lockForUpdate()->get()->keyBy('id');
         $changes = [];
-        $describe = fn (ProductVariant $variant): string => trim($variant->label.' : '.$variant->price.' FCFA', ' :');
+        $describe = fn (ProductVariant $variant): string => trim($variant->label.' : '.$variant->price.' FCFA'.($variant->stock === null ? '' : ', stock '.$variant->stock), ' :');
 
         foreach ($rows as $position => $row) {
             $variant = $existing->pull((string) ($row['id'] ?? '')) ?? new ProductVariant;
@@ -111,6 +111,7 @@ class ProductService
                 'product_id' => $product->id, 'size' => (string) ($row['size'] ?? ''), 'color' => (string) ($row['color'] ?? ''),
                 'price' => (int) $row['price'], 'available' => (bool) $row['available'],
             ]);
+            $this->setStock($variant, $row, $position);
             if ($variant->isDirty()) {
                 $changes[] = $describe($variant).($variant->available ? '' : ' (épuisé)');
             }
@@ -122,6 +123,31 @@ class ProductService
         }
 
         return $changes;
+    }
+
+    /**
+     * Un stock laissé tel quel garde les ventes faites pendant la saisie ; un stock changé ne les écrase pas.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function setStock(ProductVariant $variant, array $row, int $position): void
+    {
+        if (! array_key_exists('stock', $row)) {
+            return;
+        }
+
+        $number = fn (mixed $value): ?int => filled($value) ? (int) $value : null;
+        $stock = $number($row['stock']);
+        $seen = array_key_exists('stock_seen', $row) ? $number($row['stock_seen']) : $variant->stock;
+
+        if ($variant->exists && $stock === $seen) {
+            return;
+        }
+        if ($variant->exists && $seen !== $variant->stock) {
+            throw ValidationException::withMessages(["rows.$position.stock_seen" => __('Le stock a changé pendant votre saisie : il est maintenant de :count. Vérifiez, puis enregistrez de nouveau.', ['count' => $variant->stock ?? '—'])]);
+        }
+
+        $variant->forceFill(['stock' => $stock]);
     }
 
     /**
@@ -145,12 +171,14 @@ class ProductService
             'rows.*.color' => ['nullable', 'string', 'max:40'],
             'rows.*.price' => ['required', 'integer', 'min:1', 'max:10000000'],
             'rows.*.available' => ['required', 'boolean'],
+            'rows.*.stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'rows.*.stock_seen' => ['nullable', 'integer'],
         ], [
             'rows.required' => __('Ajoutez au moins une ligne avec un prix.'),
             'photos.max' => __(':count photos au plus.', ['count' => self::MAX_PHOTOS]),
         ], [
             'name' => __('nom'), 'kind' => __('type'), 'description' => __('description'), 'photos.*' => __('photo'),
-            'rows.*.size' => __('taille'), 'rows.*.color' => __('couleur'), 'rows.*.price' => __('prix'),
+            'rows.*.size' => __('taille'), 'rows.*.color' => __('couleur'), 'rows.*.price' => __('prix'), 'rows.*.stock' => __('stock'),
         ])->validate();
 
         $seen = [];

@@ -26,6 +26,12 @@ class OrderLine extends Model
         return $this->belongsTo(Order::class);
     }
 
+    /** Null si l'article a quitté le catalogue. @return BelongsTo<ProductVariant, $this> */
+    public function productVariant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class);
+    }
+
     /** @return Attribute<int, never> */
     protected function total(): Attribute
     {

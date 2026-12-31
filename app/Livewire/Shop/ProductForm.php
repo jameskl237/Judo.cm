@@ -11,6 +11,7 @@ use App\Services\Shop\ProductVideoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -32,7 +33,7 @@ class ProductForm extends Component
 
     public bool $visible = true;
 
-    /** @var list<array{id: ?string, size: string, color: string, price: string, available: bool}> */
+    /** @var list<array{id: ?string, size: string, color: string, price: string, stock: string, stock_seen: string, available: bool}> */
     public array $rows = [];
 
     /** @var list<string> photos déjà enregistrées, encore gardées */
@@ -51,6 +52,8 @@ class ProductForm extends Component
 
     public string $price = '';
 
+    public string $stock = '';
+
     public function mount(?Product $product = null): void
     {
         $this->authorize('manage-shop');
@@ -64,13 +67,13 @@ class ProductForm extends Component
         $this->productId = $product->id;
         $this->fill(['name' => $product->name, 'kind' => $product->kind->value, 'description' => (string) $product->description, 'visible' => $product->visible, 'kept' => $product->photos]);
         $this->rows = $product->variants->map(fn (ProductVariant $variant): array => [
-            'id' => $variant->id, 'size' => $variant->size, 'color' => $variant->color, 'price' => (string) $variant->price, 'available' => $variant->available,
+            'id' => $variant->id, 'size' => $variant->size, 'color' => $variant->color, 'price' => (string) $variant->price, 'stock' => (string) $variant->stock, 'stock_seen' => (string) $variant->stock, 'available' => $variant->available,
         ])->values()->all();
     }
 
-    public function addRow(string $size = '', string $color = '', string $price = ''): void
+    public function addRow(string $size = '', string $color = '', string $price = '', string $stock = ''): void
     {
-        $this->rows[] = ['id' => null, 'size' => $size, 'color' => $color, 'price' => $price, 'available' => true];
+        $this->rows[] = ['id' => null, 'size' => $size, 'color' => $color, 'price' => $price, 'stock' => $stock, 'stock_seen' => '', 'available' => true];
     }
 
     public function removeRow(int $index): void
@@ -82,20 +85,21 @@ class ProductForm extends Component
 
     public function fillRows(): void
     {
-        $data = $this->validate(['price' => ['required', 'integer', 'min:1', 'max:10000000'], 'sizes' => ['nullable', 'string', 'max:500'], 'colors' => ['nullable', 'string', 'max:500']], attributes: ['price' => __('prix')]);
+        $data = $this->validate(['price' => ['required', 'integer', 'min:1', 'max:10000000'], 'sizes' => ['nullable', 'string', 'max:500'], 'colors' => ['nullable', 'string', 'max:500'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:1000000']], attributes: ['price' => __('prix'), 'stock' => __('stock')]);
         $split = fn (?string $list): array => collect(explode(',', (string) $list))->map(fn (string $word): string => Str::squish($word))->filter(filled(...))->unique()->values()->all() ?: [''];
         // La ligne vide du départ laisse la place.
-        $this->rows = array_values(array_filter($this->rows, fn (array $row): bool => $row['id'] !== null || $row['size'].$row['color'].$row['price'] !== ''));
+        $this->rows = array_values(array_filter($this->rows, fn (array $row): bool => $row['id'] !== null || $row['size'].$row['color'].$row['price'].$row['stock'] !== ''));
         $known = array_map(fn (array $row): string => Str::lower($row['size'].'|'.$row['color']), $this->rows);
 
         foreach ($split($data['colors']) as $color) {
             foreach ($split($data['sizes']) as $size) {
                 if (count($this->rows) < 100 && ! in_array(Str::lower("$size|$color"), $known, true)) {
-                    $this->addRow($size, $color, (string) $data['price']);
+                    $this->addRow($size, $color, (string) $data['price'], (string) $data['stock']);
                 }
             }
         }
-        $this->reset('sizes', 'colors', 'price');
+        $this->reset('sizes', 'colors', 'price', 'stock');
     }
 
     public function updatedPhoto(): void
@@ -130,8 +134,20 @@ class ProductForm extends Component
     public function save(ProductService $products, bool $thenVideo = false): void
     {
         $this->resetErrorBag();
-        $product = $products->save(Auth::user(), $this->productId ? Product::findOrFail($this->productId) : null,
-            $this->only(['name', 'kind', 'description', 'visible', 'rows']), $this->kept, $this->added);
+        $current = $this->productId ? Product::with('variants')->findOrFail($this->productId) : null;
+
+        try {
+            $product = $products->save(Auth::user(), $current, $this->only(['name', 'kind', 'description', 'visible', 'rows']), $this->kept, $this->added);
+        } catch (ValidationException $e) {
+            // Une vente pendant la saisie : le président a vu le nouveau stock, son prochain envoi compte.
+            foreach ($this->rows as $index => $row) {
+                if (isset($e->errors()["rows.$index.stock_seen"]) && $variant = $current?->variants->find($row['id'])) {
+                    $this->rows[$index]['stock_seen'] = (string) $variant->stock;
+                }
+            }
+
+            throw $e;
+        }
         session()->flash('status', __('Produit enregistré.'));
         $this->redirectRoute($thenVideo ? 'shop.edit' : 'shop.show', $product);
     }

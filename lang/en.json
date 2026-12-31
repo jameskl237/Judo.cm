@@ -2379,5 +2379,17 @@
     "Toutes catégories confondues": "All categories combined",
     "Situation au :date": "As of :date",
     "Consulter et imprimer le classement des athlètes, clubs et régions": "View and print the athlete, club and region rankings",
-    "À égalité de points, les médailles départagent : l’or, puis l’argent, puis le bronze.": "Equal points are separated by medals: gold, then silver, then bronze."
+    "À égalité de points, les médailles départagent : l’or, puis l’argent, puis le bronze.": "Equal points are separated by medals: gold, then silver, then bronze.",
+    "« :name » est épuisé.": "“:name” is out of stock.",
+    "Stock insuffisant pour « :name » : il en reste :count.": "Not enough stock for “:name”: :count left.",
+    "Article épuisé": "Item out of stock",
+    "Stock insuffisant pour une commande payée": "Not enough stock for a paid order",
+    "Le stock a changé pendant votre saisie : il est maintenant de :count. Vérifiez, puis enregistrez de nouveau.": "The stock changed while you were editing: it is now :count. Check it, then save again.",
+    "stock": "stock",
+    "Stock": "Stock",
+    "Le stock baisse à chaque commande payée. Laissez-le vide pour vendre sans compter.": "Stock goes down with each paid order. Leave it empty to sell without counting.",
+    "Stock de chaque ligne (facultatif)": "Stock for each line (optional)",
+    "Stock : :count": "Stock: :count",
+    "Il en reste :count": ":count left",
+    "Modèles épuisés : :count": "Models out of stock: :count"
 }

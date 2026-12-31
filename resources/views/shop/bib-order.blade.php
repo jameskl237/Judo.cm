@@ -32,7 +32,8 @@
                     <div class="mt-2 divide-y divide-line">
                         @foreach ($variants as $variant)
                             <label class="flex cursor-pointer items-center gap-3 py-3"><input type="checkbox" wire:model.live="models" value="{{ $variant->id }}" class="size-5 shrink-0 accent-brand">
-                                <span class="min-w-0 flex-1 break-words">{{ implode(' · ', array_filter([$variant->product->name, $variant->label])) }}</span><strong class="whitespace-nowrap">{{ $money($variant->price) }}</strong></label>
+                                <span class="min-w-0 flex-1 break-words">{{ implode(' · ', array_filter([$variant->product->name, $variant->label])) }}
+                                    @if ($variant->stock !== null && $variant->stock < max($count, 6)) <span class="block text-sm font-semibold text-flag-red">{{ __('Il en reste :count', ['count' => $variant->stock]) }}</span> @endif</span><strong class="whitespace-nowrap">{{ $money($variant->price) }}</strong></label>
                         @endforeach
                     </div></fieldset>
                 <x-form-errors name="models" />

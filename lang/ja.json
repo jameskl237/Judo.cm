@@ -2379,5 +2379,17 @@
     "Toutes catégories confondues": "全階級総合",
     "Situation au :date": ":date 現在",
     "Consulter et imprimer le classement des athlètes, clubs et régions": "選手・クラブ・地域のランキングを見て印刷する",
-    "À égalité de points, les médailles départagent : l’or, puis l’argent, puis le bronze.": "同点の場合は、金、銀、銅の順にメダル数で決まります。"
+    "À égalité de points, les médailles départagent : l’or, puis l’argent, puis le bronze.": "同点の場合は、金、銀、銅の順にメダル数で決まります。",
+    "« :name » est épuisé.": "「:name」は在庫切れです。",
+    "Stock insuffisant pour « :name » : il en reste :count.": "「:name」の在庫が足りません。残り:count点です。",
+    "Article épuisé": "商品の在庫切れ",
+    "Stock insuffisant pour une commande payée": "支払い済みの注文に対して在庫が不足しています",
+    "Le stock a changé pendant votre saisie : il est maintenant de :count. Vérifiez, puis enregistrez de nouveau.": "入力中に在庫が変わりました。現在の在庫は:countです。確認してから、もう一度保存してください。",
+    "stock": "在庫",
+    "Stock": "在庫",
+    "Le stock baisse à chaque commande payée. Laissez-le vide pour vendre sans compter.": "在庫は注文が支払われるたびに減ります。数えずに販売する場合は空欄にしてください。",
+    "Stock de chaque ligne (facultatif)": "各行の在庫（任意）",
+    "Stock : :count": "在庫：:count",
+    "Il en reste :count": "残り:count点",
+    "Modèles épuisés : :count": "在庫切れのモデル：:count"
 }

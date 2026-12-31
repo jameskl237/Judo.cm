@@ -43,7 +43,7 @@ class Product extends Model
     protected function priceLabel(): Attribute
     {
         return Attribute::get(function (): string {
-            $prices = $this->variants->where('available', true)->pluck('price')->unique();
+            $prices = $this->variants->where('on_sale', true)->pluck('price')->unique();
             $price = number_format((int) $prices->min(), 0, ',', ' ').' FCFA';
 
             return match ($prices->count()) {
