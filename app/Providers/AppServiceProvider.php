@@ -9,6 +9,7 @@ use App\Models\Athlete;
 use App\Models\EntryFee;
 use App\Models\Event;
 use App\Models\Licence;
+use App\Models\Order;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
@@ -44,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Nom stable en base, indépendant du nom de la classe.
-        Relation::morphMap(['licence' => Licence::class, 'weigh_in' => WeighIn::class, 'entry_fee' => EntryFee::class]);
+        Relation::morphMap(['licence' => Licence::class, 'weigh_in' => WeighIn::class, 'entry_fee' => EntryFee::class, 'order' => Order::class]);
 
         Gate::define('manage-accounts', fn (User $user): bool => app(AccessService::class)->canManageAccounts($user));
         Gate::define('manage-clubs', fn (User $user): bool => app(AccessService::class)->canManageClubs($user));
@@ -62,7 +63,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-exams', fn (User $user): bool => app(AccessService::class)->canManageExams($user));
         Gate::define('view-exams', fn (User $user): bool => $user->can('manage-exams') || $user->can('manage-entries') || $user->can('own-athlete'));
         Gate::define('manage-shop', fn (User $user): bool => app(AccessService::class)->canManageShop($user));
-        Gate::define('view-shop', fn (User $user): bool => app(AccessService::class)->canViewShop($user));
+        Gate::define('view-orders', fn (User $user): bool => app(AccessService::class)->canOrder($user) || app(AccessService::class)->canViewOrders($user));
         Gate::define('view-designations', fn (User $user): bool => app(AccessService::class)->hasDesignations($user));
         Gate::define('manage-entries', fn (User $user): bool => app(AccessService::class)->eventClubIds($user) !== []);
         Gate::define('manage-licences', fn (User $user): bool => app(AccessService::class)->licenceClubIds($user) !== []);

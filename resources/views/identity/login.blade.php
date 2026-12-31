@@ -12,5 +12,5 @@
     </div>
     <button class="btn btn-primary w-full" wire:loading.attr="disabled">{{ __('Se connecter') }}</button>
     <p class="flex gap-3 rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink"><x-icon name="lock" /><span>{{ __('En cas d\'oubli, un code à 6 chiffres est envoyé à votre adresse e-mail pour choisir un nouveau mot de passe.') }}</span></p>
-    <p class="text-center text-sm text-muted">{{ __('Pas encore de compte ?') }} <a href="{{ route('register') }}" class="link">{{ __('Créer un compte') }}</a></p>
+    <p class="text-center text-sm text-muted">{{ __('Pas encore de compte ?') }} <a href="{{ route('register') }}" class="link">{{ __('Créer un compte client') }}</a></p>
 </form>

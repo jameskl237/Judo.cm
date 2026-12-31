@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
-/** Catalogue de la boutique : le président et l'administrateur l'écrivent, chaque compte le lit (BOU-01). */
+/** Catalogue de la boutique : le président et l'administrateur l'écrivent, tout le monde le lit, même sans compte (BOU-01, BOU-08). */
 class ProductService
 {
     public const MAX_PHOTOS = 6;
@@ -32,13 +32,12 @@ class ProductService
      *
      * @return Builder<Product>
      */
-    public function visibleTo(User $user, string $kind = '', string $term = ''): Builder
+    public function visibleTo(?User $user, string $kind = '', string $term = ''): Builder
     {
-        throw_unless($this->access->canViewShop($user), AuthorizationException::class);
         $term = Str::squish($term);
 
         return Product::with('variants')
-            ->unless($this->access->canManageShop($user), fn (Builder $query) => $query->where('visible', true))
+            ->unless($user !== null && $this->access->canManageShop($user), fn (Builder $query) => $query->where('visible', true))
             ->when($kind !== '', fn (Builder $query) => $query->where('kind', $kind))
             ->when($term !== '', function (Builder $query) use ($term) {
                 foreach (explode(' ', $term) as $word) {

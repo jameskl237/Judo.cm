@@ -22,7 +22,8 @@ class Navigation
             ['dan', 'Passages de DAN', 'medal', ['dan', 'dan.*'], 'view-exams', 'Conditions, inscriptions et dossiers des candidats'],
             ['academy.manage', 'Contenus', 'book', ['academy.manage', 'academy.create', 'academy.edit'], 'write-contents', 'Écrire, valider et publier les contenus'],
             ['academy', 'Académie', 'video', ['academy', 'academy.show'], null, 'Les vidéos et documents des experts'],
-            ['shop', 'Boutique', 'bag', ['shop', 'shop.*'], 'view-shop', 'Judogis, ceintures et dossards de la fédération'],
+            ['shop', 'Boutique', 'bag', ['shop', 'shop.*'], null, 'Judogis, ceintures et dossards de la fédération'],
+            ['orders', 'Commandes', 'box', ['orders', 'orders.*'], 'view-orders', 'Suivre et payer les achats de la boutique'],
             ['payments', 'Paiements', 'cash', 'payments', 'manage-licences', 'Les reçus et les paiements en attente'],
             ['announcements', 'Annonces', 'megaphone', 'announcements', 'send-announcements', 'Écrire aux clubs, arbitres ou régions'],
         ],
@@ -47,16 +48,17 @@ class Navigation
             ['route' => 'rankings', 'label' => __('Classement'), 'icon' => 'medal', 'hint' => __('Les athlètes par catégorie, les clubs et les régions.')],
             ['route' => 'videos', 'label' => __('Vidéos'), 'icon' => 'video', 'hint' => __('Les combats déjà filmés, à revoir et à partager.')],
             ['route' => 'academy', 'label' => __('Académie'), 'icon' => 'book', 'hint' => __('Techniques, katas et documents des experts, par grade.')],
+            ['route' => 'shop', 'label' => __('Boutique'), 'icon' => 'bag', 'hint' => __('Judogis, ceintures et dossards de la fédération')],
         ];
     }
 
     /** Barre du bas sur téléphone, du plus utile au moins utile. Les écrans publics complètent les comptes simples. */
-    private const SHORTCUTS = ['licences', 'events', 'athletes', 'designations', 'my-athlete', 'licences.check', 'academy.manage'];
+    private const SHORTCUTS = ['licences', 'events', 'athletes', 'designations', 'my-athlete', 'licences.check', 'academy.manage', 'orders'];
 
     /** L'écran d'où l'on vient, quand ce n'est pas une entrée du menu. */
     private const PARENTS = [
         'athletes.*' => 'athletes', 'licences.create' => 'licences', 'clubs.*' => 'clubs', 'accounts.*' => 'accounts',
-        'dan.*' => 'dan', 'shop.*' => 'shop', 'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
+        'dan.*' => 'dan', 'shop.*' => 'shop', 'orders.*' => 'orders', 'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
     ];
 
     /** @return array<string, list<array{route: string, label: string, icon: string, pattern: string|list<string>, hint: string}>> */

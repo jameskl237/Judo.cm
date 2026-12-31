@@ -66,7 +66,7 @@
         <section id="direct" aria-label="{{ __('Tableau du combat en direct') }}"><div id="board"><livewire:home.live-contest /></div></section>
 
         <section id="visite" class="sec"><div class="in">
-            <div class="head"><h2>{{ __('Tout suivre, sans compte') }}</h2><p>{{ __('Ces pages sont ouvertes à tous. Un compte ne sert qu’aux licenciés, aux clubs et à l’organisation.') }}</p></div>
+            <div class="head"><h2>{{ __('Tout suivre, sans compte') }}</h2><p>{{ __('Ces pages sont ouvertes à tous. Un compte ne sert qu’aux licenciés, aux clubs, à l’organisation et aux achats.') }}</p></div>
             <ul>@foreach ($visitor as $link) <li><a href="{{ route($link['route']) }}"><h3>{{ $link['label'] }}</h3><p>{{ $link['hint'] }}</p><x-icon name="chevron" /></a></li> @endforeach</ul>
         </div></section>
 
@@ -87,7 +87,7 @@
         <section id="espaces" class="sec"><div class="in">
             <div class="head"><h2>{{ __('Un espace pour chaque rôle') }}</h2><p>{{ __('Chacun se connecte avec son compte et retrouve uniquement les outils de sa mission.') }}</p></div>
             <div id="esp">@foreach ($spaces as [$name, $text]) <div><h3>{{ $name }}</h3><p>{{ $text }}</p></div> @endforeach</div>
-            <p class="plus"><a class="btn vert" href="{{ $space['url'] }}">{{ $space['label'] }}</a>@guest <a class="btn" href="{{ route('register') }}">{{ __('Créer un compte') }}</a>@endguest</p>
+            <p class="plus"><a class="btn vert" href="{{ $space['url'] }}">{{ $space['label'] }}</a>@guest <a class="btn" href="{{ route('register') }}">{{ __('Créer un compte client') }}</a>@endguest</p>
         </div></section>
     </main>
 

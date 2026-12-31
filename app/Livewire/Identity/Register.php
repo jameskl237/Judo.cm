@@ -9,7 +9,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-#[Layout('layouts.guest'), Title('Créer un compte')]
+#[Layout('layouts.guest'), Title('Créer un compte client')]
 class Register extends Component
 {
     public string $last_name = '';

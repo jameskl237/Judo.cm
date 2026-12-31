@@ -54,6 +54,13 @@ Route::middleware('throttle:60,1')->group(function () {
 Route::get('/academie/contenus/{content}/fichier', [LearningContentController::class, 'show'])->name('academy.file');
 Route::get('/videos-de-passage/{video}/fichier', [ExamVideoController::class, 'show'])->name('dan.video.file');
 
+// Boutique (BOU-01, BOU-08) : on choisit sans compte, on se connecte pour commander.
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/boutique', Shop\Catalogue::class)->name('shop');
+    Route::get('/boutique/panier', Shop\Cart::class)->name('shop.cart');
+    Route::get('/boutique/{product}', Shop\ProductShow::class)->whereUlid('product')->name('shop.show');
+});
+
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/direct', Competition\LiveNow::class)->name('live');
@@ -188,13 +195,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
     });
 
-    // Boutique (BOU-01).
-    Route::middleware('can:view-shop')->prefix('/boutique')->group(function () {
-        Route::get('/', Shop\Catalogue::class)->name('shop');
-        Route::get('/nouveau', Shop\ProductForm::class)->middleware('can:manage-shop')->name('shop.create');
-        Route::get('/{product}', Shop\ProductShow::class)->name('shop.show');
-        Route::get('/{product}/modifier', Shop\ProductForm::class)->middleware('can:manage-shop')->name('shop.edit');
+    // Boutique : le catalogue se modifie ici ; il se lit sans compte, plus haut.
+    Route::middleware('can:manage-shop')->group(function () {
+        Route::get('/boutique/nouveau', Shop\ProductForm::class)->name('shop.create');
+        Route::get('/boutique/{product}/modifier', Shop\ProductForm::class)->name('shop.edit');
     });
+    Route::get('/commandes', Shop\Orders::class)->middleware('can:view-orders')->name('orders');
+    Route::get('/commandes/{order}', Shop\OrderShow::class)->middleware('can:view-orders')->name('orders.show');
 
     // Diplômes de DAN (ACA-09).
     Route::get('/diplomes/{diploma}', [DiplomaController::class, 'show'])->name('diplomas.show');

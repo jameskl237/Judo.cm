@@ -1,5 +1,6 @@
 <div class="space-y-6">
     <x-page-header :title="__('Boutique')" :subtitle="__('Le matériel de la fédération : judogis, ceintures et dossards.')">
+        <x-cart-link />
         @can('manage-shop') <a href="{{ route('shop.create') }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Nouveau produit') }}</a> @endcan
     </x-page-header>
     <x-status />

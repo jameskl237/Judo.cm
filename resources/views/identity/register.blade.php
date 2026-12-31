@@ -1,7 +1,7 @@
 <form wire:submit="submit" class="space-y-5">
     <div>
-        <h1 class="text-3xl font-extrabold">{{ __('Créer un compte') }}</h1>
-        <p class="mt-2 text-muted">{{ __('Les comptes de club, d\'arbitre et de staff sont créés par la fédération.') }}</p>
+        <h1 class="text-3xl font-extrabold">{{ __('Créer un compte client') }}</h1>
+        <p class="mt-2 text-muted">{{ __('Il sert à acheter dans la boutique et à suivre vos commandes.') }} {{ __('Les comptes de club, d\'arbitre et de staff sont créés par la fédération.') }}</p>
     </div>
     <div class="grid gap-5 sm:grid-cols-2">
         <x-field name="last_name" :label="__('Nom')" autocomplete="family-name" required />

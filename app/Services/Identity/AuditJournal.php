@@ -11,6 +11,7 @@ use App\Models\Entry;
 use App\Models\Event;
 use App\Models\LearningContent;
 use App\Models\Licence;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Season;
@@ -65,6 +66,7 @@ class AuditJournal
         'passage.conditions' => 'Conditions d\'un DAN enregistrées', 'passage.fermeture' => 'DAN retiré du passage', 'passage.candidature' => 'Candidat inscrit au passage', 'passage.piece' => 'Pièce déposée au dossier',
         'passage.resultat' => 'Résultat d\'une épreuve de DAN', 'passage.publication' => 'Admis à un DAN publiés', 'passage.correction' => 'Liste des admis retirée pour correction',
         'passage.diplome' => 'Diplôme de DAN délivré', 'passage.diplome_retire' => 'Diplôme de DAN retiré', 'boutique.produit_cree' => 'Produit ajouté à la boutique', 'boutique.produit_modifie' => 'Produit de la boutique modifié',
+        'boutique.commande' => 'Commande passée', 'boutique.commande_payee' => 'Commande payée', 'boutique.commande_annulee' => 'Commande annulée', 'boutique.commande_a_rembourser' => 'Commande payée deux fois, à rembourser',
         'passage.video' => 'Vidéo d\'un passage de DAN ajoutée', 'passage.video_supprimee' => 'Vidéo d\'un passage de DAN supprimée', 'athlete.grade' => 'Grade changé après un passage de DAN',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
@@ -77,7 +79,7 @@ class AuditJournal
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
         'Event' => [Event::class, []], 'Entry' => [Entry::class, ['athlete', 'user', 'event']],
         'Draw' => [Draw::class, ['event', 'category']], 'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
-        'LearningContent' => [LearningContent::class, []], 'Product' => [Product::class, []],
+        'LearningContent' => [LearningContent::class, []], 'Product' => [Product::class, []], 'Order' => [Order::class, []],
     ];
 
     public static function label(AuditLog $log): string
@@ -161,6 +163,7 @@ class AuditJournal
             $subject instanceof Draw => $subject->category->label.' · '.$subject->event->title,
             $subject instanceof Event => $subject->title,
             $subject instanceof Announcement, $subject instanceof LearningContent => $subject->title,
+            $subject instanceof Order => $subject->number,
             default => $subject->name,
         };
     }

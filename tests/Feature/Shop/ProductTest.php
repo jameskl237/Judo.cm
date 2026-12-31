@@ -100,11 +100,14 @@ class ProductTest extends TestCase
         $this->product(['rows' => []]);
     }
 
-    public function test_every_account_reads_the_shop_but_only_the_president_changes_it(): void
+    public function test_everyone_reads_the_shop_but_only_the_president_changes_it(): void
     {
         $product = $this->product();
         $hidden = $this->product(['name' => 'Ancien modèle', 'visible' => false]);
-        $this->get('/boutique')->assertRedirect('/connexion');
+        $this->get('/boutique')->assertOk()->assertSee($product->name)->assertDontSee('Ancien modèle');
+        $this->get("/boutique/{$product->id}")->assertOk();
+        $this->get("/boutique/{$hidden->id}")->assertNotFound();
+        $this->get('/boutique/nouveau')->assertRedirect('/connexion');
 
         foreach ([Role::FederationAgent, Role::ClubManager, Role::Athlete, Role::Buyer] as $role) {
             $user = User::factory()->role($role)->create();

@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Services\Shop;
+
+use App\Enums\OrderStatus;
+use App\Models\Order;
+use App\Models\OrderLine;
+use App\Models\Payment;
+use App\Models\User;
+use App\Notifications\InAppNotification;
+use App\Notifications\Phrase;
+use App\Services\Identity\AccessService;
+use App\Services\Identity\AuditLogger;
+use App\Services\Identity\NotificationService;
+use App\Services\Payments\PaymentService;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
+
+/** Commandes de la boutique, pour soi ou pour son club (BOU-02), et leur paiement (BOU-03). */
+class OrderService
+{
+    /** Au-delà, l'opérateur refuserait de toute façon ; la fédération s'en occupe directement. */
+    private const MAX_AMOUNT = 100_000_000;
+
+    public function __construct(
+        private AccessService $access,
+        private AuditLogger $audit,
+        private NotificationService $notifications,
+        private PaymentService $payments,
+    ) {}
+
+    /** Les siennes et celles de ses clubs ; toutes pour la fédération. @return Builder<Order> */
+    public function visibleTo(User $actor): Builder
+    {
+        return Order::query()
+            ->unless($this->access->canViewOrders($actor), fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query->where('user_id', $actor->id)->orWhereIn('club_id', $this->access->shopClubIds($actor))))
+            ->latest()->latest('id');
+    }
+
+    /**
+     * Commande le contenu du panier, puis le vide.
+     *
+     * @param  array<string, mixed>  $input  club_id (vide : pour soi), note, et total : le montant affiché à l'acheteur
+     */
+    public function place(User $actor, ShoppingCart $cart, array $input): Order
+    {
+        throw_unless($this->access->canOrder($actor), AuthorizationException::class, __('Ce compte consulte la boutique sans pouvoir acheter. Utilisez un compte client.'));
+        $clubId = ($input['club_id'] ?? '') ?: null;
+        throw_if($clubId !== null && ! in_array($clubId, $this->access->shopClubIds($actor), true), AuthorizationException::class, __('Vous ne commandez que pour votre club.'));
+        $data = Validator::make($input, ['note' => ['nullable', 'string', 'max:500'], 'total' => ['required', 'integer']], attributes: ['note' => __('message')])->validate();
+
+        if ($cart->refresh()) {
+            $this->refuse(__('Un article n\'est plus en vente : il a été retiré du panier. Vérifiez avant de commander.'));
+        }
+
+        $items = $cart->items();
+        $variants = $cart->variants();
+        $amount = (int) $variants->sum(fn ($variant): int => $variant->price * $items[$variant->id]);
+
+        if ($variants->isEmpty()) {
+            $this->refuse(__('Votre panier est vide.'));
+        }
+        if ($amount !== (int) $data['total']) {
+            $this->refuse(__('Un prix vient de changer. Vérifiez le nouveau total avant de commander.'));
+        }
+        if ($amount > self::MAX_AMOUNT) {
+            $this->refuse(__('Cette commande est trop importante pour un paiement en ligne. Contactez la fédération.'));
+        }
+
+        // Un seul numéro de commande à la fois.
+        $order = Cache::lock('shop-orders', 10)->block(5, fn (): Order => DB::transaction(function () use ($actor, $clubId, $data, $items, $variants, $amount): Order {
+            $order = (new Order)->forceFill([
+                'number' => $this->nextNumber(), 'user_id' => $actor->id, 'club_id' => $clubId, 'amount' => $amount,
+                'status' => OrderStatus::Unpaid, 'note' => $data['note'] ?? null,
+            ]);
+            $order->save();
+            foreach ($variants as $variant) {
+                (new OrderLine)->forceFill([
+                    'order_id' => $order->id, 'product_variant_id' => $variant->id, 'name' => $variant->product->name,
+                    'variant' => $variant->label, 'price' => $variant->price, 'quantity' => $items[$variant->id],
+                ])->save();
+            }
+            $this->audit->record('boutique.commande', $actor, $order, ['montant' => $amount]);
+
+            return $order;
+        }));
+        $cart->clear();
+
+        return $order;
+    }
+
+    /** @param array<string, mixed> $input operator et phone */
+    public function pay(User $actor, Order $order, #[SensitiveParameter] array $input): Payment
+    {
+        $this->authorize($actor, $order);
+
+        return $this->payments->start($actor, $order, $input);
+    }
+
+    /** Tant qu'elle n'est pas payée. */
+    public function cancel(User $actor, Order $order): void
+    {
+        $this->authorize($actor, $order);
+
+        DB::transaction(function () use ($actor, $order) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+
+            if ($order->status !== OrderStatus::Unpaid) {
+                $this->refuse(__('Cette commande ne s\'annule plus.'), 'payment');
+            }
+            if ($order->payment?->isWaiting()) {
+                $this->refuse(__('Un paiement est déjà en cours. Répondez à la demande reçue sur le téléphone.'), 'payment');
+            }
+
+            $order->forceFill(['status' => OrderStatus::Cancelled])->save();
+            $this->audit->record('boutique.commande_annulee', $actor, $order);
+        });
+    }
+
+    /** Appelé par le retour signé de l'opérateur, dans sa transaction. */
+    public function markAsPaid(Order $order): void
+    {
+        $order = Order::lockForUpdate()->findOrFail($order->id);
+
+        // Payée deux fois : l'argent en trop se rend à la main.
+        if ($order->paid_at !== null) {
+            $this->audit->record('boutique.commande_a_rembourser', null, $order, ['montant' => $order->amount]);
+            $this->notifications->toShopManagers($this->alert($order, Phrase::of('Commande payée deux fois, à rembourser')));
+
+            return;
+        }
+
+        // Une réponse tardive rouvre une commande annulée : l'acheteur a payé.
+        $order->forceFill(['status' => OrderStatus::Paid, 'paid_at' => now()])->save();
+        $this->audit->record('boutique.commande_payee', null, $order, ['montant' => $order->amount]);
+        $order->buyer->notify($this->alert($order, Phrase::of('Commande payée')));
+        $this->notifications->toShopManagers($this->alert($order, Phrase::of('Commande à préparer')));
+    }
+
+    private function alert(Order $order, Phrase $title): InAppNotification
+    {
+        return new InAppNotification($title, $order->number.' · '.($order->club->name ?? $order->buyer->full_name), 'bag', route('orders.show', $order, absolute: false));
+    }
+
+    /** L'acheteur, ou un responsable du club ; la fédération suit sans payer à leur place. */
+    private function authorize(User $actor, Order $order): void
+    {
+        throw_unless($this->access->canOrder($actor) && ($order->user_id === $actor->id || in_array($order->club_id, $this->access->shopClubIds($actor), true)),
+            AuthorizationException::class, __('Cette commande appartient à un autre compte.'));
+    }
+
+    private function nextNumber(): string
+    {
+        $prefix = 'CMD-'.today()->year.'-';
+        $last = Order::where('number', 'like', $prefix.'%')->lockForUpdate()->max('number');
+
+        return $prefix.sprintf('%05d', $last ? (int) substr($last, strlen($prefix)) + 1 : 1);
+    }
+
+    private function refuse(string $message, string $field = 'cart'): never
+    {
+        throw ValidationException::withMessages([$field => $message]);
+    }
+}

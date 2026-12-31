@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Livewire\SuggestsSearch;
 use App\Models\EntryFee;
 use App\Models\Licence;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\WeighIn;
 use App\Services\Federation\CsvExport;
@@ -106,7 +107,7 @@ class Payments extends Component
     {
         return $query->with(['payer', 'payerClub', 'payable' => fn (MorphTo $morph) => $morph->morphWith([
             Licence::class => ['club', 'season', 'athlete', 'user'], WeighIn::class => ['category', 'entry.athlete', 'entry.event'],
-            EntryFee::class => ['event', 'entries.athlete', 'entries.user'],
+            EntryFee::class => ['event', 'entries.athlete', 'entries.user'], Order::class => [],
         ])]);
     }
 

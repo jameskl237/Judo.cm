@@ -4,6 +4,7 @@ namespace App\Services\Identity;
 
 use App\Enums\AccountStatus;
 use App\Enums\Role;
+use App\Models\Order;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Notifications\InvitationNotification;
@@ -277,6 +278,9 @@ class AccountService
                 'consented_at', 'last_login_at', 'created_at',
             ]),
             'photo' => $user->photo_path !== null,
+            'commandes' => Order::with('lines')->where('user_id', $user->id)->get()->map(fn (Order $order): array => [
+                ...$order->only(['number', 'amount', 'status', 'note', 'created_at', 'paid_at']), 'articles' => $order->lines->map->only(['name', 'variant', 'price', 'quantity'])->all(),
+            ])->all(),
             'roles' => $user->roleAssignments->map->only(['role', 'scope_type', 'scope_id', 'created_at'])->all(),
         ];
     }

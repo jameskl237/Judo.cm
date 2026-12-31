@@ -144,10 +144,25 @@ class AccessService
         return $this->allows($actor, Module::Shop, AccessLevel::Manage);
     }
 
-    /** Tout compte actif. L'ouverture au grand public (BOU-08) attend la fédération. */
-    public function canViewShop(User $actor): bool
+    /** BOU-02 : le client, l'athlète, l'arbitre et le responsable de club achètent ; le staff et l'agent consultent. */
+    public function canOrder(User $actor): bool
     {
-        return $this->allows($actor, Module::Shop, AccessLevel::View);
+        return $actor->isActive() && $actor->roleAssignments->contains(
+            fn ($assignment) => $assignment->role->level(Module::Shop)->value >= AccessLevel::Contribute->value
+        );
+    }
+
+    /** BOU-02 : les clubs pour lesquels ce responsable commande. @return list<string> */
+    public function shopClubIds(User $actor): array
+    {
+        return array_values($actor->isActive() ? $actor->roleAssignments->where('role', Role::ClubManager)->where('scope_type', ScopeType::Club)
+            ->pluck('scope_id')->filter()->unique()->all() : []);
+    }
+
+    /** Toutes les commandes : le président les traite, l'agent les consulte avec les paiements. */
+    public function canViewOrders(User $actor): bool
+    {
+        return $this->canManageShop($actor) || ($this->allows($actor, Module::Shop, AccessLevel::View) && $this->canManageAccounts($actor));
     }
 
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */

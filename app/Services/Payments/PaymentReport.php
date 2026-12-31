@@ -6,6 +6,7 @@ use App\Enums\PaymentOperator;
 use App\Enums\PaymentStatus;
 use App\Models\EntryFee;
 use App\Models\Licence;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\User;
 use App\Models\WeighIn;
@@ -51,6 +52,11 @@ class PaymentReport
                             $query->whereAny(['last_name', 'first_name'], 'like', '%'.addcslashes($word, '%_\\').'%');
                         }
                     })))
+                ->orWhereHasMorph('payable', [Order::class], fn ($query) => $query->where('number', 'like', $like)->orWhereHas('buyer', function ($query) use ($term) {
+                    foreach (explode(' ', $term) as $word) {
+                        $query->whereAny(['last_name', 'first_name'], 'like', '%'.addcslashes($word, '%_\\').'%');
+                    }
+                }))
                 ->orWhereHasMorph('payable', [WeighIn::class], fn ($query) => $query->whereHas('entry.athlete', fn ($query) => $query->search($term))));
         }
 

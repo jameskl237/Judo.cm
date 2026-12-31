@@ -27,7 +27,7 @@ class NavigationTest extends TestCase
         $athlete = User::factory()->role(Role::Athlete)->create();
 
         $this->assertSame(['licences', 'events', 'athletes'], array_column(Navigation::shortcuts($agent), 'route'));
-        $this->assertSame(['calendar', 'judokas'], array_column(Navigation::shortcuts($athlete), 'route'));
+        $this->assertSame(['orders', 'calendar', 'judokas'], array_column(Navigation::shortcuts($athlete), 'route'));
     }
 
     public function test_a_secondary_screen_leads_back_to_its_parent(): void

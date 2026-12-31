@@ -29,6 +29,13 @@ class NotificationService
             ->whereIn('role', [Role::FederationAgent, Role::Administrator]))->get(), $notification);
     }
 
+    /** Ceux qui traitent les commandes de la boutique (BOU-05). */
+    public function toShopManagers(InAppNotification $notification): void
+    {
+        Notification::send(User::where('status', AccountStatus::Active)->whereHas('roleAssignments', fn ($query) => $query
+            ->whereIn('role', [Role::President, Role::Administrator]))->get(), $notification);
+    }
+
     public function toClub(string $clubId, InAppNotification $notification): void
     {
         Notification::send(User::where('status', AccountStatus::Active)->whereHas('roleAssignments', fn ($query) => $query
