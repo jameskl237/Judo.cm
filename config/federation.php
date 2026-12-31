@@ -5,6 +5,9 @@ return [
     'name' => 'Fédération Camerounaise de Judo',
     'name_en' => 'Cameroon Judo Federation',
     'acronym' => 'FECAJUDO',
+    // Imprimé sur les licences. La signature est une image du dossier public, par exemple images/federation/signature.png.
+    'president' => 'Kingue Dihang Alain Christian',
+    'signature' => null,
     'address' => 'BP 13261 Yaoundé',
     'emails' => ['president@fecajudo.org', 'sg@fecajudo.org', 'dtn@fecajudo.org'],
     // Reçoit les demandes de retrait d'une vidéo (VID-10).

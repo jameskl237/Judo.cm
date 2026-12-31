@@ -53,6 +53,26 @@ class LicenceCardTest extends TestCase
         $this->assertNull($this->licence(approved: false)->card_url);
     }
 
+    public function test_the_card_follows_the_plastic_card_of_the_federation(): void
+    {
+        $licence = $this->licence(athlete: ['last_name' => 'Ngo Bell', 'first_name' => 'Jean', 'birth_date' => '2000-03-22', 'sex' => 'M']);
+        $licence->club->forceFill(['name' => 'Energy Judo Club', 'acronym' => 'EJC'])->save();
+        // La carte reste en français et en anglais, quelle que soit la langue de la page.
+        app()->setLocale('ja');
+        $this->get($licence->fresh()->card_url)->assertOk()
+            ->assertSee('Fédération Camerounaise de Judo')->assertSee('EJC')->assertSee('Energy Judo Club')->assertSee('Licence sportive 2026-2027')
+            ->assertSee('NGO BELL JEAN')->assertSee('ATHLÈTE SENIOR')->assertSee('22.03.2000')->assertSee('31.08.2027')
+            ->assertSee('NGO > BELL > Jean')->assertSee('The use of this card');
+    }
+
+    public function test_the_card_of_a_referee_has_no_athlete_details(): void
+    {
+        $referee = User::factory()->role(Role::Referee)->create(['last_name' => 'Mbarga']);
+        $licence = $this->licence();
+        $licence->forceFill(['athlete_id' => null, 'user_id' => $referee->id, 'function' => 'referee'])->save();
+        $this->get($licence->fresh()->card_url)->assertOk()->assertSee('MBARGA')->assertSee('ARBITRE')->assertDontSee('Date of birth');
+    }
+
     public function test_scanning_confirms_a_valid_licence_without_personal_data(): void
     {
         $licence = $this->licence(athlete: ['birth_date' => '2012-03-04', 'guardian_name' => 'Parent Secret', 'photo_path' => 'athletes/x.jpg']);
