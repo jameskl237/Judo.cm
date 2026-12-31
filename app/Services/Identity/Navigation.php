@@ -22,6 +22,7 @@ class Navigation
             ['dan', 'Passages de DAN', 'medal', ['dan', 'dan.*'], 'view-exams', 'Conditions, inscriptions et dossiers des candidats'],
             ['academy.manage', 'Contenus', 'book', ['academy.manage', 'academy.create', 'academy.edit'], 'write-contents', 'Écrire, valider et publier les contenus'],
             ['academy', 'Académie', 'video', ['academy', 'academy.show'], null, 'Les vidéos et documents des experts'],
+            ['shop', 'Boutique', 'bag', ['shop', 'shop.*'], 'view-shop', 'Judogis, ceintures et dossards de la fédération'],
             ['payments', 'Paiements', 'cash', 'payments', 'manage-licences', 'Les reçus et les paiements en attente'],
             ['announcements', 'Annonces', 'megaphone', 'announcements', 'send-announcements', 'Écrire aux clubs, arbitres ou régions'],
         ],
@@ -55,7 +56,7 @@ class Navigation
     /** L'écran d'où l'on vient, quand ce n'est pas une entrée du menu. */
     private const PARENTS = [
         'athletes.*' => 'athletes', 'licences.create' => 'licences', 'clubs.*' => 'clubs', 'accounts.*' => 'accounts',
-        'dan.*' => 'dan', 'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
+        'dan.*' => 'dan', 'shop.*' => 'shop', 'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
     ];
 
     /** @return array<string, list<array{route: string, label: string, icon: string, pattern: string|list<string>, hint: string}>> */

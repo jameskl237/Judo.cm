@@ -22,6 +22,7 @@ use App\Livewire\Identity;
 use App\Livewire\Licences;
 use App\Livewire\Media;
 use App\Livewire\Search;
+use App\Livewire\Shop;
 use App\Models\Payment;
 use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccountService;
@@ -185,6 +186,14 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/academie/gestion/{content}/fichier', 'store')->name('academy.uploads.store');
             Route::post('/academie/envois/{upload}', 'append')->name('academy.uploads.append');
         });
+    });
+
+    // Boutique (BOU-01).
+    Route::middleware('can:view-shop')->prefix('/boutique')->group(function () {
+        Route::get('/', Shop\Catalogue::class)->name('shop');
+        Route::get('/nouveau', Shop\ProductForm::class)->middleware('can:manage-shop')->name('shop.create');
+        Route::get('/{product}', Shop\ProductShow::class)->name('shop.show');
+        Route::get('/{product}/modifier', Shop\ProductForm::class)->middleware('can:manage-shop')->name('shop.edit');
     });
 
     // Diplômes de DAN (ACA-09).

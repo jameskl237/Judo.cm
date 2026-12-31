@@ -138,6 +138,18 @@ class AccessService
             || ($athleteUserId === $actor->id && $this->allows($actor, Module::Academy, AccessLevel::Contribute, ScopeType::Own, $athleteUserId));
     }
 
+    /** BOU-01 et BOU-05 : le président et l'administrateur ; un agent consulte. */
+    public function canManageShop(User $actor): bool
+    {
+        return $this->allows($actor, Module::Shop, AccessLevel::Manage);
+    }
+
+    /** Tout compte actif. L'ouverture au grand public (BOU-08) attend la fédération. */
+    public function canViewShop(User $actor): bool
+    {
+        return $this->allows($actor, Module::Shop, AccessLevel::View);
+    }
+
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */
     public function canManageDraws(User $actor): bool
     {

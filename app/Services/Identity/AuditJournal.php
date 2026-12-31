@@ -12,6 +12,7 @@ use App\Models\Event;
 use App\Models\LearningContent;
 use App\Models\Licence;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\Season;
 use App\Models\Transfer;
 use App\Models\User;
@@ -25,7 +26,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo', 'contenu' => 'Contenu technique', 'passage' => 'Passage de DAN',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo', 'contenu' => 'Contenu technique', 'passage' => 'Passage de DAN', 'boutique' => 'Boutique',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -63,7 +64,8 @@ class AuditJournal
         'contenu.publication' => 'Contenu publié', 'contenu.renvoi' => 'Contenu renvoyé à son auteur', 'contenu.suppression' => 'Contenu supprimé',
         'passage.conditions' => 'Conditions d\'un DAN enregistrées', 'passage.fermeture' => 'DAN retiré du passage', 'passage.candidature' => 'Candidat inscrit au passage', 'passage.piece' => 'Pièce déposée au dossier',
         'passage.resultat' => 'Résultat d\'une épreuve de DAN', 'passage.publication' => 'Admis à un DAN publiés', 'passage.correction' => 'Liste des admis retirée pour correction',
-        'passage.diplome' => 'Diplôme de DAN délivré', 'passage.diplome_retire' => 'Diplôme de DAN retiré', 'passage.video' => 'Vidéo d\'un passage de DAN ajoutée', 'passage.video_supprimee' => 'Vidéo d\'un passage de DAN supprimée', 'athlete.grade' => 'Grade changé après un passage de DAN',
+        'passage.diplome' => 'Diplôme de DAN délivré', 'passage.diplome_retire' => 'Diplôme de DAN retiré', 'boutique.produit_cree' => 'Produit ajouté à la boutique', 'boutique.produit_modifie' => 'Produit de la boutique modifié',
+        'passage.video' => 'Vidéo d\'un passage de DAN ajoutée', 'passage.video_supprimee' => 'Vidéo d\'un passage de DAN supprimée', 'athlete.grade' => 'Grade changé après un passage de DAN',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',
@@ -75,7 +77,7 @@ class AuditJournal
         'User' => [User::class, []], 'Club' => [Club::class, []], 'Athlete' => [Athlete::class, []], 'Season' => [Season::class, []],
         'Event' => [Event::class, []], 'Entry' => [Entry::class, ['athlete', 'user', 'event']],
         'Draw' => [Draw::class, ['event', 'category']], 'Licence' => [Licence::class, ['athlete', 'user']], 'Payment' => [Payment::class, []], 'Transfer' => [Transfer::class, ['athlete']], 'Announcement' => [Announcement::class, []],
-        'LearningContent' => [LearningContent::class, []],
+        'LearningContent' => [LearningContent::class, []], 'Product' => [Product::class, []],
     ];
 
     public static function label(AuditLog $log): string
