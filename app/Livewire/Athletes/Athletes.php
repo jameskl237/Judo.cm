@@ -4,6 +4,7 @@ namespace App\Livewire\Athletes;
 
 use App\Enums\ReferenceList;
 use App\Enums\TransferStatus;
+use App\Livewire\SuggestsSearch;
 use App\Models\Athlete;
 use App\Services\Athletes\AthleteService;
 use App\Services\Athletes\TransferService;
@@ -19,6 +20,7 @@ use Livewire\WithPagination;
 #[Title('Athlètes')]
 class Athletes extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     #[Url(as: 'q')]
@@ -67,6 +69,7 @@ class Athletes extends Component
         $selected = $this->selectedId ? $service->managedBy($actor)->with($relations)->find($this->selectedId) : null;
 
         return view('athletes.athletes', [
+            'suggestions' => $this->suggestions(),
             'athletes' => $athletes,
             'selected' => $selected,
             'ageCategory' => $service->ageCategory(...),
@@ -74,5 +77,13 @@ class Athletes extends Component
             'total' => $service->managedBy($actor)->count(),
             'regions' => $access->athleteClubIds($actor) === null ? $settings->entries(ReferenceList::Regions) : null,
         ]);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return app(AthleteService::class)->managedBy(Auth::user())->with('club')->search($term)
+            ->when($this->region !== '', fn ($query) => $query->whereRelation('club', 'region_id', $this->region))
+            ->orderBy('last_name')->orderBy('first_name')->limit(8)->get()
+            ->map(fn (Athlete $athlete): array => ['label' => $athlete->full_name, 'hint' => $athlete->club->name]);
     }
 }

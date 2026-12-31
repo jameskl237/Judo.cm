@@ -4,12 +4,14 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "https": "node https-local.mjs"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
         "concurrently": "^10.0.3",
         "gsap": "^3.15.1",
+        "hls.js": "^1.7.5",
         "laravel-echo": "^2.6.5",
         "laravel-vite-plugin": "^3.1",
         "pusher-js": "^8.6.0",

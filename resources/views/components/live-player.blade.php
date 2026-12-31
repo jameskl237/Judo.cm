@@ -4,8 +4,8 @@
     <div class="@container relative min-h-0 flex-1" x-bind:class="full ? 'grid place-items-center' : 'aspect-video'">
         {{-- La page se met à jour sans relancer l'image. --}}
         <div wire:key="video-{{ $stream->id }}-{{ $stream->live_since->getTimestamp() }}" wire:ignore class="absolute inset-0">
-            <video src="{{ url($stream->playback_url) }}" @if ($stream->provider === 'simulated') loop @endif autoplay muted playsinline disablepictureinpicture class="size-full object-contain" aria-label="{{ $label }}"
-                x-init="sync()" x-on:error="failed = true" x-on:playing="failed = false; sync()" x-on:pause="sync()" x-on:volumechange="sync()" x-on:click="toggle()"></video>
+            <video data-src="{{ $stream->address('playback_url') }}" autoplay muted playsinline disablepictureinpicture class="size-full object-contain" aria-label="{{ $label }}"
+                x-init="attach($el)" x-on:error="lost()" x-on:playing="failed = false; tries = 0; sync()" x-on:pause="sync()" x-on:volumechange="sync()" x-on:click="toggle()"></video>
         </div>
         <div x-show="score && ! failed">{{ $slot }}</div>
         <div style="display: none" x-show="failed" role="alert" class="absolute inset-0 grid place-content-center justify-items-center gap-4 bg-black px-6 text-center">

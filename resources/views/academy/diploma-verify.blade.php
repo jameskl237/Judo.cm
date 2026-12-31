@@ -1,7 +1,7 @@
 @component('layouts.public', ['title' => __('Vérifier un diplôme')])
     @php($valid = $diploma && $diploma->revoked_at === null)
-    <article @class(['mx-auto max-w-xl overflow-hidden rounded-3xl border-2 bg-white', 'border-brand' => $valid, 'border-flag-red' => ! $valid])>
-        <header @class(['p-5', 'bg-brand-soft text-brand-dark' => $valid, 'bg-red-50 text-flag-red' => ! $valid])>
+    <article @class(['mx-auto max-w-xl overflow-hidden rounded-3xl border-2 bg-surface', 'border-brand' => $valid, 'border-flag-red' => ! $valid])>
+        <header @class(['p-5', 'bg-brand-soft text-brand-dark' => $valid, 'bg-rose text-flag-red' => ! $valid])>
             <h1 class="text-2xl font-extrabold">{{ $valid ? __('Diplôme authentique') : ($diploma ? __('Diplôme retiré') : __('Diplôme non reconnu')) }}</h1>
             <p class="mt-1 text-sm">{{ __('Vérifié le :date', ['date' => now('Africa/Douala')->format(__('d/m/Y à H:i'))]) }}</p>
         </header>

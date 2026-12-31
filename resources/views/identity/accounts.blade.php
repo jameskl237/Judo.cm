@@ -6,7 +6,7 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <x-filters class="mb-5" :active="[$role, $status]">
-                <x-slot:search><x-search :placeholder="__('Nom, e-mail ou téléphone…')" :label="__('Rechercher un compte')" /></x-slot:search>
+                <x-slot:search><x-search :placeholder="__('Nom, e-mail ou téléphone…')" :label="__('Rechercher un compte')" :$suggestions /></x-slot:search>
                 <select wire:model.live="role" aria-label="{{ __('Filtrer par rôle') }}" class="input">
                     <option value="">{{ __('Tous les rôles') }}</option>
                     @foreach (App\Enums\Role::cases() as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach

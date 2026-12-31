@@ -23,6 +23,7 @@ use App\Services\Competition\DrawService;
 use App\Services\Competition\ResultsService;
 use App\Services\Competition\ResultsSheet;
 use App\Services\Competition\ScheduleService;
+use App\Services\Competition\SpotlightService;
 use App\Services\Events\EventService;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -148,6 +149,32 @@ class ResultsTest extends TestCase
     private function category73(): array
     {
         return collect($this->getJson("/api/v1/competitions/{$this->event->id}/results")->assertOk()->json('data.categories'))->firstWhere('id', $this->category(73));
+    }
+
+    public function test_the_visitor_sees_the_contest_being_fought_then_the_last_result(): void
+    {
+        $this->schedule->configure($this->staff, $this->event, ['tatamis' => 1]);
+        $this->draw(73, 4);
+        // Avant le jour : la compétition est annoncée, sans combat.
+        $this->get('/')->assertSee('Aucun combat en ce moment')->assertSee('Championnat national');
+        $this->get('/direct')->assertSee('Aucune compétition aujourd’hui')->assertSee('Prochaines compétitions');
+
+        $this->start();
+        $this->get('/direct')->assertOk()->assertSee('Aucun combat appelé pour l’instant');
+        $contest = $this->play(['ippon white']);
+        $this->get('/')->assertSee('Dernier résultat')->assertSee('Vainqueur : '.$contest->white->person_name);
+
+        $called = $this->next();
+        $this->calls->call($this->staff, $called);
+        $featured = app(SpotlightService::class)->contest();
+        $this->assertSame([$called->id, true], [$featured['contest']->id, $featured['live']]);
+        $this->get('/')->assertSee($called->refresh()->blue->person_name)->assertDontSee('Vainqueur : ');
+        $this->get('/direct')->assertSee($called->blue->person_name)->assertSee(route('calendar.results', $this->event));
+
+        // Le lendemain de la fin, un combat resté ouvert n'est plus « en direct ».
+        $this->travelTo('2027-03-17 09:00');
+        $this->assertFalse(app(SpotlightService::class)->contest()['live']);
+        $this->get('/direct')->assertSee('Derniers résultats')->assertSee('Championnat national');
     }
 
     public function test_the_podium_appears_place_by_place(): void

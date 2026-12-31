@@ -4,7 +4,7 @@
     </x-page-header>
     <section class="card">
         <x-filters class="mb-4" :active="[$type]">
-            <x-slot:search><x-search :placeholder="__('Action ou acteur…')" :label="__('Rechercher dans le journal')" /></x-slot:search>
+            <x-slot:search><x-search :placeholder="__('Action ou acteur…')" :label="__('Rechercher dans le journal')" :$suggestions /></x-slot:search>
             <select wire:model.live="type" aria-label="{{ __('Filtrer par type') }}" class="input">
                 <option value="">{{ __('Tous les types') }}</option>
                 @foreach ($types as $value => $label) <option value="{{ $value }}">{{ $label }}</option> @endforeach

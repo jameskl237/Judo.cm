@@ -16,7 +16,7 @@
         </form>
         <form wire:submit="savePhoto" class="card space-y-5">
             <div class="flex items-center gap-4"><x-athlete-photo :athlete="$user" size="size-16 text-xl" /><div><h2 class="text-xl font-extrabold">{{ __('Ma photo') }}</h2><p class="text-sm text-muted">{{ __('Elle figure sur vos badges d’événement.') }}</p></div></div>
-            <x-field name="photo" :label="__('Nouvelle photo')" type="file" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" required />
+            <x-file name="photo" :label="__('Nouvelle photo')" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" required />
             <button class="btn btn-light" wire:loading.attr="disabled">{{ __('Enregistrer la photo') }}</button>
         </form>
         </div>

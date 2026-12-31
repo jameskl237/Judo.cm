@@ -7,8 +7,8 @@
     <x-form-errors name="stream" />
     <x-form-errors name="delay" />
     @if (! $editable) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('L’événement est annulé ou terminé : le public ne voit plus de direct.') }}</p> @endif
-    @if ($simulated) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('Service vidéo simulé : une image de test remplace la caméra. Les adresses ci-dessous ne fonctionnent pas encore.') }}</p> @endif
-    <p class="text-muted">{{ __('Une caméra ou un encodeur par tatami. Elle envoie l’image par Internet, avec l’adresse et la clé de son tatami.') }}</p>
+    @unless ($reachable) <p role="alert" class="rounded-xl bg-rose px-4 py-3 text-sm text-rose-ink">{{ __('Le serveur vidéo ne répond pas : aucune caméra ne peut diffuser pour le moment.') }}</p> @endunless
+    <p class="text-muted">{{ __('Filmez avec ce téléphone ou cet ordinateur, ou branchez une caméra ou un encodeur (RTMP ou SRT) avec l’adresse et la clé du tatami.') }}</p>
     <ul class="grid gap-4">
         @foreach ($tatamis as $tatami)
             @php($stream = $streams->get($tatami))
@@ -19,12 +19,12 @@
                 </div>
                 @if ($stream)
                     @if ($showing === $stream->id)
-                        <x-details class="mt-4" :rows="[__('Adresse RTMP') => $stream->rtmp_url, __('Clé') => $stream->stream_key, ...($stream->srt_url ? [__('Adresse SRT') => $stream->srt_url] : [])]" />
+                        <x-details class="mt-4" :rows="[__('Adresse RTMP') => $stream->address('rtmp_url'), __('Clé') => $stream->stream_key, ...($stream->srt_url ? [__('Adresse SRT') => $stream->address('srt_url')] : [])]" />
                         <p class="mt-3 text-sm text-muted">{{ __('Gardez la clé secrète : elle permet de diffuser à la place de la caméra. Si elle a circulé, arrêtez le direct puis préparez-le de nouveau.') }}</p>
                     @endif
                     <div class="mt-4 flex flex-wrap gap-3">
                         <button type="button" wire:click="show('{{ $stream->id }}')" aria-expanded="{{ $showing === $stream->id ? 'true' : 'false' }}" class="btn btn-light">{{ $showing === $stream->id ? __('Masquer la clé') : __('Afficher l’adresse et la clé') }}</button>
-                        @if ($simulated) <button type="button" wire:click="simulate('{{ $stream->id }}', {{ $stream->live_since ? 'false' : 'true' }})" class="btn btn-light">{{ $stream->live_since ? __('Simuler une coupure') : __('Simuler la caméra') }}</button> @endif
+                        @if ($editable && ! $stream->live_since) <a href="{{ route('events.camera', [$event, $tatami]) }}" class="btn btn-primary"><x-icon name="video" />{{ __('Filmer avec cet appareil') }}</a> @endif
                         <button type="button" wire:click="close('{{ $stream->id }}')" wire:confirm="{{ __('Arrêter le direct du tatami :tatami ? La clé de la caméra ne marchera plus.', ['tatami' => $tatami]) }}" class="btn btn-danger">{{ __('Arrêter le direct') }}</button>
                     </div>
                     <form wire:key="delay-{{ $stream->id }}-{{ $stream->delay_seconds }}" x-data="{ seconds: '{{ $stream->delay_seconds }}' }" x-on:submit.prevent="$wire.setDelay('{{ $stream->id }}', String(seconds))" class="mt-5 border-t border-line pt-4">
@@ -33,7 +33,10 @@
                         <p class="mt-1.5 text-sm text-muted">{{ __('Ouvrez la page du public à côté du tatami et comptez les secondes entre un geste et son arrivée à l’écran. Le score posé sur l’image attend autant.') }}</p>
                     </form>
                 @elseif ($editable)
-                    <button type="button" wire:click="open({{ $tatami }})" wire:loading.attr="disabled" class="btn btn-primary mt-4">{{ __('Préparer le direct') }}</button>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <a href="{{ route('events.camera', [$event, $tatami]) }}" class="btn btn-primary"><x-icon name="video" />{{ __('Filmer avec cet appareil') }}</a>
+                        <button type="button" wire:click="open({{ $tatami }})" wire:loading.attr="disabled" class="btn btn-light">{{ __('Brancher une caméra') }}</button>
+                    </div>
                 @endif
             </li>
         @endforeach

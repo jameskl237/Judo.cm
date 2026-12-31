@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{-- Le navigateur propose ce titre comme nom du fichier PDF. --}}
     <title>{{ $title }}</title>
+    <x-theme />
     @fonts
     @vite('resources/css/app.css')
     <style>@page { size: A4 portrait; margin: 0 } body { print-color-adjust: exact; -webkit-print-color-adjust: exact }</style>
@@ -16,7 +17,7 @@
             <nav class="mt-2 flex flex-wrap gap-2 text-sm font-semibold" aria-label="{{ __('Délégations') }}">
                 @foreach (['regions' => __('Par région'), 'clubs' => __('Par club')] as $value => $label) <a href="{{ $choices[$value] }}" @if (($value === 'clubs') === $clubs) aria-current="page" @endif class="rounded-full border border-line px-3.5 py-2 text-muted aria-[current]:border-brand/40 aria-[current]:bg-brand-soft aria-[current]:text-brand-dark">{{ $label }}</a> @endforeach
             </nav></div>
-        <div class="flex gap-3"><x-language-switcher /><button type="button" onclick="window.print()" class="btn btn-primary"><x-icon name="download" />{{ __('Imprimer ou enregistrer en PDF') }}</button></div>
+        <div class="flex gap-3"><x-language-switcher /><x-theme-toggle /><button type="button" onclick="window.print()" class="btn btn-primary"><x-icon name="download" />{{ __('Imprimer ou enregistrer en PDF') }}</button></div>
     </div>
     <div class="overflow-x-auto print:overflow-visible">
         @foreach ($pages as $sheet)

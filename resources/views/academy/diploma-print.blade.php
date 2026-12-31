@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     {{-- Le navigateur propose ce titre comme nom du fichier PDF. --}}
     <title>{{ $diplomas->count() === 1 ? __('Diplôme :number · :name', ['number' => $first->number, 'name' => $first->candidate->entry->person_name]) : __('Diplômes · :grade · :title', ['grade' => __($first->grade->name), 'title' => $first->candidate->entry->event->title]) }}</title>
+    <x-theme />
     @fonts
     @vite('resources/css/app.css')
     <style>@page { size: A4 landscape; margin: 0 } body { print-color-adjust: exact; -webkit-print-color-adjust: exact }</style>
@@ -13,12 +14,12 @@
 <body class="print:bg-white">
     <div class="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-4 p-4 print:hidden">
         <p class="text-sm text-muted">{{ __('Pour un fichier PDF, choisissez « Enregistrer au format PDF » comme imprimante.') }}</p>
-        <div class="flex gap-3"><x-language-switcher /><button type="button" onclick="window.print()" class="btn btn-primary"><x-icon name="download" />{{ __('Imprimer ou enregistrer en PDF') }}</button></div>
+        <div class="flex gap-3"><x-language-switcher /><x-theme-toggle /><button type="button" onclick="window.print()" class="btn btn-primary"><x-icon name="download" />{{ __('Imprimer ou enregistrer en PDF') }}</button></div>
     </div>
     <div class="overflow-x-auto print:overflow-visible">
         @foreach ($diplomas as $diploma)
             @php([$entry, $event] = [$diploma->candidate->entry, $diploma->candidate->entry->event])
-            <section class="mx-auto mb-6 h-[209mm] w-[297mm] bg-white p-[8mm] text-black print:mb-0 print:break-after-page print:last:break-after-auto">
+            <section class="on-paper mx-auto mb-6 h-[209mm] w-[297mm] bg-white p-[8mm] text-black print:mb-0 print:break-after-page print:last:break-after-auto">
                 <div class="flex h-full flex-col border-[1mm] border-double border-[#0b1fae] px-[12mm] pt-[6mm] pb-[7mm]">
                     <x-letterhead />
                     <div class="flex flex-1 flex-col items-center justify-center text-center">

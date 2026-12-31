@@ -11,6 +11,7 @@ use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LearningContentController;
 use App\Http\Controllers\LicenceCardController;
 use App\Http\Controllers\ResultsPrintController;
+use App\Http\Controllers\VideoFileController;
 use App\Http\Controllers\VideoUploadController;
 use App\Livewire\Academy;
 use App\Livewire\Athletes;
@@ -39,6 +40,9 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/judokas', Athletes\PublicSearch::class)->name('judokas');
     Route::get('/judokas/{athlete}', Athletes\PublicProfile::class)->name('judokas.show');
 });
+
+// Vidéos des combats. Pas de limite : une lecture demande beaucoup de petites parties.
+Route::get('/videos/fichiers/{name}', VideoFileController::class)->where('name', '\w+\.\w+');
 
 // Académie (ACA-01 à ACA-03) : contenus techniques. Le fichier n'a pas de limite, une lecture demande beaucoup de petites parties.
 Route::middleware('throttle:60,1')->group(function () {
@@ -163,6 +167,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/videos/envois/{upload}', 'append')->name('videos.uploads.append');
     });
     Route::get('/evenements/{event}/direct', Media\Streams::class)->name('events.streams');
+    Route::get('/evenements/{event}/direct/{tatami}/camera', Media\Camera::class)->whereNumber('tatami')->name('events.camera');
     Route::get('/pupitre/{event}/{tatami}', Competition\Desk::class)->whereNumber('tatami')->name('desk');
     Route::controller(DeskController::class)->prefix('/pupitre/combats/{contest}')->group(function () {
         Route::get('/', 'show')->name('desk.state');

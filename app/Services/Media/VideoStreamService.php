@@ -13,6 +13,8 @@ use App\Services\Identity\AccessService;
 use App\Services\Identity\AuditLogger;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -41,11 +43,17 @@ class VideoStreamService
                 $this->refuse(__('Ce tatami n\'existe pas dans cette compétition.'));
             }
 
+            $provider = app(VideoProvider::class);
+
             if ($known = VideoStream::where(['event_id' => $event->id, 'tatami' => $tatami])->first()) {
-                return $known;
+                if ($known->provider === $provider->name()) {
+                    return $known;
+                }
+
+                // Préparé avec un ancien service vidéo.
+                $known->delete();
             }
 
-            $provider = app(VideoProvider::class);
             $access = $provider->open($event, $tatami);
             $stream = (new VideoStream)->forceFill([
                 'event_id' => $event->id, 'tatami' => $tatami, 'provider' => $provider->name(), 'provider_reference' => $access->reference,
@@ -82,7 +90,9 @@ class VideoStreamService
             $this->endRecording($stream);
             $stream->delete();
             $this->audit->record('direct.arret', $actor, $stream->event, ['tatami' => $stream->tatami]);
-            app(VideoProvider::class)->close($stream->provider_reference);
+            if ($stream->provider === app(VideoProvider::class)->name()) {
+                app(VideoProvider::class)->close($stream->provider_reference);
+            }
         });
     }
 
@@ -102,6 +112,34 @@ class VideoStreamService
                 'event_id' => $stream->event_id, 'tatami' => $stream->tatami, 'provider' => $provider, 'provider_reference' => $reference, 'started_at' => now(),
             ])->save() : $this->endRecording($stream);
         });
+    }
+
+    /** La clé d'une caméra, pour une compétition encore ouverte. */
+    public function accepts(string $reference, string $user, string $password): bool
+    {
+        $provider = app(VideoProvider::class);
+        $stream = VideoStream::with('event')->firstWhere(['provider' => $provider->name(), 'provider_reference' => $reference]);
+
+        return $stream !== null && DrawService::isOpen($stream->event) && $provider->accepts($stream, $user, $password);
+    }
+
+    /** Rattrape un signal perdu, si Laravel ou le serveur vidéo a redémarré. @return bool faux si le serveur vidéo ne répond pas */
+    public function refresh(): bool
+    {
+        try {
+            $provider = app(VideoProvider::class);
+            $receiving = $provider->receiving();
+        } catch (ConnectionException|RequestException) {
+            return false;
+        }
+
+        foreach (VideoStream::where('provider', $provider->name())->get() as $stream) {
+            if (in_array($stream->provider_reference, $receiving, true) !== ($stream->live_since !== null)) {
+                $this->signal($stream->provider, $stream->provider_reference, $stream->live_since === null);
+            }
+        }
+
+        return true;
     }
 
     /** Les directs préparés, pour le staff. @return Collection<int, VideoStream> par tatami */

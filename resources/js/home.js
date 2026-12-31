@@ -3,21 +3,6 @@ const $ = (selector) => document.querySelector(selector);
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const root = document.documentElement;
 
-// Mode clair ou sombre, gardé sur cet appareil.
-const mode = $('#mode');
-mode.setAttribute('aria-pressed', root.dataset.mode === 'dark');
-mode.onclick = () => {
-    const dark = root.dataset.mode !== 'dark';
-    root.dataset.mode = dark ? 'dark' : 'light';
-    mode.setAttribute('aria-pressed', dark);
-    try {
-        localStorage.setItem('judo-mode', root.dataset.mode);
-    } catch {
-        // Stockage refusé : le choix vaut pour cette visite.
-    }
-    dispatchEvent(new Event('judo-mode'));
-};
-
 // Écrans de l'application : celui du milieu fait face, les autres s'inclinent.
 const rail = $('#rail');
 const phones = [...document.querySelectorAll('.ph')];

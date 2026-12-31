@@ -3,6 +3,7 @@
 namespace App\Livewire\Federation;
 
 use App\Enums\ReferenceList;
+use App\Livewire\SuggestsSearch;
 use App\Models\Club;
 use App\Services\Federation\ClubService;
 use App\Services\Federation\CsvExport;
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Clubs')]
 class Clubs extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     #[Url(as: 'q')]
@@ -78,11 +80,17 @@ class Clubs extends Component
         $this->authorize('manage-clubs');
 
         return view('federation.clubs', [
+            'suggestions' => $this->suggestions(),
             'clubs' => $this->filtered()
                 ->paginate(20),
             'activeCount' => Club::where('active', true)->count(),
             'regions' => $settings->entries(ReferenceList::Regions),
             'selected' => $this->selectedId ? Club::with(['region', 'manager'])->withCount(['athletes', 'currentLicences'])->find($this->selectedId) : null,
         ]);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return $this->filtered()->limit(8)->get()->map(fn (Club $club): array => ['label' => $club->name, 'hint' => $club->city.' · '.$club->region->name]);
     }
 }

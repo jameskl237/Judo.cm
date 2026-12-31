@@ -12,7 +12,6 @@ use App\Models\VideoUpload;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
 use App\Services\Media\ContestVideoService;
-use App\Services\Media\SimulatedVideo;
 use App\Services\Media\VideoClip;
 use App\Services\Media\VideoUploadService;
 use Illuminate\Support\Facades\Storage;
@@ -33,7 +32,7 @@ class VideoUploadTest extends MediaTestCase
         parent::setUp();
         Storage::fake('local');
         Storage::fake('public');
-        $this->file = file_get_contents(public_path('images/direct-test.mp4'));
+        $this->file = file_get_contents(__DIR__.'/direct-test.mp4');
         $this->contest = $this->contests()[0];
         app(CallService::class)->call($this->staff, $this->contest);
         $desk = app(DeskService::class);
@@ -115,7 +114,7 @@ class VideoUploadTest extends MediaTestCase
 
     public function test_the_file_waits_when_the_video_service_is_down(): void
     {
-        $this->app->bind(VideoProvider::class, fn () => new class extends SimulatedVideo
+        $this->app->bind(VideoProvider::class, fn () => new class extends FakeVideo
         {
             public function store(string $path, string $extension): VideoClip
             {
@@ -124,7 +123,7 @@ class VideoUploadTest extends MediaTestCase
         });
         $id = $this->start($this->staff)->json('data.id');
         $this->send($id, 0, $this->file)->assertServiceUnavailable();
-        $this->app->bind(VideoProvider::class, SimulatedVideo::class);
+        $this->app->bind(VideoProvider::class, FakeVideo::class);
         $this->start($this->staff)->assertJsonPath('data.received', strlen($this->file));
         $this->send($id, strlen($this->file), '')->assertOk()->assertJsonPath('data.video.id', ContestVideo::sole()->id);
     }

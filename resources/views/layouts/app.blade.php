@@ -12,11 +12,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#007a5e">
     <title>{{ __($title ?? 'Tableau de bord') }} · Judo.cm</title>
+    <x-theme />
     @fonts
     @vite('resources/css/app.css')
 </head>
 <body class="min-h-screen lg:grid lg:grid-cols-[17rem_1fr]">
-    <aside class="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-white p-5 lg:flex">
+    <aside class="sticky top-0 hidden h-screen flex-col overflow-y-auto border-r border-line bg-surface p-5 lg:flex">
         <a href="{{ route('dashboard') }}" aria-label="{{ __('Judo.cm, tableau de bord') }}"><x-logo /></a>
         <nav class="mt-6 flex-1" aria-label="{{ __('Navigation principale') }}">
             @foreach ($groups as $group => $links)
@@ -31,18 +32,15 @@
     </aside>
     <div class="min-w-0 pb-24 lg:pb-0">
         <x-flag />
-        <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-white px-4 py-3 lg:px-8">
-            <a href="{{ route('dashboard') }}" class="lg:hidden" aria-label="{{ __('Judo.cm, tableau de bord') }}"><x-logo class="text-xl!" /></a>
+        <header class="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-surface px-4 sm:gap-3 py-3 lg:px-8">
+            <a href="{{ route('dashboard') }}" class="lg:hidden" aria-label="{{ __('Judo.cm, tableau de bord') }}"><x-logo class="text-xl! max-[374px]:[&>span]:hidden" /></a>
             <p class="hidden min-w-0 items-center gap-2 text-sm text-muted lg:flex">{{ $account->isFederal() ? __('Fédération') : __('Mon espace') }} <x-icon name="chevron" class="size-4!" /> <span class="truncate font-semibold text-ink">{{ __($title ?? 'Tableau de bord') }}</span></p>
-            <div class="ml-auto flex items-center gap-2 sm:gap-3">
+            <div class="ml-auto flex items-center gap-1.5 sm:gap-3">
                 @can('manage-athletes')
-                    <form action="{{ route('athletes') }}" role="search" class="relative hidden md:block">
-                        <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
-                        <input type="search" name="q" placeholder="{{ __('Rechercher un athlète…') }}" aria-label="{{ __('Rechercher un athlète dans mes fiches') }}" class="input w-64 pl-11">
-                    </form>
+                    <livewire:athletes.quick-search />
                 @endcan
-                <x-language-switcher />
-                <a href="{{ route('notifications') }}" class="relative grid size-11 place-items-center rounded-xl border border-line bg-white hover:bg-paper" aria-label="{{ __('Notifications, :unread non lues', ['unread' => $unread]) }}">
+                <x-language-switcher /><x-theme-toggle />
+                <a href="{{ route('notifications') }}" class="relative grid size-11 place-items-center rounded-xl border border-line bg-surface hover:bg-paper" aria-label="{{ __('Notifications, :unread non lues', ['unread' => $unread]) }}">
                     <x-icon name="bell" />
                     @if ($unread) <span class="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-flag-red px-1 text-xs font-bold text-white">{{ min($unread, 99) }}</span> @endif
                 </a>
@@ -52,7 +50,7 @@
                         <span class="block truncate text-sm text-muted">{{ $account->position ?: ($account->roles()[0] ?? null)?->label() }}</span></span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}" class="hidden lg:block">@csrf
-                    <button class="grid size-11 place-items-center rounded-xl border border-line bg-white text-muted hover:bg-paper" aria-label="{{ __('Se déconnecter') }}" title="{{ __('Se déconnecter') }}"><x-icon name="logout" /></button>
+                    <button class="grid size-11 place-items-center rounded-xl border border-line bg-surface text-muted hover:bg-paper" aria-label="{{ __('Se déconnecter') }}" title="{{ __('Se déconnecter') }}"><x-icon name="logout" /></button>
                 </form>
             </div>
         </header>
@@ -61,5 +59,6 @@
             {{ $slot }}</main>
     </div>
     <x-bottom-nav />
+    <x-loader />
 </body>
 </html>

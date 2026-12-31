@@ -4,6 +4,7 @@ namespace App\Livewire\Licences;
 
 use App\Enums\PaymentOperator;
 use App\Enums\PaymentStatus;
+use App\Livewire\SuggestsSearch;
 use App\Models\EntryFee;
 use App\Models\Licence;
 use App\Models\Payment;
@@ -23,6 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Paiements')]
 class Payments extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     #[Url(as: 'q')]
@@ -78,6 +80,7 @@ class Payments extends Component
         }
 
         return view('licences.payments', [
+            'suggestions' => $this->suggestions(),
             'payments' => $payments,
             'months' => $months,
             'totals' => $report->totals($report->search(Auth::user(), $this->month)),
@@ -105,5 +108,16 @@ class Payments extends Component
             Licence::class => ['club', 'season', 'athlete', 'user'], WeighIn::class => ['category', 'entry.athlete', 'entry.event'],
             EntryFee::class => ['event', 'entries.athlete', 'entries.user'],
         ])]);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return $this->filtered(app(PaymentReport::class))->limit(20)->get()->flatMap(fn (Payment $payment): array => [
+            ['label' => $payment->receipt_number, 'hint' => $payment->payer_name],
+            ['label' => $payment->provider_reference, 'hint' => $payment->payer_name],
+            ['label' => $payment->payerClub?->name, 'hint' => __('Club')],
+            ...collect($payment->payable instanceof EntryFee ? $payment->payable->entries->pluck('person_name') : [$payment->payable?->holder_name])
+                ->map(fn (?string $name): array => ['label' => $name, 'hint' => $payment->payable?->paymentLabel()]),
+        ])->filter(fn (array $row): bool => self::matches($row['label'], $term));
     }
 }

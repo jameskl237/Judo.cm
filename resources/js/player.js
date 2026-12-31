@@ -7,6 +7,7 @@ document.addEventListener('alpine:init', () => {
         paused: false,
         muted: true,
         failed: false,
+        tries: 0,
         score: localStorage.getItem('direct.score') !== '0',
         full: false,
         onFull: null,
@@ -14,14 +15,42 @@ document.addEventListener('alpine:init', () => {
         native: Boolean(document.documentElement.requestFullscreen),
 
         init() {
-            this.sync();
             this.onFull = () => this.native && (this.full = document.fullscreenElement === this.$root);
             document.addEventListener('fullscreenchange', this.onFull);
         },
 
         destroy() {
             document.removeEventListener('fullscreenchange', this.onFull);
+            this.detach();
             document.documentElement.classList.remove('overflow-hidden');
+        },
+
+        /** Safari lit le direct seul ; les autres navigateurs passent par hls.js, chargé ici seulement. */
+        async attach(video) {
+            this.detach();
+            const { default: Hls } = await import('hls.js');
+            if (video !== this.video) return;
+            if (Hls.isSupported()) {
+                const hls = new Hls({ liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5 });
+                video.hls = hls;
+                hls.on(Hls.Events.ERROR, (event, data) => data.fatal && this.lost());
+                hls.loadSource(video.dataset.src);
+                hls.attachMedia(video);
+            } else video.src = video.dataset.src;
+            video.play().catch(() => {});
+            this.sync();
+        },
+
+        detach() {
+            this.video?.hls?.destroy();
+            if (this.video) this.video.hls = null;
+        },
+
+        /** Les premières secondes d'un direct, son image n'est pas encore prête. */
+        lost() {
+            if (++this.tries > 8) return this.failed = true;
+            const { video } = this;
+            setTimeout(() => video === this.video && this.attach(video), 1500);
         },
 
         get video() {
@@ -36,7 +65,7 @@ document.addEventListener('alpine:init', () => {
             const { video } = this;
             if (!video.paused) return video.pause();
             // Un direct reprend au présent : sinon l'image prendrait du retard sur le score.
-            if (!video.loop && video.seekable.length) video.currentTime = video.seekable.end(video.seekable.length - 1);
+            if (video.seekable.length) video.currentTime = video.seekable.end(video.seekable.length - 1);
             video.play().catch(() => this.sync());
         },
 
@@ -57,7 +86,8 @@ document.addEventListener('alpine:init', () => {
 
         retry() {
             this.failed = false;
-            this.video.load();
+            this.tries = 0;
+            this.attach(this.video);
         },
     }));
 

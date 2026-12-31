@@ -1,0 +1,44 @@
+/* Logo de la fédération animé, au centre de l'écran pendant une attente. */
+@property --loader-sweep { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+
+.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(20 37 30 / .45); opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+.loader.on { opacity: 1; visibility: visible; }
+.loader-disc { position: relative; display: grid; place-items: center; width: min(clamp(8.5rem, 40vw, 12rem), 50vh); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: 0 20px 60px rgb(20 37 30 / .35); }
+/* Anneau aux couleurs du drapeau. */
+.loader-disc::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--color-flag-green) 0 28%, transparent 28% 33.3%, var(--color-flag-red) 33.3% 61.3%, transparent 61.3% 66.6%, var(--color-flag-yellow) 66.6% 94.6%, transparent 94.6%); mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
+.loader-logo { position: relative; height: 76%; aspect-ratio: 400 / 569; }
+/* La même image cinq fois, chacune découpée sur une partie du logo. */
+.loader-logo img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.loader-throw { clip-path: polygon(0% 0%, 100% 0%, 100% 70.3%, 68% 70.3%, 67.5% 73.11%, 66% 73.11%, 66% 75.22%, 65% 75.57%, 65% 88.75%, 50% 88.75%, 50% 88.93%, 0% 88.93%); transform-origin: 38.75% 88%; mask-image: conic-gradient(from 250deg at 38.75% 88%, #000 var(--loader-sweep), transparent calc(var(--loader-sweep) + 12deg)); }
+.loader-kanji { clip-path: polygon(68% 70.3%, 67.5% 73.11%, 66% 73.11%, 66% 75.22%, 65% 75.57%, 65% 89.02%, 80% 89.02%, 80% 70.3%); mask: linear-gradient(#000 45%, transparent 48%) 0 0 / 100% 200% no-repeat; }
+.loader-fe { clip-path: polygon(0% 88.93%, 29.25% 88.93%, 29% 95.78%, 28.62% 100%, 0% 100%); }
+.loader-ca { clip-path: polygon(29.25% 88.93%, 50% 88.93%, 50% 88.75%, 53.5% 88.75%, 53.5% 91.39%, 58% 92.27%, 58% 94.2%, 53.25% 94.38%, 53.25% 100%, 28.62% 100%, 29% 95.78%); }
+.loader-judo { clip-path: polygon(53.5% 88.93%, 100% 88.93%, 100% 100%, 53.25% 100%, 53.25% 94.38%, 58% 94.2%, 58% 92.27%, 53.5% 91.39%); }
+
+/* Rien ne tourne tant que le loader est caché. */
+.loader.on .loader-disc::before { animation: loader-ring 2.4s linear infinite; }
+.loader.on .loader-throw { animation: loader-throw 2.4s infinite; }
+.loader.on .loader-kanji { animation: loader-kanji 2.4s infinite; }
+.loader.on .loader-fe { animation: loader-fe 2.4s infinite; }
+.loader.on .loader-ca { animation: loader-ca 2.4s infinite; }
+.loader.on .loader-judo { animation: loader-judo 2.4s infinite; }
+
+@keyframes loader-ring { to { transform: rotate(360deg); } }
+/* La projection part de la main posée au sol et se dessine en basculant. */
+@keyframes loader-throw {
+    0% { --loader-sweep: 0deg; opacity: 1; transform: rotate(-16deg); animation-timing-function: cubic-bezier(.3, .7, .3, 1); }
+    36% { --loader-sweep: 220deg; opacity: 1; transform: rotate(0); }
+    88% { --loader-sweep: 220deg; opacity: 1; transform: none; }
+    100% { --loader-sweep: 220deg; opacity: 0; transform: none; }
+}
+/* 柔道 s'écrit de haut en bas, après les mots. */
+@keyframes loader-kanji { 0%, 46% { opacity: 1; mask-position: 0 27%; } 64%, 88% { opacity: 1; mask-position: 0 0; } 100% { opacity: 0; mask-position: 0 0; } }
+@keyframes loader-fe { 0%, 24% { opacity: 0; transform: translateY(12%); } 34%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes loader-ca { 0%, 31% { opacity: 0; transform: translateY(12%); } 41%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes loader-judo { 0%, 38% { opacity: 0; transform: translateY(12%); } 48%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes loader-pulse { 50% { opacity: .55; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .loader.on .loader-disc::before, .loader.on .loader-logo img { animation: none; }
+    .loader.on .loader-logo { animation: loader-pulse 2.4s ease-in-out infinite; }
+}

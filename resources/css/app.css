@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './hall.css';
+@import './loader.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -24,7 +25,77 @@
     --color-line: #e4e6e0;
     --color-ink: #14251e;
     --color-muted: #5d6963;
+    --color-surface: #fff;
+    --color-bronze: #fbf0e6;
+    --color-bronze-ink: #7a3f12;
+    /* Vert et rouge écrits : plus clairs que les fonds en mode sombre, où le texte blanc se lit sur les fonds. */
+    --text-color-brand: #0d7a54;
+    --text-color-brand-dark: #0b5a3f;
+    --text-color-flag-red: #ce1126;
+    --border-color-brand: #0d7a54;
+    --outline-color-brand: #0d7a54;
+    /* Écrans de salle, sombres au départ. */
+    --color-stage: #14251e;
+    --color-hall: #fff;
+    --color-hall-gold: #fcd116;
 }
+
+/* Mode sombre, aux couleurs de l'accueil. À l'impression, tout redevient clair. Le choix est fait par <x-theme />. */
+@media screen {
+    html[data-mode=dark] {
+        color-scheme: dark;
+        --color-paper: #0f1613;
+        --color-surface: #19231e;
+        --color-soft: #26312b;
+        --color-line: #2c3a33;
+        --color-ink: #f1f5f0;
+        --color-muted: #a9b6ae;
+        --color-brand-soft: #12382b;
+        --color-warm: #3a3010;
+        --color-warm-ink: #f5d978;
+        --color-rose: #45191f;
+        --color-rose-ink: #ffb3ba;
+        --color-sky: #1c2b52;
+        --color-sky-ink: #b4c8ff;
+        --color-violet-100: #35255a;
+        --color-violet-800: #d6c5ff;
+        --color-bronze: #3b2818;
+        --color-bronze-ink: #f0bd93;
+        --text-color-brand: #45c795;
+        --text-color-brand-dark: #8fe3c0;
+        --text-color-flag-red: #ff7d88;
+        --border-color-brand: #2fa577;
+        --outline-color-brand: #45c795;
+    }
+    html[data-mode=light] {
+        --color-stage: #f6f6f1;
+        --color-hall: #14251e;
+        --color-hall-gold: #7a5a00;
+    }
+}
+
+/* Une feuille à imprimer garde ses couleurs d'encre sur papier blanc. */
+.on-paper {
+    color-scheme: light;
+    --color-surface: #fff;
+    --color-paper: #f6f6f1;
+    --color-brand-soft: #e5f2ec;
+    --color-warm: #fff6d1;
+    --color-warm-ink: #5c4500;
+    --color-rose: #fdeaec;
+    --color-rose-ink: #a50e20;
+    --color-soft: #eceee8;
+    --color-line: #e4e6e0;
+    --color-ink: #14251e;
+    --color-muted: #5d6963;
+    --text-color-brand: #0d7a54;
+    --text-color-brand-dark: #0b5a3f;
+    --text-color-flag-red: #ce1126;
+    color: var(--color-ink);
+}
+
+.theme-sun, [data-mode=dark] .theme-moon { display: none; }
+[data-mode=dark] .theme-sun { display: block; }
 
 @layer base {
     body { @apply bg-paper text-ink antialiased wrap-break-word; }
@@ -33,12 +104,12 @@
 
 @layer components {
     .btn { @apply inline-flex active:scale-[.98] motion-reduce:active:scale-100 items-center justify-center gap-2 rounded-xl text-center border px-4 py-2.5 text-sm font-semibold transition sm:text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50; }
-    .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
-    .btn-light { @apply border-line bg-white hover:bg-paper; }
-    .btn-danger { @apply border-line bg-white text-flag-red hover:bg-red-50; }
-    .card { @apply min-w-0 rounded-2xl border border-line bg-white p-4 shadow-xs sm:p-6; }
-    .input { @apply w-full rounded-xl border border-line bg-white px-4 py-2.5 focus:border-brand focus:outline-2 focus:outline-brand/30 disabled:bg-paper disabled:text-muted; }
-    select.input { @apply appearance-none truncate bg-size-[1.1rem] bg-position-[right_.8rem_center] bg-no-repeat pr-10; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6963' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    .btn-primary { @apply border-transparent bg-brand bg-origin-border text-white hover:bg-brand-dark; }
+    .btn-light { @apply border-line bg-surface hover:bg-paper; }
+    .btn-danger { @apply border-line bg-surface text-flag-red hover:bg-rose; }
+    .card { @apply min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-xs sm:p-6; }
+    .input { @apply w-full rounded-xl border border-line bg-surface px-4 py-2.5 focus:border-brand focus:outline-2 focus:outline-brand/30 disabled:bg-paper disabled:text-muted; }
+    select.input { @apply appearance-none truncate bg-size-[1.1rem] bg-position-[right_.8rem_center] bg-no-repeat pr-10; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a968f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
     .filters { @apply flex flex-wrap items-center gap-3; }
     .filters > select { @apply w-full sm:w-auto; }
     /* Sur téléphone, les listes de choix restent repliées derrière le bouton « Filtres ». */
@@ -80,7 +151,7 @@
     .row-selected { @apply bg-brand-soft shadow-[inset_3px_0_0_var(--color-brand)]; }
     /* Fiche en panneau : elle monte du bas de l'écran quand la liste occupe toute la largeur. */
     .sheet { @apply max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-40 max-xl:mx-auto max-xl:max-h-[88dvh] max-xl:max-w-2xl max-xl:overflow-y-auto max-xl:overscroll-contain max-xl:rounded-t-3xl max-xl:rounded-b-none max-xl:border-0 max-xl:pt-0 max-xl:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-xl:shadow-2xl max-xl:animate-[sheet-up_.28s_cubic-bezier(.2,.8,.2,1)] motion-reduce:animate-none; }
-    .sheet-backdrop { @apply fixed inset-0 z-30 bg-ink/45 xl:hidden animate-[fade-in_.2s_ease-out] motion-reduce:animate-none; }
+    .sheet-backdrop { @apply fixed inset-0 z-30 bg-black/50 xl:hidden animate-[fade-in_.2s_ease-out] motion-reduce:animate-none; }
     .strip { @apply overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden; }
     .eyebrow { @apply text-xs font-bold tracking-wider text-muted uppercase; }
     .link { @apply font-semibold text-brand hover:underline; }

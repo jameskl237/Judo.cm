@@ -10,7 +10,7 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_25rem]">
         <section class="card min-w-0">
             <x-tabs :current="$kind" :options="['' => [__('Tous'), $total], ...$kinds]" :label="__('Filtrer par type de badge')" />
-            <div class="mb-3"><x-search :placeholder="__('Nom, club…')" :label="__('Rechercher un badge')" /></div>
+            <div class="mb-3"><x-search :placeholder="__('Nom, club…')" :label="__('Rechercher un badge')" :$suggestions /></div>
             <ul class="divide-y divide-line">
                 @forelse ($badges as $badge)
                     <li wire:key="{{ $badge->key }}" @class(['flex items-center gap-3 px-2 py-3', 'row-selected' => $current?->key === $badge->key])>

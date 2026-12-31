@@ -1,6 +1,6 @@
 <div>
     @if ($paginator->hasPages())
-        @php($button = 'grid h-10 min-w-10 place-items-center rounded-xl border border-line bg-white px-3 text-sm font-semibold text-muted hover:bg-paper disabled:opacity-40')
+        @php($button = 'grid h-10 min-w-10 place-items-center rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-muted hover:bg-paper disabled:opacity-40')
         @php($page = $paginator->getPageName())
         <nav aria-label="{{ __('Pages') }}" class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-muted">{{ __(':first à :last sur :total', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => $paginator->total()]) }}</p>

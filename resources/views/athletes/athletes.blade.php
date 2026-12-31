@@ -7,7 +7,7 @@
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_23rem]">
         <section class="card min-w-0">
             <x-filters class="mb-5" :active="[$region]">
-                <x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète')" /></x-slot:search>
+                <x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète')" :$suggestions /></x-slot:search>
                 @if ($regions)
                     <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>

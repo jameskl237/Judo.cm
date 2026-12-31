@@ -2,14 +2,12 @@
 
 namespace App\Livewire\Media;
 
-use App\Contracts\VideoProvider;
 use App\Enums\EventType;
 use App\Models\Event;
 use App\Models\VideoStream;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
 use App\Services\Media\ContestVideoService;
-use App\Services\Media\SimulatedVideo;
 use App\Services\Media\VideoStreamService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -67,18 +65,12 @@ class Streams extends Component
         session()->flash('status', $count === 0 ? __('Aucune vidéo à découper.') : __('Vidéos découpées : :count', ['count' => $count]));
     }
 
-    /** Joue le rôle de la caméra, en développement seulement. */
-    public function simulate(string $streamId, bool $receiving, VideoStreamService $streams): void
-    {
-        abort_unless(app(VideoProvider::class) instanceof SimulatedVideo, 404);
-        // La liste vérifie que ce compte gère le direct.
-        $stream = $streams->of(Auth::user(), $this->event())->firstWhere('id', $streamId) ?? abort(404);
-        $streams->signal($stream->provider, $stream->provider_reference, $receiving);
-    }
-
     public function render(VideoStreamService $streams, DeskService $desk, ContestVideoService $videos): View
     {
         $event = $this->event();
+        // Vérifie d'abord que ce compte gère le direct.
+        $streams->of(Auth::user(), $event);
+        $reachable = $streams->refresh();
         $open = $streams->of(Auth::user(), $event);
 
         return view('media.streams', [
@@ -87,7 +79,7 @@ class Streams extends Component
             'streams' => $open,
             'videos' => $videos->progress(Auth::user(), $event),
             'tatamis' => range(1, max($desk->tatamis($event), (int) $open->keys()->max())),
-            'simulated' => config('services.video.provider') === 'simulated',
+            'reachable' => $reachable,
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace Tests\Feature\Competition;
 use App\Enums\EntryStatus;
 use App\Enums\ReferenceList;
 use App\Enums\Role;
+use App\Enums\Sex;
 use App\Livewire\Competition\Rankings;
 use App\Livewire\Events\EventForm;
 use App\Livewire\Federation\Settings;
@@ -133,6 +134,49 @@ class RankingTest extends TestCase
         $this->get("/judokas/{$b->id}")->assertOk()->assertSee('N° 2')->assertSee('120 points');
         $this->getJson("/api/v1/rankings?categorie={$this->weight->id}")->assertOk()->assertJsonPath('data.athletes.0.points', 135)->assertJsonPath('data.athletes.0.athlete.id', $a->id)->assertJsonPath('data.athletes.0.medals', ['gold' => 1, 'silver' => 1, 'bronze' => 0]);
         $this->getJson('/api/v1/rankings?categorie=inconnue')->assertNotFound();
+    }
+
+    public function test_the_national_ranking_adds_up_every_category_and_filters_women_and_men(): void
+    {
+        $men = $this->weight;
+        $women = WeightCategory::where(['sex' => 'F', 'age_category_id' => $men->age_category_id, 'is_over' => false])->firstOrFail();
+        $heavier = WeightCategory::where(['sex' => 'M', 'age_category_id' => $men->age_category_id, 'limit_kg' => 81, 'is_over' => false])->sole();
+        [$a, $b, $c] = $this->athletes(3);
+        [$d, $e] = $this->athletes(2);
+        foreach ([$d, $e] as $woman) {
+            $woman->forceFill(['sex' => 'F'])->save();
+        }
+        foreach (['Abanda' => $a, 'Bessala' => $b, 'Chedjou' => $c, 'Djoumessi' => $d, 'Ekambi' => $e] as $name => $athlete) {
+            $athlete->update(['last_name' => $name, 'first_name' => 'Judoka']);
+        }
+
+        $this->play($this->competition('Championnat national'), [$a, $b]);
+        $this->weight = $heavier;
+        $this->play($this->competition('Compétition régionale'), [$b, $c]);
+        $this->weight = $women;
+        $this->play($this->competition('Championnat national'), [$d, $e]);
+        $scores = fn (?Sex $sex = null): array => $this->ranking->national($sex)->mapWithKeys(fn (array $row): array => [$row['athlete']->id => [$row['rank'], $row['points']]])->all();
+
+        // Deuxième en −73 kg puis premier en −81 kg : ses points s'additionnent et il passe devant.
+        $general = $scores();
+        $this->assertSame([1, 120], $general[$b->id]);
+        $this->assertSame([[2, 100], [2, 100]], [$general[$a->id], $general[$d->id]]);
+        $this->assertSame([[4, 70], [5, 35]], [$general[$e->id], $general[$c->id]]);
+        $this->assertSame([$d->id => [1, 100], $e->id => [2, 70]], $scores(Sex::Female));
+        $this->assertSame([$b->id => [1, 120], $a->id => [2, 100], $c->id => [3, 35]], $scores(Sex::Male));
+
+        $this->get('/classement')->assertOk()->assertSee('toutes catégories confondues')->assertSee($b->full_name)->assertSee($d->full_name)->assertSee($heavier->label);
+        Livewire::test(Rankings::class)->call('filter', 'F')->assertSee('Classement national des dames')->assertSeeInOrder([$d->full_name, $e->full_name])->assertDontSee($b->full_name)
+            ->call('filter', 'M')->assertSee('Classement national des hommes')->assertSeeInOrder([$b->full_name, $a->full_name, $c->full_name])->assertDontSee($d->full_name)
+            ->set('category', $heavier->id)->assertSee($c->full_name)->assertDontSee($a->full_name)
+            ->call('filter', 'F')->assertSet('category', '');
+        // Une catégorie d'hommes ne s'ouvre pas chez les dames, et un sexe inconnu montre tout le monde.
+        $this->get("/classement?sexe=F&categorie={$men->id}")->assertOk()->assertSee($d->full_name)->assertDontSee($a->full_name);
+        $this->get('/classement?sexe=X')->assertOk()->assertSee($a->full_name)->assertSee($d->full_name);
+
+        $this->getJson('/api/v1/rankings?categorie=toutes')->assertOk()->assertJsonCount(5, 'data.athletes')->assertJsonPath('data.athletes.0.athlete.id', $b->id);
+        $this->getJson('/api/v1/rankings?categorie=toutes&sexe=F')->assertOk()->assertJsonCount(2, 'data.athletes')->assertJsonPath('data.athletes.0.athlete.id', $d->id);
+        $this->getJson('/api/v1/rankings?categorie=toutes&sexe=X')->assertUnprocessable();
     }
 
     public function test_clubs_and_regions_are_ranked_by_medals_over_a_season(): void

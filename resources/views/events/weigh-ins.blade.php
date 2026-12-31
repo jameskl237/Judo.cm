@@ -9,7 +9,7 @@
     @if (! $open) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('La pesée ouvre à la clôture des engagements, ou la veille de l’événement. Elle ferme à la fin de l’événement.') }}</p> @endif
     <div class="grid items-start gap-5 xl:grid-cols-[1fr_25rem]">
         <section class="card min-w-0">
-            <x-filters class="mb-4" :active="[$category]"><x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" /></x-slot:search>
+            <x-filters class="mb-4" :active="[$category]"><x-slot:search><x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un athlète à peser')" :$suggestions /></x-slot:search>
                 <select wire:model.live="category" aria-label="{{ __('Filtrer par catégorie') }}" class="input"><option value="">{{ __('Toutes les catégories') }}</option>
                     @foreach ($event->categories as $option) <option value="{{ $option->id }}">{{ $option->label }}</option> @endforeach
                 </select></x-filters>

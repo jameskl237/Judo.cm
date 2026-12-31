@@ -17,7 +17,7 @@ class VideoStreamController extends Controller
         $event = Event::public()->where('type', EventType::Competition)->findOrFail($event);
 
         return response()->json(['data' => $streams->live($event)->map(fn (VideoStream $stream): array => [
-            'tatami' => $stream->tatami, 'live_since' => $stream->live_since->toIso8601String(), 'playback_url' => url($stream->playback_url), 'delay_seconds' => $stream->delay_seconds,
+            'tatami' => $stream->tatami, 'live_since' => $stream->live_since->toIso8601String(), 'playback_url' => $stream->address('playback_url'), 'delay_seconds' => $stream->delay_seconds,
         ])->values()]);
     }
 }

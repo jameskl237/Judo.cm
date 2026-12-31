@@ -36,7 +36,7 @@
             <h2 class="mb-4 text-lg font-extrabold">{{ __('Licences par statut') }}</h2>
             <div class="flex flex-wrap items-center gap-6">
                 <svg viewBox="0 0 120 120" class="size-36 shrink-0" role="img" aria-label="{{ __('Licences par statut : :total au total, détail à côté', ['total' => $total]) }}">
-                    <circle cx="60" cy="60" r="50" fill="none" stroke="#eceee8" stroke-width="16" />
+                    <circle cx="60" cy="60" r="50" fill="none" class="stroke-soft" stroke-width="16" />
                     @foreach ($segments as [$key, $label, $color])
                         @continue(! $byStatus[$key])
                         @php($share = 100 * $byStatus[$key] / $total)
@@ -45,8 +45,8 @@
                             stroke-dasharray="{{ round($share < 100 ? max(0.5, $share - 0.7) : 100, 2) }} 100" stroke-dashoffset="{{ round(-$offset, 2) }}"><title>{{ $label }} : {{ $byStatus[$key] }}</title></circle>
                         @php($offset += $share)
                     @endforeach
-                    <text x="60" y="62" text-anchor="middle" font-size="24" font-weight="800" fill="#14251e">{{ $total }}</text>
-                    <text x="60" y="77" text-anchor="middle" font-size="11" fill="#5d6963">{{ $total > 1 ? __('licences') : __('licence') }}</text>
+                    <text x="60" y="62" text-anchor="middle" font-size="24" font-weight="800" class="fill-ink">{{ $total }}</text>
+                    <text x="60" y="77" text-anchor="middle" font-size="11" class="fill-muted">{{ $total > 1 ? __('licences') : __('licence') }}</text>
                 </svg>
                 <ul class="min-w-44 flex-1 text-sm">
                     @foreach ($segments as [$key, $label, $color])

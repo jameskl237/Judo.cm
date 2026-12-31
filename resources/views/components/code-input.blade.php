@@ -5,7 +5,7 @@
     <div class="relative">
         <div class="grid grid-cols-6 gap-2 sm:gap-3" aria-hidden="true">
             @for ($i = 0; $i < 6; $i++)
-                <span class="grid h-14 place-items-center rounded-xl border-2 bg-white text-2xl font-extrabold"
+                <span class="grid h-14 place-items-center rounded-xl border-2 bg-surface text-2xl font-extrabold"
                     :class="focused && Math.min(code.length, 5) === {{ $i }} ? 'border-brand' : 'border-line'" x-text="code[{{ $i }}] ?? ''"></span>
             @endfor
         </div>

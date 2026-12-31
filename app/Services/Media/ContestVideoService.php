@@ -203,6 +203,15 @@ class ContestVideoService
             ->orderByDesc('starts_on')->orderBy('title')->get()->toBase();
     }
 
+    /** Les athlètes de ces combats. @param Builder<ContestVideo> $videos @return Builder<Athlete> */
+    public function athletes(Builder $videos): Builder
+    {
+        $contests = Contest::whereIn('id', $videos->clone()->reorder()->select('contest_id'));
+
+        return Athlete::whereIn('id', Entry::where(fn (Builder $query) => $query->whereIn('id', $contests->clone()->select('white_entry_id'))
+            ->orWhereIn('id', $contests->clone()->select('blue_entry_id')))->select('athlete_id'));
+    }
+
     public function exist(Event $event): bool
     {
         return $this->published(['event' => $event->id])->exists();
@@ -211,7 +220,7 @@ class ContestVideoService
     /** Combats validés et filmés, sans vidéo. @return Collection<int, array{contest: Contest, recording: VideoRecording, from: CarbonImmutable, to: CarbonImmutable}> */
     private function pending(?Event $event): Collection
     {
-        return VideoRecording::where('started_at', '>=', now()->subDays(self::RETRY_DAYS))->when($event, fn (Builder $query) => $query->where('event_id', $event->id))
+        return VideoRecording::where('provider', config('services.video.provider'))->where('started_at', '>=', now()->subDays(self::RETRY_DAYS))->when($event, fn (Builder $query) => $query->where('event_id', $event->id))
             ->orderBy('started_at')->get()->toBase()->groupBy(fn (VideoRecording $recording): string => "{$recording->event_id} {$recording->tatami}")
             ->flatMap(fn (Collection $recordings): Collection => Contest::doesntHave('video')->with('draw.event', 'draw.category')
                 ->where(['tatami' => $recordings->first()->tatami, 'state' => ContestState::Finished])->whereRelation('draw', 'event_id', $recordings->first()->event_id)

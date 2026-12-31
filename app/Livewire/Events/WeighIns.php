@@ -3,6 +3,7 @@
 namespace App\Livewire\Events;
 
 use App\Enums\EntryStatus;
+use App\Livewire\SuggestsSearch;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Services\Events\WeighInService;
@@ -21,6 +22,7 @@ use Livewire\WithPagination;
 #[Title('Pesée')]
 class WeighIns extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     #[Locked]
@@ -113,6 +115,7 @@ class WeighIns extends Component
         [$total, $done] = [$this->entries($weighIns)->count(), $this->entries($weighIns)->has('weighIns')->count()];
 
         return view('events.weigh-ins', [
+            'suggestions' => $this->suggestions(),
             'event' => $event,
             'open' => WeighInService::isOpen($event),
             'entries' => $this->entries($weighIns)->with(['athlete', 'club', 'category', 'weighIn'])
@@ -134,5 +137,14 @@ class WeighIns extends Component
     private function entries(WeighInService $weighIns): Builder
     {
         return $weighIns->entries(Auth::user(), Event::public()->findOrFail($this->eventId));
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return $this->entries(app(WeighInService::class))->with(['athlete', 'club'])
+            ->when($this->category !== '', fn ($query) => $query->where('event_category_id', $this->category))
+            ->whereHas('athlete', fn ($query) => $query->search($term))
+            ->orderBy('id')->limit(8)->get()
+            ->map(fn (Entry $entry): array => ['label' => $entry->person_name, 'hint' => $entry->club?->name]);
     }
 }

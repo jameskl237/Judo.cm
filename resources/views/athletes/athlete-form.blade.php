@@ -10,7 +10,7 @@
                 <option value="">{{ __('Choisir…') }}</option>
                 @foreach (App\Enums\Sex::cases() as $option) <option value="{{ $option->value }}">{{ $option->personLabel() }}</option> @endforeach
             </x-select>
-            <x-field name="photo" :label="__('Photo (facultatif)')" type="file" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" />
+            <x-file name="photo" :label="__('Photo (facultatif)')" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" />
         </div>
         <h2 class="eyebrow">Judo</h2>
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

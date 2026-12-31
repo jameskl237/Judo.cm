@@ -1,6 +1,6 @@
 @props(['badge', 'qrCode'])
 {{-- Format A6 : 105 × 148 mm. --}}
-<article {{ $attributes->class('flex h-[148mm] w-[105mm] flex-col overflow-hidden bg-white text-center [print-color-adjust:exact]') }}>
+<article {{ $attributes->class('on-paper flex h-[148mm] w-[105mm] flex-col overflow-hidden bg-white text-center [print-color-adjust:exact]') }}>
     <x-flag />
     <header class="bg-brand-dark px-[7mm] py-[5mm] text-left text-white">
         <x-logo light class="text-xl!" />

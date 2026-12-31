@@ -1,6 +1,6 @@
 <div class="space-y-6">
     <h1 class="text-3xl font-extrabold">{{ __('Rechercher') }}</h1>
-    <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Un athlète, un club, une compétition…') }}" aria-label="{{ __('Rechercher un athlète, un club ou un événement') }}" class="input" autofocus>
+    <x-search :placeholder="__('Un athlète, un club, une compétition…')" :label="__('Rechercher un athlète, un club ou un événement')" :$suggestions autofocus />
     @if (! $ready)
         <p class="text-muted">{{ __('Tapez au moins deux lettres. Vous pouvez aussi voir') }} <a href="{{ route('judokas') }}" class="link">{{ __('tous les judokas') }}</a> {{ __('ou') }} <a href="{{ route('calendar') }}" class="link">{{ __('le calendrier') }}</a>.</p>
     @elseif ($athletes->isEmpty() && $clubs->isEmpty() && $events->isEmpty())

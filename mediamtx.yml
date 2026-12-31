@@ -1,0 +1,50 @@
+# Serveur vidéo (VID-01 à VID-05) : il reçoit les caméras, diffuse le direct et garde l'enregistrement des tatamis.
+# Les valeurs secrètes viennent de .env, par compose.yaml.
+logLevel: info
+
+# Laravel vérifie la clé de chaque caméra. Regarder le direct est public ; l'API et les extraits ne s'ouvrent que sur ce serveur.
+authMethod: http
+authHTTPExclude:
+  - action: read
+  - action: playback
+  - action: api
+
+api: true
+apiAddress: 127.0.0.1:9997
+playback: true
+playbackAddress: 127.0.0.1:9996
+
+# Caméras et encodeurs.
+rtmp: true
+rtmpAddress: :1935
+srt: true
+srtAddress: :8890
+rtsp: false
+moq: false
+
+# Caméra du téléphone ou de l'ordinateur, depuis le navigateur. Le TCP sert quand le réseau bloque l'UDP.
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+webrtcLocalTCPAddress: :8189
+
+# Direct du public.
+hls: true
+hlsAddress: :8888
+hlsAlwaysRemux: true
+hlsVariant: fmp4
+# Assez long pour les téléphones, dont les images clés arrivent sans régularité : sinon l’iPhone s’arrête.
+hlsSegmentDuration: 4s
+
+pathDefaults:
+  # Une deuxième caméra ne coupe pas celle qui filme déjà.
+  overridePublisher: false
+  record: true
+  recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f_%z
+  # Plus long que les 7 jours pendant lesquels un découpage manqué est réessayé.
+  recordDeleteAfter: 8d
+  runOnOnline: sh -c 'for i in 1 2 3 4 5; do wget -q -O /dev/null --post-data="path=$MTX_PATH&receiving=1" "$SIGNAL_URL" && break; sleep 2; done'
+  runOnOffline: sh -c 'for i in 1 2 3 4 5; do wget -q -O /dev/null --post-data="path=$MTX_PATH&receiving=0" "$SIGNAL_URL" && break; sleep 2; done'
+
+paths:
+  all_others:

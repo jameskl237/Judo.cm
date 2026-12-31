@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Le serveur web de la même machine, qui porte le HTTPS.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         $middleware->alias(['active' => EnsureAccountIsActive::class]);
         $middleware->web(append: [SetLanguage::class]);
         $middleware->redirectUsersTo(fn () => route('dashboard'));

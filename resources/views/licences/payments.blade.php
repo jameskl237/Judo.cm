@@ -16,7 +16,7 @@
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Tous'), null], ...collect($statuses)->mapWithKeys(fn ($s) => [$s->value => [$s->label(), null]])]" />
             <x-filters class="mb-4" :active="[$operator, $month]">
-                <x-slot:search><x-search :placeholder="__('Reçu, club, titulaire…')" :label="__('Rechercher un paiement')" /></x-slot:search>
+                <x-slot:search><x-search :placeholder="__('Reçu, club, titulaire…')" :label="__('Rechercher un paiement')" :$suggestions /></x-slot:search>
                 <select wire:model.live="operator" aria-label="{{ __('Filtrer par opérateur') }}" class="input"><option value="">{{ __('Tous les opérateurs') }}</option>
                     @foreach ($operators as $option) <option value="{{ $option->value }}">{{ $option->label() }}</option> @endforeach
                 </select>

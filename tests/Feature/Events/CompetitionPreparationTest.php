@@ -300,6 +300,7 @@ class CompetitionPreparationTest extends TestCase
 
         $this->actingAs($this->staff->fresh())->get('/tableau-de-bord')->assertSee('Mes désignations');
         $this->get('/evenements')->assertForbidden();
+        Livewire::test(WeighIns::class, ['event' => $this->event])->set('search', $this->entry->athlete->last_name)->assertViewHas('suggestions', fn ($rows) => $rows->pluck('label')->contains($this->entry->person_name));
         Livewire::test(WeighIns::class, ['event' => $this->event])->call('select', $this->entry->id)->assertSee('plus de 66 à 73 kg')
             ->set('weight', '76')->call('record')->assertHasErrors('decision')->assertSee('n’accepte ni surclassement', false)->assertDontSee('Passer en');
 

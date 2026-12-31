@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <h1 class="text-3xl font-extrabold">{{ __('Judokas:choice', ['choice' => $clubName ? ' · '.$clubName : '']) }}</h1>
     @if ($clubName) <a href="{{ route('judokas') }}" class="link">{{ __('Voir tous les judokas') }}</a> @endif
-    <input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Nom, prénom…') }}" aria-label="{{ __('Rechercher un judoka') }}" class="input">
+    <x-search :placeholder="__('Nom, prénom…')" :label="__('Rechercher un judoka')" :$suggestions />
     <ul class="card divide-y divide-line">
         @forelse ($athletes as $athlete)
             <li wire:key="{{ $athlete->id }}">

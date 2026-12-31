@@ -19,5 +19,20 @@ services:
       timeout: 3s
       retries: 30
 
+  # Reçoit les caméras et diffuse le direct : réglages dans mediamtx.yml.
+  video:
+    image: bluenviron/mediamtx:1.23.0-ffmpeg
+    restart: unless-stopped
+    # Le réseau de la machine : les caméras et les téléphones y envoient l'image directement.
+    network_mode: host
+    environment:
+      MTX_AUTHHTTPADDRESS: ${VIDEO_CALLBACK_URL:-http://127.0.0.1:8000}/api/v1/video-server/auth?secret=${VIDEO_SECRET:?VIDEO_SECRET manque dans .env}
+      SIGNAL_URL: ${VIDEO_CALLBACK_URL:-http://127.0.0.1:8000}/api/v1/video-server/signal?secret=${VIDEO_SECRET}
+      MTX_WEBRTCADDITIONALHOSTS: ${VIDEO_HOST:-}
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      - video-recordings:/recordings
+
 volumes:
   mysql-data:
+  video-recordings:

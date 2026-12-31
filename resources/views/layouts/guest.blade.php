@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#007a5e">
     <meta name="referrer" content="no-referrer">
     <title>{{ __($title ?? 'Connexion') }} · Judo.cm</title>
+    <x-theme />
     @fonts
     @vite('resources/css/app.css')
 </head>
@@ -24,7 +25,7 @@
     </aside>
     <main class="flex min-h-screen items-start justify-center px-5 py-5 sm:py-10 lg:min-h-0 lg:items-center">
         <div class="w-full max-w-md">
-            <div class="mb-4 flex items-center justify-between gap-4"><a href="{{ route('home') }}" class="link inline-flex min-h-11 items-center">{{ __('← Retour au site public') }}</a><x-language-switcher /></div>
+            <div class="mb-4 flex items-center justify-between gap-4"><a href="{{ route('home') }}" class="link inline-flex min-h-11 items-center">{{ __('← Retour au site public') }}</a><span class="flex gap-2"><x-language-switcher /><x-theme-toggle /></span></div>
             <div class="relative mb-8 overflow-hidden rounded-3xl bg-linear-to-b from-brand to-brand-dark p-6 pt-14 text-white lg:hidden">
                 <svg viewBox="0 0 24 24" class="absolute -top-6 -right-4 size-40 fill-white/10" aria-hidden="true"><path d="m12 1 3 7.5 8 .6-6.1 5.2 2 7.9-6.9-4.3-6.9 4.3 2-7.9L1 9.1l8-.6z" /></svg>
                 <x-logo light class="relative" /><x-flag class="absolute inset-x-0 bottom-0" />
@@ -32,5 +33,6 @@
             {{ $slot }}
         </div>
     </main>
+    <x-loader />
 </body>
 </html>

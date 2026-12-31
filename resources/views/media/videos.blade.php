@@ -3,7 +3,7 @@
     @if ($judoka) <p class="flex flex-wrap gap-x-5 gap-y-1"><a href="{{ route('judokas.show', $judoka) }}" class="link">{{ __('Sa fiche') }}</a><a href="{{ route('videos') }}" class="link">{{ __('Toutes les vidéos') }}</a></p> @endif
     <x-status />
     <x-filters :active="[$event, $category]">
-        @unless ($judoka) <x-slot:search><input type="search" wire:model.live.debounce.300ms="search" placeholder="{{ __('Nom d’un judoka') }}" aria-label="{{ __('Rechercher un judoka') }}" class="input"></x-slot:search> @endunless
+        @unless ($judoka) <x-slot:search><x-search :placeholder="__('Nom d’un judoka')" :label="__('Rechercher un judoka')" :$suggestions /></x-slot:search> @endunless
         <select wire:model.live="event" aria-label="{{ __('Compétition') }}" class="input"><option value="">{{ __('Toutes les compétitions') }}</option>
             @foreach ($events as $row) <option value="{{ $row->id }}">{{ $row->title }}</option> @endforeach</select>
         @if ($categories->isNotEmpty()) <select wire:model.live="category" aria-label="{{ __('Catégorie') }}" class="input"><option value="">{{ __('Toutes les catégories') }}</option>

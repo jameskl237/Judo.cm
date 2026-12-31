@@ -12,7 +12,7 @@ use App\Models\Licence;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Services\Identity\AccessService;
-use App\Services\Media\SimulatedVideo;
+use App\Services\Media\MediaServer;
 use App\Services\Payments\SimulatedGateway;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\DevCommands;
@@ -34,14 +34,10 @@ class AppServiceProvider extends ServiceProvider
             return new SimulatedGateway;
         });
 
-        // De même pour le direct : l'image de test ne remplace jamais une vraie caméra en ligne.
         $this->app->bind(VideoProvider::class, function (): VideoProvider {
-            abort_unless(
-                config('services.video.provider') === 'simulated' && $this->app->environment('local', 'testing'),
-                503, "Le direct vidéo n'est pas encore disponible.",
-            );
+            abort_unless(config('services.video.provider') === 'mediamtx', 503, "Le direct vidéo n'est pas disponible.");
 
-            return new SimulatedVideo;
+            return new MediaServer;
         });
     }
 

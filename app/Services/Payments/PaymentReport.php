@@ -46,7 +46,11 @@ class PaymentReport
                 ->orWhereRelation('payerClub', 'name', 'like', $like)
                 ->orWhereHasMorph('payable', [Licence::class], fn ($query) => $query->search($term))
                 ->orWhereHasMorph('payable', [EntryFee::class], fn ($query) => $query->whereHas('entries', fn ($query) => $query
-                    ->whereHas('athlete', fn ($query) => $query->search($term))->orWhereHas('user', fn ($query) => $query->whereAny(['last_name', 'first_name'], 'like', $like))))
+                    ->whereHas('athlete', fn ($query) => $query->search($term))->orWhereHas('user', function ($query) use ($term) {
+                        foreach (explode(' ', $term) as $word) {
+                            $query->whereAny(['last_name', 'first_name'], 'like', '%'.addcslashes($word, '%_\\').'%');
+                        }
+                    })))
                 ->orWhereHasMorph('payable', [WeighIn::class], fn ($query) => $query->whereHas('entry.athlete', fn ($query) => $query->search($term))));
         }
 

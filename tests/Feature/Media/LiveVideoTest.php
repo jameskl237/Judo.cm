@@ -9,12 +9,14 @@ use App\Models\AuditLog;
 use App\Models\Contest;
 use App\Models\User;
 use App\Models\VideoStream;
+use App\Providers\AppServiceProvider;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Direct vidéo par tatami (VID-01 et VID-03). */
 class LiveVideoTest extends MediaTestCase
@@ -60,14 +62,15 @@ class LiveVideoTest extends MediaTestCase
     {
         $page = Livewire::actingAs($this->staff)->test(Streams::class, ['event' => $this->event])->assertSee('Pas de direct')->call('open', 1)->assertHasNoErrors();
         $stream = VideoStream::sole();
-        $page->assertSee($stream->stream_key)->assertSee($stream->rtmp_url)->call('show', $stream->id)->assertDontSee($stream->stream_key)
-            ->call('simulate', $stream->id, true)->assertSee('En direct depuis')->call('close', $stream->id)->assertDontSee('En direct depuis');
+        $page->assertSee($stream->stream_key)->assertSee($stream->address('rtmp_url'))->call('show', $stream->id)->assertDontSee($stream->stream_key);
+        $this->receive($stream);
+        $page->call('$refresh')->assertSee('En direct depuis')->call('close', $stream->id)->assertDontSee('En direct depuis');
         $this->assertSame(0, VideoStream::count());
 
         // Le direct d'un autre événement ne s'atteint pas depuis cette page.
         $other = $this->streams->open($this->admin, $this->competition(), 1);
-        $page->call('simulate', $other->id, true)->assertNotFound();
-        $this->assertNull($other->refresh()->live_since);
+        $page->call('close', $other->id)->assertNotFound();
+        $this->assertModelExists($other);
     }
 
     public function test_the_public_sees_only_mats_that_are_filmed(): void
@@ -112,10 +115,11 @@ class LiveVideoTest extends MediaTestCase
             ->call('show', '2')->assertDontSee($contest->white->person_name)->assertSee('Aucun combat appelé sur ce tatami');
     }
 
-    public function test_the_test_picture_never_reaches_production(): void
+    public function test_nothing_opens_without_a_video_server(): void
     {
-        $this->app->detectEnvironment(fn (): string => 'production');
-        Livewire::actingAs($this->staff)->test(Streams::class, ['event' => $this->event])->call('open', 1)->assertStatus(503);
+        config(['services.video.provider' => null]);
+        (new AppServiceProvider($this->app))->register();
+        $this->assertThrows(fn () => $this->streams->open($this->staff, $this->event, 1), HttpException::class);
         $this->assertSame(0, VideoStream::count());
     }
 

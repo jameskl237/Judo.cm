@@ -12,7 +12,7 @@
         <section class="card min-w-0">
             <x-tabs :current="$status" :options="['' => [__('Toutes'), $total], ...collect(LicenceStatus::cases())->mapWithKeys(fn ($s) => [$s->value => [$s->label(), $counts[$s->value]]])]" />
             <x-filters class="mb-5" :active="[$region, $function, $season]">
-                <x-slot:search><x-search :placeholder="__('Nom, n° de licence…')" :label="__('Rechercher une licence')" /></x-slot:search>
+                <x-slot:search><x-search :placeholder="__('Nom, n° de licence…')" :label="__('Rechercher une licence')" :$suggestions /></x-slot:search>
                 @if ($regions)
                     <select wire:model.live="region" aria-label="{{ __('Filtrer par région') }}" class="input">
                         <option value="">{{ __('Toutes les régions') }}</option>

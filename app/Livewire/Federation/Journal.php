@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Federation;
 
+use App\Livewire\SuggestsSearch;
 use App\Models\AuditLog;
 use App\Services\Federation\CsvExport;
 use App\Services\Identity\AuditJournal;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Journal des actions')]
 class Journal extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     #[Url(as: 'q')]
@@ -52,6 +54,7 @@ class Journal extends Component
         $logs = $this->filtered($journal)->paginate(20);
 
         return view('federation.journal', [
+            'suggestions' => $this->suggestions(),
             'logs' => $logs,
             'subjects' => $journal->subjects($logs->getCollection()),
             'types' => array_map(__(...), AuditJournal::TYPES),
@@ -64,5 +67,10 @@ class Journal extends Component
         $this->authorize('view-audit');
 
         return $journal->search($this->search, $this->type, ctype_digit($this->days) ? min((int) $this->days, 3650) : null);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return app(AuditJournal::class)->suggestions($this->filtered(app(AuditJournal::class)), $term);
     }
 }

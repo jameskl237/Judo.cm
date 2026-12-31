@@ -13,9 +13,8 @@
                     @foreach ($contests as $category => $rows)
                         <optgroup label="{{ $category }}">@foreach ($rows as $contest) <option value="{{ $contest->id }}">{{ __('Combat :number · :white contre :blue', ['number' => $contest->number, 'white' => $contest->white->person_name, 'blue' => $contest->blue->person_name]) }}</option> @endforeach</optgroup>
                     @endforeach</select></div>
-            <div><label for="file" class="mb-1.5 block text-sm font-semibold">{{ __('Fichier vidéo') }}</label>
-                <input id="file" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" x-on:change="choose($el.files[0])" x-bind:disabled="busy" required class="input h-auto! py-2.5!">
-                <p class="mt-1.5 text-sm text-muted">{{ __('MP4, MOV ou WebM, :size Mo au plus. Vérifiez que l’on voit bien ce combat.', ['size' => intdiv(App\Services\Media\VideoUploadService::MAX_BYTES, 1024 * 1024)]) }}</p></div>
+            <div x-on:change="choose($event.target.files[0])"><x-file name="file" :wire="false" icon="video" :label="__('Fichier vidéo')" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" x-bind:disabled="busy" required
+                    :hint="__('MP4, MOV ou WebM, :size Mo au plus. Vérifiez que l’on voit bien ce combat.', ['size' => intdiv(App\Services\Media\VideoUploadService::MAX_BYTES, 1024 * 1024)])" /></div>
             <x-upload-progress />
             <div class="flex flex-wrap gap-3">
                 <button class="btn btn-primary" x-bind:disabled="busy">{{ __('Envoyer la vidéo') }}</button>

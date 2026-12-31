@@ -19,9 +19,15 @@ return [
         'gateway' => env('PAYMENT_GATEWAY', 'simulated'),
     ],
 
-    // Service qui reçoit les caméras : « simulated » tant que la fédération ne l'a pas choisi.
+    // Serveur qui reçoit les caméras (mediamtx.yml). Adresses vides : déduites de la page ouverte.
     'video' => [
-        'provider' => env('VIDEO_PROVIDER', 'simulated'),
+        'provider' => env('VIDEO_PROVIDER', 'mediamtx'),
+        'secret' => env('VIDEO_SECRET'),
+        'host' => env('VIDEO_HOST'),
+        'hls_url' => env('VIDEO_HLS_URL'),
+        'webrtc_url' => env('VIDEO_WEBRTC_URL'),
+        'api_url' => env('VIDEO_API_URL', 'http://127.0.0.1:9997'),
+        'playback_url' => env('VIDEO_PLAYBACK_URL', 'http://127.0.0.1:9996'),
     ],
 
     'postmark' => [

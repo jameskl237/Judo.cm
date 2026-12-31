@@ -1,3 +1,4 @@
+import './camera';
 import './desk';
 import './live';
 import './player';

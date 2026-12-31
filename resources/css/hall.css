@@ -8,21 +8,29 @@
     --cream: #ffff99;
     --card: #ffe600;
     --red: #ff1a1a;
+    --hall-back: #000;
+    --hall-bar: #111;
+    --hall-foot: #1a1a1a;
+    --hall-label: #aaa;
     display: grid;
     height: 100dvh;
     overflow: hidden;
-    background: #000;
-    color: #fff;
+    background: var(--hall-back);
+    color: var(--color-hall);
     font-family: 'Bebas Neue', 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif;
     text-transform: uppercase;
     line-height: 1;
 }
+/* En mode clair, le tour de l'écran change ; les bandes blanche et bleue restent celles de la compétition. */
+html[data-mode=light] .hall { --red: #d90d0d; --hall-back: #f6f6f1; --hall-bar: #fff; --hall-foot: #e4e6e0; --hall-label: #5d6963; }
+html[data-mode=light] .hall .clock { text-shadow: none; }
+html[data-mode=light] .hall .band-blue { background: var(--blue); }
 .hall small, .hall .plain { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif; text-transform: none; line-height: 1.25; }
 .hall button, .hall a { touch-action: manipulation; }
-.hall :is(button, a):focus-visible { outline: calc(var(--u) * .3) solid #fcd116; outline-offset: 2px; }
+.hall :is(button, a):focus-visible { outline: calc(var(--u) * .3) solid var(--color-hall-gold); outline-offset: 2px; }
 .hall button:disabled { opacity: .32; }
 
-.hall-head { display: flex; align-items: center; gap: calc(var(--u) * 1.4); min-width: 0; padding: 0 calc(var(--u) * 1.8); background: #111; border-top: calc(var(--u) * .6) solid; border-image: linear-gradient(90deg, #007a5e 33.33%, #ce1126 33.33% 66.66%, #fcd116 66.66%) 1; font-size: calc(var(--u) * 1.9); }
+.hall-head { display: flex; align-items: center; gap: calc(var(--u) * 1.4); min-width: 0; padding: 0 calc(var(--u) * 1.8); background: var(--hall-bar); border-top: calc(var(--u) * .6) solid; border-image: linear-gradient(90deg, #007a5e 33.33%, #ce1126 33.33% 66.66%, #fcd116 66.66%) 1; font-size: calc(var(--u) * 1.9); }
 .hall-chip { flex: none; border-radius: calc(var(--u) * .3); padding: calc(var(--u) * .5) calc(var(--u) * .9) calc(var(--u) * .4); letter-spacing: .06em; white-space: nowrap; }
 .hall-flag { flex: none; border: calc(var(--u) * .13) solid #444; }
 
@@ -62,8 +70,8 @@
 .clock { display: flex; justify-content: center; color: var(--red); text-shadow: .045em .045em 0 #5a5a5a; }
 .clock span { width: .41em; text-align: center; }
 .clock span.sep { width: .22em; }
-.clock.golden { color: #fcd116; }
-.label { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif; font-weight: 700; letter-spacing: .14em; color: #aaa; }
+.clock.golden { color: var(--color-hall-gold); }
+.label { font-family: 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif; font-weight: 700; letter-spacing: .14em; color: var(--hall-label); }
 
 /* ---------- Tableau d'affichage, maquette 16:9 ---------- */
 .board { --u: min(1vw, 1.7778vh); grid-template-rows: 7.8fr minmax(0, 34.7fr) minmax(0, 34.7fr) 22.8fr; }
@@ -107,24 +115,25 @@
 .desk .label { font-size: calc(var(--u) * 1.15); }
 .desk .clock { font-size: calc(var(--u) * 12.5); }
 .desk .holdbox { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * .7); height: 100%; border: 2px solid #333; border-radius: calc(var(--u) * .5); padding: calc(var(--u) * 1.2); }
-.desk .holdbox small { font-size: max(12px, calc(var(--u) * 1.15)); color: #ccc; }
+.desk .holdbox small { font-size: max(12px, calc(var(--u) * 1.15)); color: var(--hall-label); }
 .desk .count { font-size: calc(var(--u) * 6.4); }
 .desk .orders { display: grid; grid-template-rows: 1fr auto; gap: calc(var(--u) * .7); height: 100%; }
-.desk .orders .main { border-radius: calc(var(--u) * .5); background: #007a5e; font-size: calc(var(--u) * 6); letter-spacing: .08em; }
+.desk .orders .main { border-radius: calc(var(--u) * .5); background: #007a5e; color: #fff; font-size: calc(var(--u) * 6); letter-spacing: .08em; }
 .desk .orders .main.stop { background: #ce1126; }
 .desk .orders:has(.hantei) { grid-template-rows: 1fr 1fr; }
 .desk .orders .hantei { min-height: 44px; border-radius: calc(var(--u) * .5); font-size: calc(var(--u) * 3); letter-spacing: .06em; }
 .desk .orders .hantei.white { background: #fff; color: #000; }
 .desk .orders .hantei.blue { background: var(--blue); color: #fff; }
 .desk .orders .side { border: 2px solid #666; border-radius: calc(var(--u) * .4); padding: calc(var(--u) * .7) 0 calc(var(--u) * .5); font-size: calc(var(--u) * 2); letter-spacing: .06em; }
-.desk .foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 15.5) calc(var(--u) * 11.5) calc(var(--u) * 16.5); gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); background: #1a1a1a; }
+.desk .foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 15.5) calc(var(--u) * 11.5) calc(var(--u) * 16.5); gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); background: var(--hall-foot); }
 .desk .foot > button { border-radius: calc(var(--u) * .4); font-size: calc(var(--u) * 2.1); letter-spacing: .05em; line-height: 1.05; }
 .desk .undo { border: calc(var(--u) * .2) solid #888; }
 .desk .foot > button small { display: block; margin-top: .4em; font-size: max(11px, calc(var(--u) * 1)); letter-spacing: 0; }
 .desk .following { background: #bbb; color: #000; }
-.desk .validate { background: #007a5e; }
+.desk .validate { background: #007a5e; color: #fff; }
 .desk .validate:enabled { animation: hall-call 1.2s ease-in-out infinite; }
 .desk .journal { min-width: 0; overflow: hidden; border-top: calc(var(--u) * .35) solid #007a5e; border-radius: calc(var(--u) * .3); background: #fff; color: #222; padding: calc(var(--u) * .7) calc(var(--u) * 1.2); }
+.desk .journal .label { color: #5d6963; }
 .desk .journal ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 calc(var(--u) * 1.5); margin-top: calc(var(--u) * .4); }
 .desk .journal li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 max(11px, calc(var(--u) * 1.15))/1.45 'Plus Jakarta Sans', sans-serif; text-transform: none; }
 .desk .fix { flex: none; border: 1px solid #007a5e; border-radius: 6px; padding: .3em .8em; background: #fff; color: #00573f; font: 700 max(12px, calc(var(--u) * 1.05))/1.3 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; text-transform: none; }

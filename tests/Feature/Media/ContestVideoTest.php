@@ -14,7 +14,6 @@ use App\Models\VideoRecording;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
 use App\Services\Media\ContestVideoService;
-use App\Services\Media\SimulatedVideo;
 use App\Services\Media\VideoClip;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -152,7 +151,7 @@ class ContestVideoTest extends MediaTestCase
     {
         $this->filmed();
         $this->travel(1)->minutes();
-        $this->app->bind(VideoProvider::class, fn () => new class extends SimulatedVideo
+        $this->app->bind(VideoProvider::class, fn () => new class extends FakeVideo
         {
             public function clip(VideoRecording $recording, CarbonImmutable $from, CarbonImmutable $to): VideoClip
             {
@@ -160,7 +159,7 @@ class ContestVideoTest extends MediaTestCase
             }
         });
         $this->assertSame(0, app(ContestVideoService::class)->cutPending());
-        $this->app->bind(VideoProvider::class, SimulatedVideo::class);
+        $this->app->bind(VideoProvider::class, FakeVideo::class);
         $this->assertSame(1, app(ContestVideoService::class)->cutPending());
     }
 
@@ -194,6 +193,8 @@ class ContestVideoTest extends MediaTestCase
         // Un dossier public du même nom cacherait la page au serveur web.
         $this->assertDirectoryDoesNotExist(public_path('videos'));
 
+        Livewire::test(Videos::class)->set('search', $contest->blue->athlete->full_name)->assertViewHas('suggestions', fn ($rows) => $rows->pluck('label')->contains($contest->blue->athlete->full_name));
+        Livewire::test(Videos::class)->set('search', $other->full_name)->assertViewHas('suggestions', fn ($rows) => $rows->isEmpty());
         Livewire::test(Videos::class)->set('search', $other->first_name)->assertDontSee($title)->set('search', $contest->blue->athlete->first_name)->assertSee($title)
             ->set('event', $this->event->id)->set('category', $contest->draw->event_category_id)->assertSee($title)->set('category', 'inconnue')->assertDontSee($title);
         foreach (['' => 1, "?athlete={$contest->blue->athlete_id}" => 1, "?athlete={$other->id}" => 0, "?competition={$this->event->id}&category={$contest->draw->event_category_id}" => 1, "?competition={$other->id}" => 0] as $query => $count) {
@@ -254,7 +255,7 @@ class ContestVideoTest extends MediaTestCase
     public function test_a_video_is_hidden_even_when_the_video_service_is_down(): void
     {
         $video = $this->published();
-        $this->app->bind(VideoProvider::class, fn () => new class extends SimulatedVideo
+        $this->app->bind(VideoProvider::class, fn () => new class extends FakeVideo
         {
             public function removeClip(string $reference): void
             {
@@ -269,7 +270,7 @@ class ContestVideoTest extends MediaTestCase
         $this->getJson('/api/v1/videos')->assertJsonCount(0, 'data');
         $this->assertNull($video->refresh()->clip_removed_at);
 
-        $this->app->bind(VideoProvider::class, SimulatedVideo::class);
+        $this->app->bind(VideoProvider::class, FakeVideo::class);
         $this->artisan('videos:decouper');
         $this->assertNotNull($video->refresh()->clip_removed_at);
     }

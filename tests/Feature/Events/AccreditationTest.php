@@ -169,6 +169,7 @@ class AccreditationTest extends TestCase
     public function test_the_screen_and_the_photo_of_an_account(): void
     {
         $this->actingAs($this->agent)->get("/evenements/{$this->event->id}")->assertSee('Accréditations');
+        Livewire::test(Accreditations::class, ['event' => $this->event])->set('search', $this->athlete->person_name)->assertViewHas('suggestions', fn ($rows) => $rows->pluck('label')->contains($this->athlete->person_name));
         Livewire::test(Accreditations::class, ['event' => $this->event])->assertSet('selected', ['e-'.$this->athlete->id])
             ->assertSee('1 avec photo · 2 sans photo')->assertSee('QR code de vérification du badge')->call('preview', $this->badge('Pesage')->key)->assertSee('preview-'.$this->badge('Pesage')->key)->call('filter', 'referee')->assertSee('Sifflet')->set('search', 'zzz')->assertSee('Aucun badge')->set('search', '')
             ->call('remind')->assertHasNoErrors()->assertSee('Relance envoyée pour 2 photos')->call('remind')->assertHasErrors('badges');

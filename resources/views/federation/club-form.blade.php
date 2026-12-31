@@ -27,7 +27,7 @@
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <x-field name="dojo" :label="__('Salle (facultatif)')" />
             <x-field name="tatami_count" :label="__('Tatamis (facultatif)')" type="number" min="1" max="20" />
-            <x-field name="logo" :label="__('Logo (facultatif)')" type="file" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" />
+            <x-file name="logo" :label="__('Logo (facultatif)')" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" />
         </div>
         <div class="flex justify-between gap-3">
             <a href="{{ route('clubs', $club ? ['club' => $club->id] : []) }}" class="btn btn-light">{{ __('Annuler') }}</a>

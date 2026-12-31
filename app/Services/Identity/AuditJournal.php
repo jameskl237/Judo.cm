@@ -93,14 +93,38 @@ class AuditJournal
     {
         $term = Str::squish($term);
         $actions = array_keys(array_filter(self::LABELS, fn (string $label) => $term !== '' && Str::contains(Str::ascii($label), Str::ascii($term), true) || Str::contains(__($label), $term, true)));
-        $like = '%'.addcslashes($term, '%_\\').'%';
 
         return AuditLog::query()->with('actor')
             ->when(isset(self::TYPES[$type]), fn ($query) => $query->where('action', 'like', $type.'.%'))
             ->when($days, fn ($query) => $query->where('created_at', '>=', now()->subDays($days)))
             ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query->whereIn('action', $actions)
-                ->orWhereHas('actor', fn ($query) => $query->whereAny(['last_name', 'first_name', 'email'], 'like', $like))))
+                ->orWhereHas('actor', function ($query) use ($term) {
+                    foreach (explode(' ', $term) as $word) {
+                        $query->whereAny(['last_name', 'first_name', 'email'], 'like', '%'.addcslashes($word, '%_\\').'%');
+                    }
+                })))
             ->latest('created_at')->latest('id');
+    }
+
+    /**
+     * Actions et acteurs présents dans les lignes trouvées.
+     *
+     * @param  Builder<AuditLog>  $logs
+     * @return Collection<int, array{label: string, hint: string}>
+     */
+    public function suggestions(Builder $logs, string $term): Collection
+    {
+        $matches = fn (string $text): bool => Str::contains(Str::ascii($text), Str::ascii($term), true) || Str::contains($text, $term, true);
+        $actions = $logs->clone()->reorder()->toBase()->distinct()->pluck('action')
+            ->map(fn (string $action): string => __(self::LABELS[$action] ?? ''))->filter($matches)->unique()->sort()->take(4)
+            ->map(fn (string $label): array => ['label' => $label, 'hint' => __('Action')]);
+        $actors = User::whereIn('id', $logs->clone()->reorder()->select('actor_id'));
+        foreach (explode(' ', $term) as $word) {
+            $actors->whereAny(['last_name', 'first_name', 'email'], 'like', '%'.addcslashes($word, '%_\\').'%');
+        }
+
+        return $actors->orderBy('last_name')->orderBy('first_name')->limit(4)->get()->toBase()
+            ->map(fn (User $user): array => ['label' => $user->full_name, 'hint' => __('Acteur')])->concat($actions);
     }
 
     /**

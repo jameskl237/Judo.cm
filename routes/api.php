@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\ResultsController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\TransferController;
 use App\Http\Controllers\Api\VideoController;
+use App\Http\Controllers\Api\VideoServerController;
 use App\Http\Controllers\Api\VideoStreamController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\VideoUploadController;
@@ -34,6 +35,12 @@ Route::prefix('auth')->controller(AuthController::class)->group(function () {
         Route::post('logout', 'logout');
         Route::get('me', 'me');
     });
+});
+
+// Serveur vidéo : clé d'une caméra, image reçue ou coupée.
+Route::controller(VideoServerController::class)->prefix('video-server')->group(function () {
+    Route::post('auth', 'authorizeCamera');
+    Route::post('signal', 'signal');
 });
 
 // Liste publique ; les coordonnées du responsable ne sortent que pour la fédération.

@@ -3,6 +3,7 @@
 namespace App\Livewire\Events;
 
 use App\Enums\BadgeKind;
+use App\Livewire\SuggestsSearch;
 use App\Models\Event;
 use App\Services\Events\AccreditationService;
 use App\Services\Events\Badge;
@@ -17,6 +18,8 @@ use Livewire\Component;
 #[Title('Accréditations')]
 class Accreditations extends Component
 {
+    use SuggestsSearch;
+
     #[Locked]
     public string $eventId;
 
@@ -66,6 +69,7 @@ class Accreditations extends Component
         $current = $badges->firstWhere('key', $this->previewed) ?? $shown->first();
 
         return view('events.accreditations', [
+            'suggestions' => $this->suggestions(),
             'event' => $event,
             'badges' => $shown,
             'total' => $badges->count(),
@@ -74,5 +78,13 @@ class Accreditations extends Component
             'current' => $current,
             'qrCode' => $current ? $accreditations->qrCode($current) : null,
         ]);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return app(AccreditationService::class)->badges(Auth::user(), Event::findOrFail($this->eventId))
+            ->when($this->kind !== '', fn ($badges) => $badges->where('kind', BadgeKind::tryFrom($this->kind)))
+            ->filter(fn (Badge $badge): bool => self::matches($badge->person->full_name.' '.$badge->structure, $term))
+            ->map(fn (Badge $badge): array => ['label' => $badge->person->full_name, 'hint' => $badge->structure]);
     }
 }

@@ -26,9 +26,8 @@
             <h2 id="file-title" class="text-lg font-extrabold">{{ __('Vidéo ou document') }}</h2>
             @if ($content->file) <p class="flex flex-wrap items-center gap-3 text-sm"><x-icon :name="$content->type->value" /><span class="mr-auto font-semibold">{{ $content->type->label() }}</span><a href="{{ route('academy.show', $content) }}" class="link">{{ __('Voir le contenu') }}</a></p> @endif
             <form wire:ignore class="grid gap-4" x-on:submit.prevent="send()" x-data="videoUpload(@js(['start' => route('academy.uploads.store', $content), 'append' => route('academy.uploads.append', 'UPLOAD'), 'token' => csrf_token(), 'failure' => __('L’envoi a échoué. Recommencez : il reprendra où il s’est arrêté.')]))">
-                <div><label for="file" class="mb-1.5 block text-sm font-semibold">{{ $content->file ? __('Remplacer le fichier') : __('Choisir le fichier') }}</label>
-                    <input id="file" type="file" accept="video/mp4,video/quicktime,video/webm,application/pdf,.mp4,.m4v,.mov,.webm,.pdf" x-on:change="choose($el.files[0])" x-bind:disabled="busy" required class="input h-auto! py-2.5!">
-                    <p class="mt-1.5 text-sm text-muted">{{ __('Vidéo MP4, MOV ou WebM, ou PDF, :size Mo au plus. Enregistrez d’abord vos changements de texte.', ['size' => intdiv(App\Services\Academy\ContentFileService::MAX_BYTES, 1024 * 1024)]) }}</p></div>
+                <div x-on:change="choose($event.target.files[0])"><x-file name="file" :wire="false" :label="$content->file ? __('Remplacer le fichier') : __('Choisir le fichier')" accept="video/mp4,video/quicktime,video/webm,application/pdf,.mp4,.m4v,.mov,.webm,.pdf" x-bind:disabled="busy" required
+                    :hint="__('Vidéo MP4, MOV ou WebM, ou PDF, :size Mo au plus. Enregistrez d’abord vos changements de texte.', ['size' => intdiv(App\Services\Academy\ContentFileService::MAX_BYTES, 1024 * 1024)])" /></div>
                 <x-upload-progress />
                 <div class="flex flex-wrap gap-3"><button class="btn {{ $content->file ? 'btn-light' : 'btn-primary' }}" x-bind:disabled="busy">{{ __('Envoyer le fichier') }}</button>
                     <button type="button" style="display: none" x-show="busy" x-on:click="stop()" class="btn btn-light">{{ __('Arrêter l’envoi') }}</button></div>

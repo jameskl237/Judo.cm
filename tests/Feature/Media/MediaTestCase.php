@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Media;
 
+use App\Contracts\VideoProvider;
 use App\Enums\EntryStatus;
 use App\Enums\Role;
 use App\Models\Athlete;
@@ -42,6 +43,7 @@ abstract class MediaTestCase extends TestCase
     {
         parent::setUp();
         $this->withoutVite();
+        $this->app->bind(VideoProvider::class, FakeVideo::class);
         $this->travelTo('2027-03-01 12:00');
         $this->seed(ReferenceDataSeeder::class);
         $this->streams = app(VideoStreamService::class);

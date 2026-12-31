@@ -4,11 +4,13 @@ namespace App\Services\Competition;
 
 use App\Enums\EventStatus;
 use App\Enums\EventType;
+use App\Enums\Sex;
 use App\Models\Athlete;
 use App\Models\CompetitionLevel;
 use App\Models\Draw;
 use App\Models\Entry;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\User;
 use App\Models\WeightCategory;
 use App\Services\Identity\AccessService;
@@ -22,10 +24,10 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Classement national par catégorie d'âge, de sexe et de poids (ATH-05), déduit des podiums et du barème (ATH-06).
+ * Classement national, général ou par catégorie d'âge, de sexe et de poids (ATH-05), déduit des podiums et du barème (ATH-06).
  * Rien n'est stocké : un résultat corrigé ou un barème modifié change le classement aussitôt.
  *
- * @phpstan-type Result array{event: Event, place: int, points: int}
+ * @phpstan-type Result array{event: Event, category: EventCategory, place: int, points: int}
  * @phpstan-type Row array{rank: int, athlete: Athlete, points: int, medals: array{1: int, 2: int, 3: int}, results: list<Result>}
  */
 class RankingService
@@ -42,9 +44,24 @@ class RankingService
     /** Les athlètes qui ont des points, du premier au dernier. À points et médailles égaux, le même rang. @return Collection<int, Row> */
     public function table(string $weightCategoryId): Collection
     {
+        return $this->rank([$weightCategoryId]);
+    }
+
+    /** Toutes catégories classées confondues : les points d'un athlète s'additionnent d'une catégorie à l'autre. @return Collection<int, Row> */
+    public function national(?Sex $sex = null): Collection
+    {
+        return $this->rank($this->categories()->when($sex, fn (Collection $categories) => $categories->where('sex', $sex))->pluck('id')->all());
+    }
+
+    /**
+     * @param  list<string>  $weightCategoryIds
+     * @return Collection<int, Row>
+     */
+    private function rank(array $weightCategoryIds): Collection
+    {
         $scores = [];
 
-        foreach ($this->draws($weightCategoryId) as $draw) {
+        foreach ($this->draws($weightCategoryIds) as $draw) {
             $standing = $this->results->standing($draw);
 
             // Seul de sa catégorie : premier, mais sans combat il ne gagne aucun point.
@@ -54,7 +71,7 @@ class RankingService
 
             foreach ($standing['places'] as ['place' => $place, 'entry' => $entry]) {
                 if ($points = $draw->event->competitionLevel->pointsFor($place)) {
-                    $scores[$entry->athlete_id][] = ['event' => $draw->event, 'place' => $place, 'points' => $points];
+                    $scores[$entry->athlete_id][] = ['event' => $draw->event, 'category' => $draw->category, 'place' => $place, 'points' => $points];
                 }
             }
         }
@@ -136,10 +153,15 @@ class RankingService
         });
     }
 
-    /** Tirages de cette catégorie dont les points comptent encore. @return Collection<int, Draw> */
-    private function draws(string $weightCategoryId): Collection
+    /**
+     * Tirages de ces catégories dont les points comptent encore.
+     *
+     * @param  list<string>  $weightCategoryIds
+     * @return Collection<int, Draw>
+     */
+    private function draws(array $weightCategoryIds): Collection
     {
-        return $this->counted()->whereRelation('category', 'weight_category_id', $weightCategoryId)
+        return $this->counted()->whereHas('category', fn (Builder $query) => $query->whereIn('weight_category_id', $weightCategoryIds))
             ->with(['event.competitionLevel', 'category', 'contests.white', 'contests.blue'])->get()->toBase()
             ->filter(fn (Draw $draw): bool => $draw->event->ends_on->addMonthsNoOverflow($draw->event->competitionLevel->valid_months)->toDateString() >= Event::today());
     }

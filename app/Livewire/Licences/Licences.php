@@ -6,6 +6,7 @@ use App\Contracts\PaymentGateway;
 use App\Enums\LicenceFunction;
 use App\Enums\LicenceStatus;
 use App\Enums\ReferenceList;
+use App\Livewire\SuggestsSearch;
 use App\Models\Licence;
 use App\Models\Season;
 use App\Services\Federation\CsvExport;
@@ -26,6 +27,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Licences')]
 class Licences extends Component
 {
+    use SuggestsSearch;
     use WithPagination;
 
     private const RELATIONS = ['season', 'club.region', 'athlete.grade', 'athlete.weightCategory', 'user', 'payment'];
@@ -128,6 +130,7 @@ class Licences extends Component
         $filtered = fn () => $this->scoped($licences);
 
         return view('licences.licences', [
+            'suggestions' => $this->suggestions(),
             'licences' => $this->filtered($licences)->with(self::RELATIONS)->paginate(20),
             'counts' => collect(LicenceStatus::cases())->mapWithKeys(fn (LicenceStatus $s) => [$s->value => $filtered()->withStatus($s)->count()]),
             'total' => $filtered()->count(),
@@ -164,5 +167,13 @@ class Licences extends Component
     private function selected(LicenceService $licences): Licence
     {
         return $licences->managedBy(Auth::user())->with(['season', 'payment'])->findOrFail($this->selectedId);
+    }
+
+    protected function suggest(string $term): iterable
+    {
+        return $this->filtered(app(LicenceService::class))->with(['athlete', 'user', 'club'])->limit(8)->get()
+            ->map(fn (Licence $licence): array => self::matches($licence->number, $term)
+                ? ['label' => $licence->number, 'hint' => $licence->holder_name]
+                : ['label' => $licence->holder_name, 'hint' => collect([$licence->number, $licence->club->name])->filter()->implode(' · ')]);
     }
 }

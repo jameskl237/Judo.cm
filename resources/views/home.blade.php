@@ -23,7 +23,7 @@
     <title>{{ __('Judo.cm, le judo camerounais en direct') }}</title>
     <meta name="description" content="{{ __('Calendrier, résultats, classements et fiches des judokas, mis à jour à la fin de chaque combat.') }}">
     @fonts(['plus-jakarta-sans', 'anton', 'archivo-black'])
-    <script>{let m;try{m=localStorage.getItem('judo-mode')}catch{}document.documentElement.dataset.mode=m==='dark'?'dark':'light'}</script>
+    <x-theme />
     @vite(['resources/css/app.css', 'resources/css/home.css', 'resources/js/app.js', 'resources/js/home.js'])
 </head>
 <body>
@@ -32,8 +32,7 @@
         <a class="logo" href="{{ route('home') }}" aria-label="{{ __('Judo.cm, accueil') }}"><x-logo class="text-xl!" /></a>
         <nav aria-label="{{ __('Navigation principale') }}">@foreach ($anchors as $target => $label) <a href="{{ $target }}">{{ $label }}</a> @endforeach</nav>
         <div id="outils">
-            <x-language-switcher />
-            <button type="button" id="mode" aria-label="{{ __('Mode sombre') }}" aria-pressed="false"><svg class="soleil" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg><svg class="lune" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></svg></button>
+            <x-language-switcher /><x-theme-toggle />
         </div>
         <a class="btn vert" href="{{ $space['url'] }}">{{ $space['label'] }}</a>
         <details id="menu" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false">
@@ -93,5 +92,6 @@
     </main>
 
     <footer><div class="in"><b class="nom">Judo.cm</b>@foreach ($visitor as $link) <a href="{{ route($link['route']) }}">{{ $link['label'] }}</a> @endforeach <a href="#hero">{{ __('Haut de page') }}</a></div></footer>
+    <x-loader />
 </body>
 </html>

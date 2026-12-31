@@ -1,7 +1,7 @@
 @component('layouts.public', ['title' => __('Vérifier un badge')])
     @php($valid = $badge && $badge->problem === null)
-    <article @class(['mx-auto max-w-xl overflow-hidden rounded-3xl border-2 bg-white', 'border-brand' => $valid, 'border-flag-red' => ! $valid])>
-        <header @class(['p-5', 'bg-brand-soft text-brand-dark' => $valid, 'bg-red-50 text-flag-red' => ! $valid])>
+    <article @class(['mx-auto max-w-xl overflow-hidden rounded-3xl border-2 bg-surface', 'border-brand' => $valid, 'border-flag-red' => ! $valid])>
+        <header @class(['p-5', 'bg-brand-soft text-brand-dark' => $valid, 'bg-rose text-flag-red' => ! $valid])>
             <p class="text-2xl font-extrabold">{{ $valid ? __('Badge valide') : ($badge ? __('Badge non valide') : __('Badge non reconnu')) }}</p>
             @if ($badge?->problem) <p class="font-semibold">{{ $badge->problem }}</p> @endif
             <p class="mt-1 text-sm">{{ __('Vérifié le :date', ['date' => now('Africa/Douala')->format(__('d/m/Y à H:i'))]) }}</p>

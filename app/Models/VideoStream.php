@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Contracts\VideoProvider;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -17,6 +18,12 @@ class VideoStream extends Model
     protected function casts(): array
     {
         return ['tatami' => 'integer', 'delay_seconds' => 'integer', 'stream_key' => 'encrypted', 'srt_url' => 'encrypted', 'live_since' => 'immutable_datetime'];
+    }
+
+    /** Adresse complète, vue de la page ouverte : rtmp_url, srt_url ou playback_url. */
+    public function address(string $field): ?string
+    {
+        return $this->$field === null ? null : app(VideoProvider::class)->address($this->$field);
     }
 
     /** @return BelongsTo<Event, $this> */

@@ -19,7 +19,7 @@
     </section>
     <form wire:submit="save" class="card space-y-5">
         <h2 class="text-lg font-extrabold">{{ __('Changer ma photo') }}</h2>
-        <x-field name="photo" :label="__('Nouvelle photo')" type="file" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" required />
+        <x-file name="photo" :label="__('Nouvelle photo')" accept="image/jpeg,image/png,image/webp" :hint="__('JPG, PNG ou WebP, 2 Mo au plus.')" required />
         <button class="btn btn-primary" wire:loading.attr="disabled">{{ __('Enregistrer la photo') }}</button>
     </form>
 </div>
