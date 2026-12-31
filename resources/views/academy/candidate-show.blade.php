@@ -17,6 +17,7 @@
         <section class="card" aria-labelledby="results-title">
             <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="results-title" class="text-lg font-extrabold">{{ __('Résultats') }}</h2><x-exam-outcome :outcome="$candidate->outcome()" /></div>
             <x-details class="mt-4" :rows="$candidate->examGrade->trials()->mapWithKeys(fn ($trial) => [$trial->name => $candidate->results->firstWhere('exam_item_id', $trial->id)?->result->label()])->all()" />
+            @if ($candidate->diploma) <a href="{{ route('diplomas.show', $candidate->diploma) }}" target="_blank" class="btn btn-primary mt-5"><x-icon name="medal" />{{ __('Voir le diplôme') }}</a> @endif
         </section>
     @endif
     <section class="card" aria-labelledby="documents-title">

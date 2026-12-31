@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /** Dossier d'un candidat à un DAN. Aucun champ en affectation de masse : tout passe par CandidateService. */
 class Candidate extends Model
@@ -44,6 +45,12 @@ class Candidate extends Model
     public function results(): HasMany
     {
         return $this->hasMany(CandidateResult::class);
+    }
+
+    /** Seulement s'il est encore valable. @return HasOne<Diploma, $this> */
+    public function diploma(): HasOne
+    {
+        return $this->hasOne(Diploma::class)->whereNull('revoked_at');
     }
 
     /** Admis avec toutes les épreuves réussies ; null tant qu'il en manque une. */

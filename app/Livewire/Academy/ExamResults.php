@@ -36,7 +36,7 @@ class ExamResults extends Component
     {
         $this->resetErrorBag();
         $results->publish(Auth::user(), ExamGrade::where('event_id', $this->eventId)->findOrFail($id));
-        session()->flash('status', __('Liste des admis publiée. Les candidats et leurs clubs sont prévenus.'));
+        session()->flash('status', __('Liste des admis publiée, diplômes créés. Les candidats et leurs clubs sont prévenus.'));
     }
 
     public function unpublish(string $id, ExamResultService $results): void

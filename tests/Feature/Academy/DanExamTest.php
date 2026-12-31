@@ -17,6 +17,7 @@ use App\Models\Athlete;
 use App\Models\Candidate;
 use App\Models\CandidateDocument;
 use App\Models\Club;
+use App\Models\Diploma;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Models\ExamGrade;
@@ -27,6 +28,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Services\Academy\CandidateFileService;
 use App\Services\Academy\CandidateService;
+use App\Services\Academy\DiplomaService;
 use App\Services\Academy\ExamResultService;
 use App\Services\Academy\ExamService;
 use App\Services\Events\Badge;
@@ -359,6 +361,53 @@ class DanExamTest extends TestCase
         $this->get("/calendrier/{$event->id}")->assertDontSee('Ngo');
         $page->call('mark', $bad->id, $fight->id, 'passed')->call('publish', $exam->id)->assertHasNoErrors();
         $this->get("/calendrier/{$event->id}")->assertSee('Ngo')->assertSee('Recale');
+    }
+
+    public function test_the_admitted_receive_their_diploma_and_their_grade(): void
+    {
+        $event = $this->event();
+        $exam = $this->open($event);
+        $trial = $exam->fresh()->trials()->first();
+        [$first, $second] = [$this->ready($event, $this->athlete), $this->ready($event, $this->athlete('Recale'))];
+        $service = app(ExamResultService::class);
+        $this->travelTo('2027-03-14 09:00');
+        $service->mark($this->staff, $first, $trial, TrialResult::Passed);
+        $service->mark($this->staff, $second, $trial, TrialResult::Failed);
+        $this->assertSame('1er kyu', $this->athlete->fresh()->grade->name);
+        $service->publish($this->staff, $exam);
+
+        $diploma = Diploma::sole();
+        $this->assertSame(['DAN-2027-00001', $first->id], [$diploma->number, $diploma->candidate_id]);
+        $this->assertSame(['1er dan', '1er kyu'], [$this->athlete->fresh()->grade->name, $second->entry->athlete->fresh()->grade->name]);
+        foreach ([$this->member, $this->manager, $this->staff, $this->agent] as $user) {
+            $this->actingAs($user)->get("/diplomes/{$diploma->id}")->assertOk()->assertSee('Ngo')->assertSee('DAN-2027-00001')->assertSee('1er dan');
+        }
+        $this->actingAs($this->staff)->get("/diplomes/passage/{$exam->id}")->assertOk()->assertSee('Ngo')->assertDontSee('Recale');
+        $this->actingAs($this->manager)->get("/diplomes/passage/{$exam->id}")->assertForbidden();
+        $this->get("/passages-de-dan/dossiers/{$first->id}")->assertSee('Voir le diplôme');
+        $this->actingAs(User::factory()->role(Role::ClubManager, Club::factory()->create()->id)->create())->get("/diplomes/{$diploma->id}")->assertNotFound();
+
+        // Le QR code s'ouvre sans compte, et une adresse modifiée ne prouve rien.
+        auth()->logout();
+        $url = app(DiplomaService::class)->verificationUrl($diploma);
+        $this->get($url)->assertOk()->assertSee('Diplôme authentique')->assertSee('Ngo');
+        $this->get("/diplomes/verifier/{$diploma->id}")->assertNotFound()->assertSee('Diplôme non reconnu')->assertDontSee('Ngo');
+
+        // Une correction suspend le diplôme et rend l'ancien grade.
+        $service->unpublish($this->staff, $exam);
+        $this->assertSame('1er kyu', $this->athlete->fresh()->grade->name);
+        $this->get($url)->assertOk()->assertSee('Diplôme retiré')->assertDontSee('Ngo');
+        $this->actingAs($this->staff)->get("/diplomes/{$diploma->id}")->assertNotFound();
+        $service->mark($this->staff, $second, $trial, TrialResult::Passed);
+        $service->publish($this->staff, $exam);
+        $this->assertEqualsCanonicalizing(['DAN-2027-00001', 'DAN-2027-00002'], Diploma::whereNull('revoked_at')->pluck('number')->all());
+        $this->assertSame('DAN-2027-00001', $first->diploma()->sole()->number);
+        $this->assertSame('1er dan', $second->entry->athlete->fresh()->grade->name);
+
+        // Un athlète monté depuis garde son nouveau grade.
+        $this->athlete->fresh()->update(['grade_id' => $this->grade('2e dan')->id]);
+        $service->unpublish($this->staff, $exam);
+        $this->assertSame('2e dan', $this->athlete->fresh()->grade->name);
     }
 
     public function test_the_documents_are_checked_and_private(): void

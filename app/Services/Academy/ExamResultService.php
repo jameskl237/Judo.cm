@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
 /** Résultats d'un passage de DAN (ACA-07) : une épreuve à la fois, puis la liste des admis, DAN par DAN. */
 class ExamResultService
 {
-    public function __construct(private AccessService $access, private AuditLogger $audit, private NotificationService $notifications) {}
+    public function __construct(private AccessService $access, private AuditLogger $audit, private NotificationService $notifications, private DiplomaService $diplomas) {}
 
     /** Chaque DAN avec ses candidats validés. @return Collection<int, ExamGrade> */
     public function sheet(User $actor, Event $event): Collection
@@ -67,7 +67,7 @@ class ExamResultService
         });
     }
 
-    /** Les admis deviennent publics ; chaque candidat et son club sont prévenus. */
+    /** Les admis deviennent publics et reçoivent leur diplôme et leur grade ; chaque candidat et son club sont prévenus. */
     public function publish(User $actor, ExamGrade $exam): void
     {
         $this->authorize($actor);
@@ -88,6 +88,7 @@ class ExamResultService
             $exam->forceFill(['published_at' => now()])->save();
             $admitted = $candidates->filter(fn (Candidate $candidate): bool => $candidate->outcome() === ExamOutcome::Admitted);
             $this->audit->record('passage.publication', $actor, $exam->event, ['dan' => $exam->grade->name, 'admis' => $admitted->count(), 'candidats' => $candidates->count()]);
+            $this->diplomas->award($actor, $exam, $admitted);
 
             foreach ($candidates as $candidate) {
                 $candidate->entry->athlete->user?->notify($this->alert($candidate->outcome() === ExamOutcome::Admitted
@@ -101,7 +102,7 @@ class ExamResultService
         });
     }
 
-    /** Pour corriger une erreur : la liste n'est plus publique jusqu'à la prochaine publication. */
+    /** Pour corriger une erreur : la liste n'est plus publique et les diplômes ne valent plus, jusqu'à la prochaine publication. */
     public function unpublish(User $actor, ExamGrade $exam): void
     {
         $this->authorize($actor);
@@ -111,6 +112,7 @@ class ExamResultService
 
             if ($exam->published_at !== null) {
                 $exam->forceFill(['published_at' => null])->save();
+                $this->diplomas->revoke($actor, $exam);
                 $this->audit->record('passage.correction', $actor, $exam->event, ['dan' => $exam->grade->name]);
             }
         });
@@ -129,7 +131,7 @@ class ExamResultService
     /** @param Builder<Candidate> $query @return Builder<Candidate> */
     private function validated(Builder $query): Builder
     {
-        return $query->with(['entry.athlete.user', 'entry.club', 'results'])->whereRelation('entry', 'status', EntryStatus::Validated);
+        return $query->with(['entry.athlete.user', 'entry.club', 'results', 'diploma'])->whereRelation('entry', 'status', EntryStatus::Validated);
     }
 
     /** Le passage a commencé ; après sa date, on peut encore saisir et corriger. */

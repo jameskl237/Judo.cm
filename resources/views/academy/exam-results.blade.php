@@ -30,10 +30,11 @@
                 @endforelse
             </ul>
             @if ($exam->published_at)
-                <button type="button" wire:click="unpublish('{{ $exam->id }}')" wire:confirm="{{ __('Retirer cette liste du site pour corriger un résultat ?') }}" class="btn btn-danger">{{ __('Retirer la liste pour corriger') }}</button>
+                <div class="flex flex-wrap gap-3">@if ($exam->candidates->contains(fn ($candidate) => $candidate->diploma !== null)) <a href="{{ route('diplomas.all', $exam) }}" target="_blank" class="btn btn-primary"><x-icon name="download" />{{ __('Diplômes à imprimer') }}</a> @endif
+                    <button type="button" wire:click="unpublish('{{ $exam->id }}')" wire:confirm="{{ __('Retirer cette liste du site pour corriger un résultat ? Les diplômes ne seront plus valables et les athlètes reprendront leur ancien grade.') }}" class="btn btn-danger">{{ __('Retirer la liste pour corriger') }}</button></div>
             @elseif ($event->hasStarted() && $exam->candidates->isNotEmpty())
                 @if ($waiting) <p class="text-sm text-muted">{{ $waiting > 1 ? __('Encore :count candidats sans résultat complet.', ['count' => $waiting]) : __('Encore 1 candidat sans résultat complet.') }}</p>
-                @else <button type="button" wire:click="publish('{{ $exam->id }}')" wire:confirm="{{ __('Publier les admis au :grade ? Les candidats et leurs clubs seront prévenus.', ['grade' => __($exam->grade->name)]) }}" class="btn btn-primary">{{ __('Publier la liste des admis') }}</button> @endif
+                @else <button type="button" wire:click="publish('{{ $exam->id }}')" wire:confirm="{{ __('Publier les admis au :grade ? Leur grade change, leur diplôme est créé, et les candidats et leurs clubs sont prévenus.', ['grade' => __($exam->grade->name)]) }}" class="btn btn-primary">{{ __('Publier la liste des admis') }}</button> @endif
             @endif
         </section>
     @empty <p class="card text-muted">{{ __('Le staff technique n’a pas encore ouvert de DAN pour ce passage.') }}</p>

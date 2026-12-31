@@ -4,6 +4,7 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
 use App\Http\Controllers\CandidateDocumentController;
 use App\Http\Controllers\DeskController;
+use App\Http\Controllers\DiplomaController;
 use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LearningContentController;
@@ -79,6 +80,9 @@ Route::get('/recus/{payment}', function (Payment $payment) {
 // ADM-08 : la carte s'ouvre par un lien temporaire, la vérification par le QR code.
 Route::get('/licences/{licence}/carte', [LicenceCardController::class, 'show'])->middleware('signed')->name('licences.card');
 Route::get('/licences/verifier/{licence}', [LicenceCardController::class, 'verify'])->middleware('throttle:60,1')->name('licences.verify');
+
+// ACA-09 : ouverte en scannant le QR code d'un diplôme.
+Route::get('/diplomes/verifier/{diploma}', [DiplomaController::class, 'verify'])->middleware('throttle:60,1')->name('diplomas.verify');
 
 // EVT-11 : ouverte en scannant le QR code d'un badge.
 Route::get('/accreditations/verifier/{badge}', [AccreditationController::class, 'verify'])->middleware('throttle:300,1')->name('accreditations.verify');
@@ -174,6 +178,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/academie/envois/{upload}', 'append')->name('academy.uploads.append');
         });
     });
+
+    // Diplômes de DAN (ACA-09).
+    Route::get('/diplomes/{diploma}', [DiplomaController::class, 'show'])->name('diplomas.show');
+    Route::get('/diplomes/passage/{exam}', [DiplomaController::class, 'all'])->middleware('can:manage-exams')->name('diplomas.all');
 
     // Passages de DAN (ACA-04 à ACA-07) : le staff règle, le club ou l'athlète dépose son dossier.
     Route::middleware('can:view-exams')->prefix('/passages-de-dan')->group(function () {
