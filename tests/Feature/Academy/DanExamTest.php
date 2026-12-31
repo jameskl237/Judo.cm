@@ -1,0 +1,267 @@
+<?php
+
+namespace Tests\Feature\Academy;
+
+use App\Enums\EntryStatus;
+use App\Enums\EventType;
+use App\Enums\LicenceStatus;
+use App\Enums\Role;
+use App\Livewire\Academy\CandidateForm;
+use App\Livewire\Academy\CandidateShow;
+use App\Livewire\Academy\ExamShow;
+use App\Models\Athlete;
+use App\Models\Candidate;
+use App\Models\CandidateDocument;
+use App\Models\Club;
+use App\Models\Entry;
+use App\Models\Event;
+use App\Models\ExamGrade;
+use App\Models\Grade;
+use App\Models\Licence;
+use App\Models\Region;
+use App\Models\Season;
+use App\Models\User;
+use App\Services\Academy\CandidateFileService;
+use App\Services\Academy\CandidateService;
+use App\Services\Academy\ExamService;
+use App\Services\Events\EntryFeeService;
+use App\Services\Events\EntryService;
+use App\Services\Events\EventService;
+use App\Services\Payments\PaymentService;
+use App\Services\Payments\SimulatedGateway;
+use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/** Passages de DAN : conditions (ACA-04), candidature et dossier (ACA-05). */
+class DanExamTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PDF = "%PDF-1.4\n%fin";
+
+    private User $agent;
+
+    private User $staff;
+
+    private User $manager;
+
+    private User $member;
+
+    private Club $club;
+
+    private Athlete $athlete;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+        Storage::fake('local');
+        $this->travelTo('2027-01-10 12:00');
+        $this->seed(ReferenceDataSeeder::class);
+        $this->club = Club::factory()->create(['name' => 'Club A']);
+        $this->agent = User::factory()->role(Role::FederationAgent)->create();
+        $this->staff = User::factory()->role(Role::TechnicalStaff)->create();
+        $this->manager = User::factory()->role(Role::ClubManager, $this->club->id)->create();
+        $this->member = User::factory()->role(Role::Athlete)->create();
+        $this->athlete = $this->athlete('Ngo', ['user_id' => $this->member->id]);
+    }
+
+    /** @param array<string, mixed> $input */
+    private function athlete(string $name, array $input = [], string $grade = '1er kyu', LicenceStatus $licence = LicenceStatus::Validated): Athlete
+    {
+        $athlete = Athlete::factory()->create(['club_id' => $this->club->id, 'last_name' => $name, 'birth_date' => '2000-06-01', 'grade_id' => $this->grade($grade)->id, ...$input]);
+        (new Licence)->forceFill(['athlete_id' => $athlete->id, 'function' => 'athlete', 'club_id' => $athlete->club_id, 'season_id' => Season::sole()->id, 'amount' => 0, 'status' => $licence])->save();
+
+        return $athlete;
+    }
+
+    private function grade(string $name): Grade
+    {
+        return Grade::firstWhere('name', $name);
+    }
+
+    private function event(?int $fee = null): Event
+    {
+        $service = app(EventService::class);
+
+        return $service->publish($this->agent, $service->create($this->agent, [
+            'type' => EventType::DanExam->value, 'title' => 'Passage de DAN 2027', 'region_id' => Region::firstWhere('code', 'CEN')->id, 'city' => 'Yaoundé',
+            'starts_on' => '2027-03-14', 'ends_on' => '2027-03-14', 'entry_deadline' => '2027-02-28', 'entry_fee' => $fee, 'categories' => [],
+        ]));
+    }
+
+    /** @param array<string, mixed> $input */
+    private function open(Event $event, string $grade = '1er dan', array $input = []): ExamGrade
+    {
+        return app(ExamService::class)->configure($this->staff, $event, $this->grade($grade), ['min_age' => 15, 'min_months' => 12, 'documents' => "Pièce d'identité\nCertificat médical", 'trials' => 'Kata', ...$input]);
+    }
+
+    private function apply(Event $event, ?Athlete $athlete = null, ?User $actor = null, string $gradedOn = '2025-01-01'): Candidate
+    {
+        return app(CandidateService::class)->apply($actor ?? $this->manager, $event, ['athlete_id' => ($athlete ?? $this->athlete)->id, 'graded_on' => $gradedOn, 'video_consent' => true]);
+    }
+
+    private function send(string $id, string $bytes): TestResponse
+    {
+        return $this->call('POST', "/passages-de-dan/envois/$id?offset=0", server: ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/octet-stream'], content: $bytes);
+    }
+
+    private function upload(User $actor, Candidate $candidate, int $item, string $bytes = self::PDF): TestResponse
+    {
+        $id = $candidate->examGrade->documents()->values()[$item]->id;
+        $start = $this->actingAs($actor)->postJson("/passages-de-dan/dossiers/{$candidate->id}/pieces/$id", ['name' => 'piece', 'size' => strlen($bytes)]);
+
+        return $start->status() === 201 ? $this->send($start->json('data.id'), $bytes) : $start;
+    }
+
+    private function assertInvalid(string $key, callable $action, string $message = ''): void
+    {
+        try {
+            $action();
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey($key, $e->errors());
+            $this->assertStringContainsString($message, implode(' ', $e->errors()[$key]));
+
+            return;
+        }
+        $this->fail("Une erreur sur $key était attendue");
+    }
+
+    public function test_the_staff_sets_the_conditions_and_they_lock_with_the_first_candidate(): void
+    {
+        $event = $this->event();
+        $dan = $this->grade('1er dan');
+        $page = Livewire::actingAs($this->staff)->test(ExamShow::class, ['event' => $event->id])->call('edit', $dan->id)->assertSet('min_age', '15')
+            ->set('trials', '')->call('save')->assertHasErrors('trials')
+            ->set('min_age', '18')->set('documents', "Pièce d'identité\n\n  pièce d'identité \nPhoto")->set('trials', "Kata\nCombat")->call('save')->assertHasNoErrors()->assertSee('18 ans');
+        $exam = ExamGrade::sole();
+        $this->assertSame([['Pièce d\'identité', 'Photo'], ['Kata', 'Combat']], [$exam->documents()->pluck('name')->all(), $exam->trials()->pluck('name')->all()]);
+        // Le passage suivant reprend ces conditions.
+        $this->assertSame(18, app(ExamService::class)->suggestion($dan)['min_age']);
+        $this->get("/calendrier/{$event->id}")->assertOk()->assertSee('18 ans')->assertSee('Combat');
+
+        foreach ([$this->manager, $this->agent, $this->member] as $user) {
+            $this->assertThrows(fn () => app(ExamService::class)->configure($user, $event, $dan, []), AuthorizationException::class);
+        }
+        $this->assertInvalid('grade', fn () => $this->open($event, '1er kyu'));
+
+        $this->apply($event);
+        $this->assertInvalid('grade', fn () => $this->open($event));
+        $page->call('close', $exam->id)->assertHasErrors('grade');
+        $this->assertModelExists($exam);
+        $second = $this->open($event, '2e dan');
+        app(ExamService::class)->close($this->staff, $second);
+        $this->assertModelMissing($second);
+        Livewire::actingAs($this->manager)->test(ExamShow::class, ['event' => $event->id])->assertDontSee('Ouvrir un DAN')->call('edit', $dan->id)->assertForbidden();
+    }
+
+    public function test_the_rules_of_the_application(): void
+    {
+        $event = $this->event();
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event), '1er dan');
+        $this->open($event, input: ['min_age' => 20]);
+        // L'âge compte dans l'année du passage, l'ancienneté le jour du passage.
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event, $this->athlete('Jeune', ['birth_date' => '2008-01-01'])), 'âge minimum');
+        $this->apply($event, $this->athlete('Vingt', ['birth_date' => '2007-12-31']));
+        $this->assertInvalid('graded_on', fn () => $this->apply($event, gradedOn: '2026-03-15'), '12 mois');
+        $this->assertInvalid('graded_on', fn () => $this->apply($event, gradedOn: '1999-01-01'));
+        $this->assertInvalid('graded_on', fn () => $this->apply($event, gradedOn: '2027-01-11'));
+        // On ne saute pas un DAN.
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event, $this->athlete('Haut', [], '1er dan')), '2e dan');
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event, $this->athlete('Sans', licence: LicenceStatus::Requested)), 'licence');
+
+        $this->apply($event, gradedOn: '2026-03-14');
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event), 'déjà inscrit');
+        $this->travelTo('2027-03-01 08:00');
+        $this->assertThrows(fn () => $this->apply($event, $this->athlete('Tard')), ValidationException::class);
+    }
+
+    public function test_the_club_applies_and_the_file_must_be_complete(): void
+    {
+        $event = $this->event(15000);
+        $this->open($event);
+        $this->actingAs($this->manager)->get('/passages-de-dan')->assertOk()->assertSee('Passage de DAN 2027');
+        $this->get("/evenements/{$event->id}/engager")->assertOk()->assertSee('Les candidats s’inscrivent avec leur dossier')->assertDontSee('Ngo');
+        Livewire::test(CandidateForm::class, ['event' => $event->id])->assertSee('Ngo')->set('athlete_id', $this->athlete->id)->set('graded_on', '2025-01-01')
+            ->call('submit')->assertHasErrors('video_consent')
+            ->set('video_consent', true)->call('submit')->assertHasNoErrors()->assertRedirect(route('dan.candidate', Candidate::sole()));
+        $candidate = Candidate::sole();
+        $entry = $candidate->entry;
+        $this->assertSame([EntryStatus::Unpaid, 15000], [$entry->status, $entry->fee_amount]);
+        $this->get("/passages-de-dan/dossiers/{$candidate->id}")->assertOk()->assertSee('2 pièces manquent')->assertSee('Frais à payer');
+
+        $payment = app(EntryFeeService::class)->pay($this->manager, $event, $this->club->id, ['operator' => 'mtn', 'phone' => '670000000'], null);
+        app(PaymentService::class)->handleCallback(app(SimulatedGateway::class)->callback($payment, true));
+        $this->upload($this->manager, $candidate, 0)->assertOk()->assertJsonPath('data.video.url', route('dan.candidate', $candidate));
+        $approve = fn (): int => app(EntryService::class)->approve($this->agent, $event, [$entry->id]);
+        $this->assertInvalid('entries', $approve, 'Certificat médical');
+        $this->upload($this->manager, $candidate, 1)->assertOk();
+        $this->assertSame(1, $approve());
+        // Validé : le dossier ne bouge plus.
+        $this->upload($this->manager, $candidate, 1)->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->actingAs($this->staff)->get("/passages-de-dan/{$event->id}")->assertOk()->assertSee('Ngo')->assertSee('Dossier complet');
+    }
+
+    public function test_the_athlete_applies_alone_and_the_club_is_told(): void
+    {
+        $event = $this->event();
+        $this->open($event);
+        $neighbour = $this->athlete('Voisin');
+        Livewire::actingAs($this->member)->test(CandidateForm::class, ['event' => $event->id])->assertSet('athlete_id', $this->athlete->id)->assertDontSee('Voisin')
+            ->set('graded_on', '2025-01-01')->set('video_consent', true)->call('submit')->assertHasNoErrors();
+        $this->assertContains('Candidature à un passage de DAN', $this->manager->notifications->pluck('data.title'));
+        $candidate = Candidate::sole();
+        $this->upload($this->member, $candidate, 0)->assertOk();
+        $file = CandidateDocument::sole()->file;
+
+        Livewire::test(CandidateShow::class, ['candidate' => $candidate->id])->call('withdraw')->assertHasNoErrors()->assertSee('Candidature retirée');
+        $this->assertSame(EntryStatus::Withdrawn, Entry::sole()->status);
+        $this->upload($this->member, $candidate, 1)->assertUnprocessable();
+        // Réinscrit : les pièces sont toujours là.
+        $this->assertTrue($this->apply($event)->is($candidate));
+        Storage::disk('local')->assertExists($file);
+        $this->assertThrows(fn () => $this->apply($event, $neighbour, $this->member), AuthorizationException::class);
+    }
+
+    public function test_the_documents_are_checked_and_private(): void
+    {
+        $event = $this->event();
+        $this->open($event);
+        $candidate = $this->apply($event);
+        $url = "/passages-de-dan/dossiers/{$candidate->id}/pieces/";
+        $item = $candidate->examGrade->documents()->first();
+        $this->upload($this->manager, $candidate, 0, '<html><script>1</script></html>')->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->postJson($url.$item->id, ['name' => 'gros', 'size' => CandidateFileService::MAX_BYTES + 1])->assertJsonValidationErrors('size');
+        $this->postJson($url.$candidate->examGrade->trials()->first()->id, ['name' => 'x', 'size' => 5])->assertNotFound();
+        $this->upload($this->manager, $candidate, 0)->assertOk();
+        $old = CandidateDocument::sole()->file;
+        $this->upload($this->manager, $candidate, 0, self::PDF.'2')->assertOk();
+        $document = CandidateDocument::sole();
+        Storage::disk('local')->assertMissing($old);
+        Storage::disk('local')->assertExists($document->file);
+        $upload = $this->postJson($url.$item->id, ['name' => 'x', 'size' => 5])->assertCreated()->json('data.id');
+
+        foreach ([$this->manager, $this->member, $this->staff, $this->agent] as $user) {
+            $this->actingAs($user)->get("/passages-de-dan/pieces/{$document->id}")->assertOk()->assertHeader('content-type', 'application/pdf');
+        }
+        $stranger = User::factory()->role(Role::ClubManager, Club::factory()->create()->id)->create();
+        $other = User::factory()->role(Role::Athlete)->create();
+        $this->athlete('Voisin', ['user_id' => $other->id]);
+        foreach ([$stranger, $other] as $user) {
+            $this->actingAs($user)->get("/passages-de-dan/pieces/{$document->id}")->assertNotFound();
+            $this->get("/passages-de-dan/dossiers/{$candidate->id}")->assertNotFound();
+            $this->upload($user, $candidate, 1)->assertForbidden();
+            $this->send($upload, 'abc')->assertForbidden();
+        }
+        // Le staff lit les pièces, il ne les dépose pas.
+        $this->upload($this->staff, $candidate, 1)->assertForbidden();
+        auth()->logout();
+        $this->get("/passages-de-dan/pieces/{$document->id}")->assertRedirect('/connexion');
+    }
+}

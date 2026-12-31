@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Events;
 
+use App\Enums\EventType;
 use App\Models\Event;
+use App\Services\Academy\ExamService;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ResultsService;
@@ -26,12 +28,13 @@ class PublicEvent extends Component
         $this->eventId = $event->id;
     }
 
-    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams, ContestVideoService $videos): View
+    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams, ContestVideoService $videos, ExamService $exams): View
     {
         $event = Event::public()->with(['region', 'categories', 'minGrade'])->findOrFail($this->eventId);
 
         return view('events.public-event', [
             'event' => $event,
+            'exams' => $event->type === EventType::DanExam ? $exams->grades($event) : collect(),
             'filmed' => $streams->live($event)->isNotEmpty(),
             'hasVideos' => $videos->exist($event),
             'hasOrder' => $calls->isVisible($event),

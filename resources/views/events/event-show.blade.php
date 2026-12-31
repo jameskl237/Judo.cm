@@ -7,7 +7,8 @@
     <x-page-header :title="$event->title" :subtitle="$event->dates.' · '.$event->place">
         @if ($editable) <a href="{{ route('events.edit', $event) }}" class="btn btn-light">{{ __('Modifier') }}</a> @endif
         @if ($editable && $event->status === EventStatus::Draft) <button type="button" wire:click="publish" wire:loading.attr="disabled" class="btn btn-primary"><x-icon name="check" />{{ __('Publier l’événement') }}</button> @endif
-        @if ($event->acceptsEntries()) <a href="{{ route('events.enter', $event) }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Engager') }}</a> @endif
+        @if ($event->type === App\Enums\EventType::DanExam && $event->published_at) <a href="{{ route('dan.show', $event) }}" class="btn btn-primary"><x-icon name="medal" />{{ __('Dossiers des candidats') }}</a> @endif
+        @if ($event->acceptsEntries()) <a href="{{ route('events.enter', $event) }}" @class(['btn', 'btn-primary' => $event->type !== App\Enums\EventType::DanExam, 'btn-light' => $event->type === App\Enums\EventType::DanExam])><x-icon name="plus" />{{ __('Engager') }}</a> @endif
     </x-page-header>
     <x-status />
     <x-form-errors name="status" />

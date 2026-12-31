@@ -20,6 +20,13 @@
         @if ($hasResults) @can('broadcast', $event) <a href="{{ route('events.videos.add', $event) }}" class="btn btn-light mt-5"><x-icon name="plus" />{{ __('Ajouter une vidéo') }}</a> @endcan @endif
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>
+    @if ($exams->isNotEmpty())
+        <section class="card">
+            <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-extrabold">{{ __('DAN ouverts') }}</h2>
+                @if ($event->acceptsEntries()) @can('view-exams') <a href="{{ route('dan.show', $event) }}" class="btn btn-primary">{{ __('S’inscrire') }}</a> @endcan @endif</div>
+            @foreach ($exams as $exam) <h3 class="eyebrow mt-5 mb-2">{{ __($exam->grade->name) }}</h3><x-exam-conditions :$exam /> @endforeach
+        </section>
+    @endif
     @if ($event->categories->isNotEmpty())
         <section class="card">
             <h2 class="text-xl font-extrabold">{{ $event->entries_published_at ? __('Engagés par catégorie') : __('Catégories ouvertes') }}</h2>

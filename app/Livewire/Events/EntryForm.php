@@ -78,7 +78,7 @@ class EntryForm extends Component
             'event' => $event,
             'byCategory' => $event->type === EventType::Competition,
             'clubs' => Club::where('active', true)->when($clubIds !== null, fn ($query) => $query->whereIn('id', $clubIds))->orderBy('name')->get(),
-            'athletes' => $this->club_id && $event->type->acceptsAthletes() ? $entries->athleteCandidates($actor, $event, $this->club_id) : null,
+            'athletes' => $this->club_id && $event->type->acceptsAthletes() && $event->type !== EventType::DanExam ? $entries->athleteCandidates($actor, $event, $this->club_id) : null,
             'people' => $this->club_id ? $entries->staffCandidates($actor, $event, $this->club_id) : null,
         ]);
     }

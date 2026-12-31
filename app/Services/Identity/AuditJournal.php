@@ -25,7 +25,7 @@ class AuditJournal
     /** Début du code de l'action => type affiché. */
     public const TYPES = [
         'auth' => 'Connexion', 'compte' => 'Compte', 'club' => 'Club', 'athlete' => 'Athlète', 'licence' => 'Licence', 'transfert' => 'Transfert',
-        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo', 'contenu' => 'Contenu technique',
+        'evenement' => 'Événement', 'engagement' => 'Engagement', 'designation' => 'Désignation', 'pesee' => 'Pesée', 'accreditation' => 'Accréditation', 'tirage' => 'Tirage', 'combats' => 'Combats', 'direct' => 'Direct vidéo', 'video' => 'Vidéo', 'contenu' => 'Contenu technique', 'passage' => 'Passage de DAN',
         'paiement' => 'Paiement', 'annonce' => 'Annonce', 'saison' => 'Saison', 'tarifs' => 'Tarifs', 'parametres' => 'Paramètres',
     ];
 
@@ -61,6 +61,7 @@ class AuditJournal
         'video.retrait' => 'Vidéo retirée', 'video.retablissement' => 'Vidéo remise en ligne',
         'contenu.creation' => 'Contenu créé', 'contenu.modification' => 'Contenu modifié', 'contenu.fichier' => 'Fichier du contenu envoyé', 'contenu.soumission' => 'Contenu envoyé pour validation',
         'contenu.publication' => 'Contenu publié', 'contenu.renvoi' => 'Contenu renvoyé à son auteur', 'contenu.suppression' => 'Contenu supprimé',
+        'passage.conditions' => 'Conditions d\'un DAN enregistrées', 'passage.fermeture' => 'DAN retiré du passage', 'passage.candidature' => 'Candidat inscrit au passage', 'passage.piece' => 'Pièce déposée au dossier',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',

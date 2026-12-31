@@ -62,6 +62,12 @@ class Entry extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Le dossier d'un candidat à un passage de DAN. @return HasOne<Candidate, $this> */
+    public function candidate(): HasOne
+    {
+        return $this->hasOne(Candidate::class);
+    }
+
     /** De la plus récente à la plus ancienne. @return HasMany<WeighIn, $this> */
     public function weighIns(): HasMany
     {

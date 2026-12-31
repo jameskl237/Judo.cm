@@ -155,7 +155,7 @@ class EntryFeeTest extends TestCase
     public function test_each_type_of_event(): void
     {
         // [athlète admis, statut du coach quand il y a des frais]
-        foreach ([[EventType::Competition, true, 'pending'], [EventType::DanExam, true, 'unpaid'], [EventType::Seminar, true, 'unpaid'], [EventType::Meeting, false, 'unpaid']] as [$type, $athletes, $coach]) {
+        foreach ([[EventType::Competition, true, 'pending'], [EventType::DanExam, false, 'unpaid'], [EventType::Seminar, true, 'unpaid'], [EventType::Meeting, false, 'unpaid']] as [$type, $athletes, $coach]) {
             $event = $this->event($type);
             $this->enter($event, 'coach');
             $this->assertSame($coach, $event->entries()->sole()->status->value, $type->value);
@@ -175,16 +175,6 @@ class EntryFeeTest extends TestCase
         $free = $this->event(EventType::Seminar, null);
         $this->enter($free, 'Ngo');
         $this->assertSame(EntryStatus::Pending, $free->entries()->sole()->status);
-    }
-
-    public function test_the_dan_exam_checks_the_licence_and_the_grade(): void
-    {
-        $event = $this->event(EventType::DanExam);
-        app(EventService::class)->update($this->agent, $event, ['min_grade_id' => Grade::firstWhere('name', '1er dan')->id]);
-        $this->assertInvalid('entries', fn () => $this->enter($event, 'Ngo'));
-        app(EventService::class)->update($this->agent, $event, ['min_grade_id' => null]);
-        Licence::query()->update(['status' => LicenceStatus::Requested]);
-        $this->assertInvalid('entries', fn () => $this->enter($event, 'Ngo'));
     }
 
     public function test_the_amount_is_frozen_and_the_deadline_closes_the_payment(): void
@@ -242,8 +232,8 @@ class EntryFeeTest extends TestCase
     public function test_the_whole_path_on_the_web(): void
     {
         Fee::where('type', 'competition_entry')->update(['amount' => 5000, 'active' => true]);
-        Livewire::actingAs($this->agent)->test(EventForm::class)->assertSet('entry_fee', '5000')->set('type', 'dan_exam')->assertSet('entry_fee', '')
-            ->set([...$this->input(EventType::DanExam), 'entry_fee' => '50'])->call('submit')->assertHasErrors('entry_fee')
+        Livewire::actingAs($this->agent)->test(EventForm::class)->assertSet('entry_fee', '5000')->set('type', 'seminar')->assertSet('entry_fee', '')
+            ->set([...$this->input(EventType::Seminar), 'entry_fee' => '50'])->call('submit')->assertHasErrors('entry_fee')
             ->set('entry_fee', '15000')->call('submit')->assertHasNoErrors();
         $event = app(EventService::class)->publish($this->agent, Event::sole());
 
@@ -255,7 +245,7 @@ class EntryFeeTest extends TestCase
             ->set('phone', '670000000')->call('pay')->assertHasNoErrors()->assertSee('En attente de la réponse')
             ->call('simulate', true)->assertHasNoErrors()->assertDontSee('engagements à payer')->assertSee('30 000 FCFA')->assertSee('Reçu 2027-');
         $this->assertSame(['Abena' => 'pending', 'Ngo' => 'pending'], $this->statuses());
-        $this->get('/paiements?q=Abena&paiement='.Payment::sole()->id)->assertOk()->assertSee('Engagement · Passage de DAN');
+        $this->get('/paiements?q=Abena&paiement='.Payment::sole()->id)->assertOk()->assertSee('Engagement · '.EventType::Seminar->label());
         $this->get(Payment::sole()->receipt_url)->assertOk()->assertSee('30 000 FCFA');
 
         $stranger = User::factory()->role(Role::ClubManager, Club::factory()->create()->id)->create();

@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Fichier envoyé par petits morceaux : la vidéo d'un combat (VideoUploadService) ou un contenu technique (ContentFileService).
+ * Fichier envoyé par petits morceaux : la vidéo d'un combat (VideoUploadService), un contenu technique (ContentFileService)
+ * ou une pièce d'un dossier de DAN (CandidateFileService).
  * Aucun champ en affectation de masse.
  */
 class VideoUpload extends Model
@@ -37,6 +38,18 @@ class VideoUpload extends Model
     public function content(): BelongsTo
     {
         return $this->belongsTo(LearningContent::class, 'learning_content_id');
+    }
+
+    /** @return BelongsTo<Candidate, $this> */
+    public function candidate(): BelongsTo
+    {
+        return $this->belongsTo(Candidate::class);
+    }
+
+    /** @return BelongsTo<ExamItem, $this> */
+    public function examItem(): BelongsTo
+    {
+        return $this->belongsTo(ExamItem::class);
     }
 
     /** Fichier privé, sans extension : rien ne l'ouvre avant sa vérification. */

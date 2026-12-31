@@ -125,6 +125,19 @@ class AccessService
         return $this->canWriteContents($actor) && ($actor->hasRole(Role::TechnicalStaff) || $actor->hasRole(Role::Administrator));
     }
 
+    /** ACA-04 à ACA-07 : le staff technique et l'administrateur règlent les passages de DAN. */
+    public function canManageExams(User $actor): bool
+    {
+        return $this->canReviewContents($actor);
+    }
+
+    /** ACA-05 : le club de l'athlète, la fédération, ou l'athlète lui-même. */
+    public function canApplyToExam(User $actor, string $clubId, ?string $athleteUserId): bool
+    {
+        return $this->canManageEntries($actor, $clubId)
+            || ($athleteUserId === $actor->id && $this->allows($actor, Module::Academy, AccessLevel::Contribute, ScopeType::Own, $athleteUserId));
+    }
+
     /** CMP-01 à CMP-04 : la fédération tire et publie ; le staff désigné ne gère que les combats. */
     public function canManageDraws(User $actor): bool
     {

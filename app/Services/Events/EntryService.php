@@ -69,9 +69,11 @@ class EntryService
 
             foreach ($data['entries'] as $row) {
                 $function = LicenceFunction::from($row['function']);
-                $problem = $function === LicenceFunction::Athlete
-                    ? $this->prepareAthlete($actor, $event, $row, $entries)
-                    : $this->prepareStaff($actor, $event, $function, $row['user_id'], $entries);
+                $problem = match (true) {
+                    $function !== LicenceFunction::Athlete => $this->prepareStaff($actor, $event, $function, $row['user_id'], $entries),
+                    $event->type === EventType::DanExam => __('Un candidat s\'inscrit avec son dossier, depuis la page « Passages de DAN ».'),
+                    default => $this->prepareAthlete($actor, $event, $row, $entries),
+                };
 
                 if ($problem) {
                     $problems[] = $problem;
@@ -86,29 +88,77 @@ class EntryService
                 throw ValidationException::withMessages(['entries' => $problems]);
             }
 
-            foreach ($entries as $entry) {
-                // Des frais déjà payés restent acquis si la personne avait été retirée.
-                $fee = $entry->paid_at ? $entry->fee_amount : ($event->type->charges($entry->function) ? $event->entry_fee : null);
-                $entry->forceFill([
-                    'status' => $fee === null || $entry->paid_at ? EntryStatus::Pending : EntryStatus::Unpaid, 'fee_amount' => $fee, 'video_consented_at' => now(), 'withdrawal_reason' => null, 'decided_at' => null,
-                ])->save();
-                $this->audit->record('engagement.demande', $actor, $entry);
-            }
-
-            // Un engagement à payer n'arrive à la fédération qu'après le paiement.
-            if ($count = $entries->where('status', EntryStatus::Pending)->count()) {
-                $this->notifications->toFederation($this->alert($event, $count > 1 ? Phrase::of(':count engagements à valider', ['count' => $count]) : Phrase::of('Engagement à valider'), $event->title));
-            }
-
-            return $entries;
+            return $this->register($actor, $event, $entries);
         });
+    }
+
+    /** Appelé par CandidateService, qui contrôle le DAN visé et le dossier (ACA-05). */
+    public function enterCandidate(User $actor, Event $event, Athlete $athlete): Entry
+    {
+        $this->authorize($this->access->canApplyToExam($actor, $athlete->club_id, $athlete->user_id));
+
+        return DB::transaction(function () use ($actor, $event, $athlete) {
+            $event = Event::with('minGrade')->lockForUpdate()->findOrFail($event->id);
+            $this->assertOpen($event);
+            $entry = $this->entryFor($event, ['athlete_id' => $athlete->id], new Collection);
+            $problem = match (true) {
+                $entry === null => __('déjà inscrit'),
+                ! $athlete->club->active => __('son club est désactivé'),
+                default => $this->candidateProblem($event, $athlete),
+            };
+
+            if ($problem) {
+                throw ValidationException::withMessages(['athlete_id' => "{$athlete->full_name} : $problem"]);
+            }
+
+            $entry->forceFill(['club_id' => $athlete->club_id, 'function' => LicenceFunction::Athlete])->setRelation('athlete', $athlete);
+
+            return $this->register($actor, $event, new Collection([$entry]))->first();
+        });
+    }
+
+    /** Licence et grade minimum de l'événement. */
+    public function candidateProblem(Event $event, Athlete $athlete): ?string
+    {
+        return $this->athleteProblem($event, $athlete, $this->validLicences($event)->where('athlete_id', $athlete->id)->exists(), true);
+    }
+
+    /** @param Collection<int, Entry> $entries @return Collection<int, Entry> */
+    private function register(User $actor, Event $event, Collection $entries): Collection
+    {
+        foreach ($entries as $entry) {
+            // Des frais déjà payés restent acquis si la personne avait été retirée.
+            $fee = $entry->paid_at ? $entry->fee_amount : ($event->type->charges($entry->function) ? $event->entry_fee : null);
+            $entry->forceFill([
+                'status' => $fee === null || $entry->paid_at ? EntryStatus::Pending : EntryStatus::Unpaid, 'fee_amount' => $fee, 'video_consented_at' => now(), 'withdrawal_reason' => null, 'decided_at' => null,
+            ])->save();
+            $this->audit->record('engagement.demande', $actor, $entry);
+        }
+
+        // Un engagement à payer n'arrive à la fédération qu'après le paiement.
+        if ($count = $entries->where('status', EntryStatus::Pending)->count()) {
+            $this->notifications->toFederation($this->alert($event, $count > 1 ? Phrase::of(':count engagements à valider', ['count' => $count]) : Phrase::of('Engagement à valider'), $event->title));
+        }
+
+        return $entries;
     }
 
     /** Le club retire son engagement jusqu'à la date limite, puis c'est bloqué (EVT-05). */
     public function withdraw(User $actor, Entry $entry): void
     {
         $this->authorize($this->access->canManageEntries($actor, $entry->club_id));
+        $this->remove($actor, $entry);
+    }
 
+    /** L'athlète peut aussi retirer sa propre candidature. */
+    public function withdrawCandidate(User $actor, Entry $entry): void
+    {
+        $this->authorize($entry->athlete !== null && $this->access->canApplyToExam($actor, $entry->club_id, $entry->athlete->user_id));
+        $this->remove($actor, $entry);
+    }
+
+    private function remove(User $actor, Entry $entry): void
+    {
         DB::transaction(function () use ($actor, $entry) {
             $this->assertOpen(Event::lockForUpdate()->findOrFail($entry->event_id));
             $entry = $this->lock($entry, EntryStatus::Unpaid, EntryStatus::Pending, EntryStatus::Validated);
@@ -131,14 +181,14 @@ class EntryService
         return DB::transaction(function () use ($actor, $event, $ids) {
             $event = Event::lockForUpdate()->findOrFail($event->id);
             $this->assertRunning($event);
-            $entries = $event->entries()->with(['athlete.grade', 'user', 'category'])->whereKey($ids)
+            $entries = $event->entries()->with(['athlete.grade', 'user', 'category', 'candidate.examGrade.items', 'candidate.documents'])->whereKey($ids)
                 ->where('status', EntryStatus::Pending)->lockForUpdate()->get();
 
             if ($entries->isEmpty()) {
                 throw ValidationException::withMessages(['entries' => __('Choisissez au moins un engagement à valider.')]);
             }
 
-            $problems = $entries->map(fn (Entry $entry): ?string => ($problem = $this->problem($event, $entry)) ? "{$entry->person_name} : $problem" : null)->filter()->values()->all();
+            $problems = $entries->map(fn (Entry $entry): ?string => ($problem = $this->problem($event, $entry) ?? $this->dossierProblem($entry)) ? "{$entry->person_name} : $problem" : null)->filter()->values()->all();
 
             if ($problems) {
                 throw ValidationException::withMessages(['entries' => $problems]);
@@ -330,6 +380,14 @@ class EntryService
         return $entry->athlete
             ? $this->athleteProblem($event, $entry->athlete, $licensed, $event->type !== EventType::Competition || $entry->category?->accepts($entry->athlete, $event))
             : ($licensed ? null : __('pas de licence valide le jour de l\'événement'));
+    }
+
+    /** Un candidat n'est validé qu'avec toutes ses pièces (ACA-05). */
+    private function dossierProblem(Entry $entry): ?string
+    {
+        $missing = $entry->candidate?->missing();
+
+        return $missing?->isNotEmpty() ? __('dossier incomplet, il manque : :documents', ['documents' => $missing->pluck('name')->implode(', ')]) : null;
     }
 
     private function athleteProblem(Event $event, Athlete $athlete, bool $licensed, bool $categoryFits): ?string

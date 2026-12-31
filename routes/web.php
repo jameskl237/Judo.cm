@@ -2,6 +2,7 @@
 
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\AccreditationController;
+use App\Http\Controllers\CandidateDocumentController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DrawPrintController;
 use App\Http\Controllers\LanguageController;
@@ -170,6 +171,19 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/academie/gestion/{content}/fichier', 'store')->name('academy.uploads.store');
             Route::post('/academie/envois/{upload}', 'append')->name('academy.uploads.append');
         });
+    });
+
+    // Passages de DAN (ACA-04, ACA-05) : le staff règle, le club ou l'athlète dépose son dossier.
+    Route::middleware('can:view-exams')->prefix('/passages-de-dan')->group(function () {
+        Route::get('/', Academy\Exams::class)->name('dan');
+        Route::get('/dossiers/{candidate}', Academy\CandidateShow::class)->name('dan.candidate');
+        Route::middleware('throttle:1200,1')->controller(CandidateDocumentController::class)->group(function () {
+            Route::get('/pieces/{document}', 'show')->name('dan.document');
+            Route::post('/dossiers/{candidate}/pieces/{item}', 'store')->name('dan.uploads.store');
+            Route::post('/envois/{upload}', 'append')->name('dan.uploads.append');
+        });
+        Route::get('/{event}', Academy\ExamShow::class)->name('dan.show');
+        Route::get('/{event}/inscrire', Academy\CandidateForm::class)->name('dan.apply');
     });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');

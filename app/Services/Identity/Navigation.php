@@ -19,6 +19,7 @@ class Navigation
             ['athletes', 'Athlètes', 'users', ['athletes', 'athletes.create', 'athletes.edit'], 'manage-athletes', 'Les fiches des judokas'],
             ['athletes.transfers', 'Transferts', 'swap', 'athletes.transfer*', 'manage-athletes', 'Passer un athlète d\'un club à un autre'],
             ['events', 'Événements', 'calendar', ['events', 'events.*'], 'manage-entries', 'Compétitions, engagements et résultats'],
+            ['dan', 'Passages de DAN', 'medal', ['dan', 'dan.*'], 'view-exams', 'Conditions, inscriptions et dossiers des candidats'],
             ['academy.manage', 'Contenus', 'book', ['academy.manage', 'academy.create', 'academy.edit'], 'write-contents', 'Écrire, valider et publier les contenus'],
             ['academy', 'Académie', 'video', ['academy', 'academy.show'], null, 'Les vidéos et documents des experts'],
             ['payments', 'Paiements', 'cash', 'payments', 'manage-licences', 'Les reçus et les paiements en attente'],
@@ -37,7 +38,7 @@ class Navigation
     /** L'écran d'où l'on vient, quand ce n'est pas une entrée du menu. */
     private const PARENTS = [
         'athletes.*' => 'athletes', 'licences.create' => 'licences', 'clubs.*' => 'clubs', 'accounts.*' => 'accounts',
-        'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
+        'dan.*' => 'dan', 'academy.create' => 'academy.manage', 'academy.edit' => 'academy.manage', 'events.create' => 'events', 'events.show' => 'events', 'events.*' => 'events.show',
     ];
 
     /** @return array<string, list<array{route: string, label: string, icon: string, pattern: string|list<string>, hint: string}>> */

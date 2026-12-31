@@ -5,6 +5,7 @@
     @else
         <form wire:submit="submit" class="space-y-6">
             <x-form-errors name="entries" />
+            @if ($event->type === App\Enums\EventType::DanExam) <p class="card">{{ __('Les candidats s’inscrivent avec leur dossier.') }} <a href="{{ route('dan.show', $event) }}" class="link">{{ __('Ouvrir le passage de DAN') }}</a></p> @endif
             @if ($clubs->count() !== 1)
                 <div class="card"><x-select name="club_id" :label="__('Club')" wire:model.live="club_id"><option value="">{{ __('Choisir…') }}</option>
                     @foreach ($clubs as $club) <option value="{{ $club->id }}">{{ $club->name }}</option> @endforeach
