@@ -227,3 +227,76 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
 @keyframes win-shine { from { background-position: -160% 0; } to { background-position: 260% 0; } }
 @keyframes hall-call { 50% { filter: brightness(1.35); } }
 @media (prefers-reduced-motion: reduce) { .win, .win *, .win::before, .win::after, .won-tag, .desk .validate:enabled { animation: none !important; } .win-winner::after { display: none; } }
+
+/* ---------- Tirage animé (CMP-05) : le tableau autour du nom qui sort ---------- */
+.reveal { --row: min(2.2rem, 1.6vw, calc((100dvh - 11rem) / var(--rows) / 4.1)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100dvh; overflow: hidden; }
+.reveal-head { display: flex; align-items: center; justify-content: space-between; gap: 2vw; padding: 1.4vh 2vw; }
+.reveal-head h1 { font-size: clamp(1.4rem, 2.4vw, 3.4rem); font-weight: 800; line-height: 1.1; }
+.reveal-head p { font-size: clamp(.9rem, 1.1vw, 1.5rem); opacity: .8; }
+.reveal-head .reveal-count { flex: none; font-size: clamp(1.2rem, 2vw, 2.8rem); font-variant-numeric: tabular-nums; opacity: 1; }
+.reveal-count b { color: var(--color-hall-gold); }
+.reveal-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 32vw); gap: 2vw; min-height: 0; padding: 0 2vw; }
+.reveal-tree .reveal-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 27vw) minmax(0, 1fr); gap: 0; overflow-y: auto; scrollbar-width: none; }
+.reveal-half { display: flex; min-width: 0; min-height: 0; }
+.reveal-tree .reveal-half { min-height: min-content; }
+.reveal-half.is-right { grid-area: 1 / 3; flex-direction: row-reverse; }
+.reveal-boxes { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.reveal:not(.reveal-tree) .reveal-boxes { --row: min(1.5rem, 1.3vw); display: grid; align-content: center; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.4vw; overflow-y: auto; }
+.reveal-box { position: relative; display: flex; flex: 1; flex-direction: column; justify-content: center; min-width: 0; padding: calc(var(--row) * .22) 0; font-size: max(.7rem, var(--row)); }
+.reveal-title { padding: .1em .3em .3em; font-weight: 800; color: var(--color-hall-gold); }
+.reveal-tree .reveal-title { display: none; }
+.reveal-slot { position: relative; display: flex; align-items: center; gap: .6em; height: 1.75em; min-width: 0; overflow: hidden; padding-right: .5em; border: 1px solid color-mix(in srgb, var(--color-hall) 22%, transparent); background: color-mix(in srgb, var(--color-hall) 6%, transparent); }
+.reveal-slot + .reveal-slot { border-top: 0; }
+.reveal:not(.reveal-tree) .reveal-slot { height: 2.5em; }
+.reveal-slot i { flex: none; align-self: stretch; width: .45em; background: #fff; }
+.reveal-slot i.blue { background: #1d4ed8; }
+html[data-mode=light] .reveal-slot i:not(.blue) { box-shadow: inset -1px 0 #b9c0bb; }
+.reveal:not(.reveal-tree) .reveal-slot i { background: var(--color-hall-gold); }
+.reveal-slot.is-bye { padding-left: 1.05em; font-style: italic; opacity: .55; }
+.reveal-who { display: flex; flex: 1; align-items: baseline; gap: .6em; min-width: 0; white-space: nowrap; }
+.reveal-who b { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.reveal-who small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .75em; opacity: .75; }
+.reveal-slot em { flex: none; border-radius: .25em; background: #ce1126; color: #fff; padding: .1em .4em; font-size: .7em; font-style: normal; font-weight: 800; }
+.reveal-slot > :is(.reveal-who, em) { visibility: hidden; }
+.reveal-slot.is-in > :is(.reveal-who, em) { visibility: visible; }
+.reveal-slot.is-new { z-index: 1; animation: reveal-in .9s ease-out both; }
+.reveal-links { display: flex; flex: none; flex-direction: column; width: clamp(.6rem, 1.4vw, 2rem); }
+.reveal-links i { position: relative; flex: 1; }
+.reveal-links i::before { position: absolute; inset: 25% 0; border: 2px solid color-mix(in srgb, var(--color-hall) 35%, transparent); border-left: 0; content: ''; }
+.is-right .reveal-links i::before { border-right: 0; border-left: 2px solid color-mix(in srgb, var(--color-hall) 35%, transparent); }
+
+.reveal-drum { display: grid; align-self: center; place-items: center; min-width: 0; text-align: center; }
+.reveal-tree .reveal-drum { position: sticky; top: 0; grid-area: 1 / 2; max-height: 100%; padding: 0 1.4vw; }
+.reveal-drum > div { width: 100%; border: 3px solid color-mix(in srgb, var(--color-hall) 25%, transparent); border-radius: 1.4rem; background: color-mix(in srgb, var(--color-hall) 8%, var(--color-stage)); padding: clamp(1rem, 2.2vw, 3rem) clamp(.8rem, 1.2vw, 2rem); }
+.reveal-label { font-size: clamp(.8rem, 1.1vw, 1.5rem); font-weight: 700; opacity: .8; }
+.reveal-name { text-wrap: balance; display: grid; min-height: 2.3em; margin: .25em 0; place-content: center; font-size: clamp(1.5rem, 2.5vw, 3.6rem); font-weight: 800; line-height: 1.12; overflow-wrap: anywhere; }
+.reveal-club { min-height: 1.4em; font-size: clamp(.9rem, 1.2vw, 1.7rem); opacity: .85; }
+.reveal-place { display: inline-block; margin-top: .7em; border-radius: .5em; background: #fcd116; color: #14251e; padding: .35em .9em; font-size: clamp(.95rem, 1.35vw, 2rem); font-weight: 800; }
+.is-spinning .reveal-name { opacity: .6; }
+.is-landed > div { border-color: #fcd116; }
+.is-landed .reveal-name { animation: reveal-pop .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+
+.reveal-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; padding: 1.2vh 2vw; transition: opacity .4s; }
+.reveal-tools.is-quiet:not(:focus-within) { opacity: 0; }
+.reveal-tools button { min-height: 2.75rem; border: 1px solid color-mix(in srgb, var(--color-hall) 40%, transparent); border-radius: .75rem; padding: 0 1.1rem; font-size: .95rem; font-weight: 700; }
+.reveal-tools button:hover { background: color-mix(in srgb, var(--color-hall) 14%, transparent); }
+.reveal-tools button:focus-visible { outline: 3px solid var(--color-hall-gold); outline-offset: 2px; }
+.reveal-tools .is-main { border-color: #fcd116; background: #fcd116; color: #14251e; }
+.reveal-tools .is-main:hover { background: #ffe15c; }
+
+@keyframes reveal-in { 0% { background: #fcd116; color: #14251e; transform: scale(1.12); } 45% { background: #fcd116; color: #14251e; transform: scale(1); } }
+@keyframes reveal-pop { from { transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .reveal * { animation: none !important; transition: none !important; } }
+
+/* Téléphone : le nom qui sort reste en haut, le tableau défile dessous. */
+@media (width < 48rem) {
+    .reveal, .reveal-tree { --row: .95rem; }
+    .reveal .reveal-stage { display: flex; flex-direction: column; gap: .5rem; overflow-y: auto; }
+    .reveal .reveal-drum { position: sticky; top: 0; z-index: 2; order: -1; align-self: stretch; padding: 0; background: var(--color-stage); }
+    .reveal .reveal-half { flex: none; }
+    .reveal-links { display: none; }
+    .reveal:not(.reveal-tree) .reveal-boxes { --row: 1rem; }
+    .reveal-tree .reveal-slot { height: 2.1em; }
+    .reveal .reveal-slot { scroll-margin-top: 13rem; }
+    .reveal-tools button { min-height: 2.5rem; padding: 0 .8rem; font-size: .85rem; }
+}

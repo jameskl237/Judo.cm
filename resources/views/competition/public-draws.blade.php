@@ -17,6 +17,7 @@
             <x-draw-bracket :$draw />
             <div class="mt-6 flex flex-wrap items-start gap-3">
                 <a href="{{ route('calendar.draws.print', ['event' => $event, 'categories' => [$draw->event_category_id]]) }}" target="_blank" class="btn btn-light"><x-icon name="download" />{{ __('Imprimer cette catégorie') }}</a>
+                <a href="{{ route('screens.draw', ['event' => $event, 'categorie' => $draw->event_category_id]) }}" class="btn btn-light"><x-icon name="expand" />{{ __('Tirage animé') }}</a>
                 @if ($published->count() > 1)
                     <details wire:ignore.self class="min-w-64 rounded-xl border border-line px-4 py-2.5"><summary class="cursor-pointer font-semibold">{{ __('Imprimer plusieurs catégories') }}</summary>
                         <form method="GET" action="{{ route('calendar.draws.print', $event) }}" target="_blank" class="mt-3 grid gap-2.5">

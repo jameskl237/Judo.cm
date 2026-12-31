@@ -8,6 +8,7 @@ use App\Enums\EntryStatus;
 use App\Enums\EventStatus;
 use App\Enums\Role;
 use App\Livewire\Competition\Draws;
+use App\Livewire\Competition\DrawScreen;
 use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\Club;
@@ -19,6 +20,7 @@ use App\Models\Region;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
+use App\Services\Competition\DrawReveal;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ProgressService;
 use App\Services\Competition\ResultsService;
@@ -423,5 +425,54 @@ class DrawTest extends TestCase
         $this->postJson("/api/v1/draws/$id/publish")->assertOk()->assertJsonPath('data.status', 'published');
         $this->postJson("/api/v1/draws/$id/withdraw")->assertUnprocessable();
         $this->postJson("/api/v1/draws/$id/withdraw", ['reason' => 'Erreur'])->assertNoContent();
+    }
+
+    public function test_the_animated_draw_replays_the_published_places(): void
+    {
+        $entries = $this->athletes(6);
+        $this->athletes(4, 81);
+        $draw = $this->draw(73, ['seeds' => [$entries[2]->id, $entries[0]->id]]);
+        $pool = $this->draw(81);
+        $url = "/ecrans/{$this->event->id}/tirage";
+        // Un brouillon ne se montre jamais au public.
+        $this->get("$url?categorie={$this->category()}")->assertOk()->assertDontSee('Judoka1');
+
+        $this->draws->publish($this->agent, $draw);
+        $this->draws->publish($this->agent, $pool);
+        $reveal = app(DrawReveal::class)->of($draw->fresh());
+        $this->assertTrue($reveal['tree']);
+        $this->assertSame([$entries[2]->id, $entries[0]->id], array_column(array_slice($reveal['order'], 0, 2), 'id'));
+        $this->assertEqualsCanonicalizing($entries->pluck('id')->all(), array_column($reveal['order'], 'id'));
+        // Six athlètes, huit places : les deux têtes de série sont exemptes.
+        $this->assertSame(['Exempt', 'Exempt'], array_column(array_slice($reveal['order'], 0, 2), 'place'));
+        $slots = collect($reveal['boxes'])->map(fn (array $box): array => array_map(fn (array $slot): ?string => $slot['entry']?->id, $box['slots']))->all();
+        $this->assertSame($draw->contests()->where('round', 8)->orderBy('position')->get()->map(fn (Contest $contest): array => [$contest->white_entry_id, $contest->blue_entry_id])->all(), $slots);
+        $reveal = app(DrawReveal::class)->of($pool->fresh());
+        $this->assertSame([false, 1, 4], [$reveal['tree'], count($reveal['boxes']), count($reveal['order'])]);
+
+        Livewire::test(DrawScreen::class, ['event' => $this->event])->assertSee('Enchaîner toutes les catégories')
+            ->call('open', $this->category(), true)->assertSee('Lancer le tirage')->assertSee('Catégorie suivante')
+            ->call('next')->assertSet('category', $this->category(81))->assertSet('chain', true)->assertDontSee('Catégorie suivante')
+            ->call('next')->assertSet('category', '')->assertDontSee('Lancer le tirage');
+
+        // Retiré pendant l'affichage : l'écran revient à la liste.
+        $screen = Livewire::test(DrawScreen::class, ['event' => $this->event])->call('open', $this->category());
+        $this->draws->withdraw($this->agent, $draw->fresh(), 'Erreur de pesée');
+        $screen->call('$refresh')->assertDontSee('Lancer le tirage')->assertDontSee('Judoka1');
+    }
+
+    public function test_the_animated_draw_covers_pools_with_a_bracket_and_a_single_athlete(): void
+    {
+        $this->draws->configure($this->agent, $this->event, [...DrawService::DEFAULTS, 'groups_max' => 12]);
+        $this->athletes(8);
+        $this->athletes(1, 81);
+        $reveal = app(DrawReveal::class)->of($this->draw());
+        $this->assertSame([false, ['Poule A', 'Poule B']], [$reveal['tree'], array_column($reveal['boxes'], 'title')]);
+        // Une place par poule, à tour de rôle.
+        $this->assertSame(['Poule A', 'Poule B', 'Poule A', 'Poule B'], array_column(array_slice($reveal['order'], 0, 4), 'place'));
+        $this->assertCount(8, array_unique(array_column($reveal['order'], 'id')));
+
+        $alone = app(DrawReveal::class)->of($this->draw(81));
+        $this->assertSame([false, ['Vainqueur sans combat']], [$alone['tree'], array_column($alone['order'], 'place')]);
     }
 }

@@ -80,6 +80,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/calendrier/{event}/resultats', Competition\Results::class)->name('calendar.results');
     Route::get('/calendrier/{event}/resultats/impression', [ResultsPrintController::class, 'public'])->name('calendar.results.print');
     Route::get('/ecrans/{event}/appel', Competition\CallScreen::class)->name('screens.call');
+    Route::get('/ecrans/{event}/tirage', Competition\DrawScreen::class)->name('screens.draw');
 });
 
 // Tableau d'affichage (CMP-15) : plusieurs télévisions partagent l'adresse de la salle.

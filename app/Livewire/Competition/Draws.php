@@ -3,6 +3,7 @@
 namespace App\Livewire\Competition;
 
 use App\Enums\DrawStatus;
+use App\Enums\EventStatus;
 use App\Enums\EventType;
 use App\Http\Resources\DrawResource;
 use App\Models\Draw;
@@ -149,6 +150,7 @@ class Draws extends Component
             'categories' => $event->categories()->get()->filter(fn ($row) => $counts->has($row->id) || $statuses->has($row->id) || $row->id === $this->category),
             'counts' => $counts,
             'statuses' => $statuses,
+            'showable' => $event->status === EventStatus::Published && $statuses->contains(DrawStatus::Published),
             'missing' => $counts->keys()->diff($statuses->keys())->count(),
             'current' => $category,
             'draw' => $draw,

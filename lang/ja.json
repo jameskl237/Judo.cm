@@ -2391,5 +2391,21 @@
     "Stock de chaque ligne (facultatif)": "各行の在庫（任意）",
     "Stock : :count": "在庫：:count",
     "Il en reste :count": "残り:count点",
-    "Modèles épuisés : :count": "在庫切れのモデル：:count"
+    "Modèles épuisés : :count": "在庫切れのモデル：:count",
+    "Tirage animé · :title": "抽選アニメーション · :title",
+    "Tirage animé": "抽選アニメーション",
+    "Montrer sur grand écran": "大画面に表示",
+    "Tirage au sort": "抽選",
+    "Tête de série": "シード",
+    "Athlète tiré au sort": "抽選された選手",
+    "Tirage terminé": "抽選終了",
+    "Bonne chance à tous !": "皆さんの健闘を祈ります！",
+    "Commandes du tirage": "抽選の操作",
+    "Lancer le tirage": "抽選を開始",
+    "Reprendre": "再開",
+    "Placer tout de suite": "すぐに配置",
+    "Tout afficher": "すべて表示",
+    "Catégorie suivante": "次のカテゴリー",
+    "Choisissez une catégorie. Le tirage publié se rejoue nom par nom. Espace : lancer ou mettre en pause ; flèche droite : placer tout de suite.": "カテゴリーを選んでください。公開済みの抽選が一人ずつ再現されます。スペース：開始または一時停止、右矢印：すぐに配置。",
+    "Enchaîner toutes les catégories": "全カテゴリーを続けて表示"
 }

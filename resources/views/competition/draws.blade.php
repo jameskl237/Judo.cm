@@ -6,6 +6,7 @@
 <div class="space-y-6">
     <x-page-header :title="__('Tirages')" :subtitle="$event->title.' · '.$event->dates">
         <a href="{{ route('events.show', $event) }}" class="btn btn-light">{{ __('Retour à l’événement') }}</a>
+        @if ($showable) <a href="{{ route('screens.draw', $event) }}" target="_blank" class="btn btn-light"><x-icon name="expand" />{{ __('Tirage animé') }}</a> @endif
         @if ($open && $missing) <button type="button" wire:click="generateMissing" wire:loading.attr="disabled" class="btn btn-primary">{{ __('Tirer les catégories restantes (:missing)', ['missing' => $missing]) }}</button> @endif
     </x-page-header>
     <x-status />
@@ -92,6 +93,7 @@
                             <a href="{{ route('events.draws.print', ['event' => $event, 'categories' => [$current->id]]) }}" target="_blank" class="btn btn-light"><x-icon name="download" />{{ __('Imprimer cette catégorie') }}</a>
                             @if ($published)
                                 <a href="{{ route('calendar.draws', ['event' => $event, 'categorie' => $current->id]) }}" class="btn btn-light">{{ __('Page publique') }}</a>
+                                <a href="{{ route('screens.draw', ['event' => $event, 'categorie' => $current->id]) }}" target="_blank" class="btn btn-light"><x-icon name="expand" />{{ __('Montrer sur grand écran') }}</a>
                                 <button type="button" wire:click="$toggle('withdrawing')" class="btn btn-danger">{{ __('Retirer ce tirage') }}</button>
                             @else
                                 <button type="button" wire:click="publish('{{ $draw->id }}')" wire:confirm="{{ __('Publier ce tirage ? Il sera figé et visible de tous.') }}" wire:loading.attr="disabled" class="btn btn-primary" @disabled($outdated)><x-icon name="check" />{{ __('Publier ce tirage') }}</button>

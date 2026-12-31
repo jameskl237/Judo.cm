@@ -2391,5 +2391,21 @@
     "Stock de chaque ligne (facultatif)": "Stock for each line (optional)",
     "Stock : :count": "Stock: :count",
     "Il en reste :count": ":count left",
-    "Modèles épuisés : :count": "Models out of stock: :count"
+    "Modèles épuisés : :count": "Models out of stock: :count",
+    "Tirage animé · :title": "Animated draw · :title",
+    "Tirage animé": "Animated draw",
+    "Montrer sur grand écran": "Show on the big screen",
+    "Tirage au sort": "The draw",
+    "Tête de série": "Seed",
+    "Athlète tiré au sort": "Athlete drawn",
+    "Tirage terminé": "Draw complete",
+    "Bonne chance à tous !": "Good luck to all!",
+    "Commandes du tirage": "Draw controls",
+    "Lancer le tirage": "Start the draw",
+    "Reprendre": "Resume",
+    "Placer tout de suite": "Place now",
+    "Tout afficher": "Show everything",
+    "Catégorie suivante": "Next category",
+    "Choisissez une catégorie. Le tirage publié se rejoue nom par nom. Espace : lancer ou mettre en pause ; flèche droite : placer tout de suite.": "Choose a category. The published draw is replayed name by name. Space: start or pause; right arrow: place now.",
+    "Enchaîner toutes les catégories": "Play all categories in a row"
 }

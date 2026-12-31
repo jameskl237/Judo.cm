@@ -1,5 +1,6 @@
 import './camera';
 import './desk';
+import './draw-show';
 import './live';
 import './player';
 import './scoreboard';
