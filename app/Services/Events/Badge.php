@@ -40,7 +40,7 @@ readonly class Badge
     {
         return new self(
             'd-'.$designation->id, $event, $designation->role === Role::Referee ? BadgeKind::Referee : BadgeKind::Official, $designation->user,
-            $designation->position, __('Fédération'), self::eventProblem($event) ?? self::accountProblem($designation->user),
+            $designation->position ?? ($designation->role === Role::Expert ? $designation->duty()->translated() : null), __('Fédération'), self::eventProblem($event) ?? self::accountProblem($designation->user),
         );
     }
 

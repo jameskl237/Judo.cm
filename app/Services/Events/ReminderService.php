@@ -158,7 +158,7 @@ class ReminderService
 
         // Une personne proposée par son club puis désignée ne reçoit qu'un message.
         $roles = $entries->toBase()->map(fn (Entry $entry): array => [$entry->user_id ?? $entry->athlete?->user_id, Phrase::label($entry->function)])
-            ->concat($event->designations()->get()->toBase()->map(fn (RoleAssignment $designation): array => [$designation->user_id, Phrase::label($designation->role)]))
+            ->concat($event->designations()->get()->toBase()->map(fn (RoleAssignment $designation): array => [$designation->user_id, $designation->duty()]))
             ->whereNotNull(0)->groupBy(0)->map(fn (Collection $rows): array => $rows->pluck(1)->unique(fn (Phrase $role): string => (string) $role)->values()->all());
         $users = User::where('status', AccountStatus::Active)->findMany($roles->keys());
 

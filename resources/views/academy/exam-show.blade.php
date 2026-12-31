@@ -31,6 +31,27 @@
             </div>
         @endif
     </section>
+    @if ($jury)
+        <section class="card" aria-labelledby="jury-title">
+            <h2 id="jury-title" class="text-lg font-extrabold">{{ __('Jury · :count', ['count' => $jury->count()]) }}</h2>
+            <ul class="mt-2 divide-y divide-line">
+                @forelse ($jury as $juror)
+                    <li wire:key="{{ $juror->id }}" class="flex items-center gap-3 py-3"><x-avatar :initials="$juror->user->initials" />
+                        <div class="min-w-0 flex-1"><p class="font-bold">{{ $juror->user->full_name }}</p><p class="text-sm text-muted">{{ $juror->position ?? $juror->duty()->translated() }}</p></div>
+                        @if ($editable) <button type="button" wire:click="removeJuror('{{ $juror->id }}')" wire:confirm="{{ __('Retirer :name du jury ?', ['name' => $juror->user->full_name]) }}" class="btn btn-danger px-3! py-2! text-sm!">{{ __('Retirer') }}</button> @endif</li>
+                @empty <li class="py-4 text-muted">{{ __('Aucun expert dans le jury pour le moment.') }}</li>
+                @endforelse
+            </ul>
+            @if ($editable)
+                <form wire:submit="addJuror" class="mt-2 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                    <x-select name="user_id" :label="__('Expert')"><option value="">{{ $experts->isEmpty() ? __('Aucun compte disponible') : __('Choisir…') }}</option>
+                        @foreach ($experts as $user) <option value="{{ $user->id }}">{{ $user->full_name }}</option> @endforeach</x-select>
+                    <x-field name="position" :label="__('Fonction (facultatif)')" maxlength="100" :placeholder="__('Président du jury')" />
+                    <div class="sm:col-span-2"><button class="btn btn-primary max-sm:w-full" wire:loading.attr="disabled">{{ __('Ajouter au jury') }}</button></div>
+                </form>
+            @endif
+        </section>
+    @endif
     <section class="card" aria-labelledby="candidates-title">
         <h2 id="candidates-title" class="text-lg font-extrabold">{{ __('Dossiers · :count', ['count' => $candidates->count()]) }}</h2>
         <ul class="mt-2 divide-y divide-line">

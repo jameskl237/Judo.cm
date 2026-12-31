@@ -64,7 +64,7 @@ class Event extends Model
         return $this->entries()->where('status', '!=', EntryStatus::Withdrawn);
     }
 
-    /** Staff technique et arbitres retenus (EVT-09). @return HasMany<RoleAssignment, $this> */
+    /** Staff technique et arbitres retenus (EVT-09), experts du jury (ACA-06). @return HasMany<RoleAssignment, $this> */
     public function designations(): HasMany
     {
         return $this->hasMany(RoleAssignment::class, 'scope_id')->where('scope_type', ScopeType::Event)->orderBy('id');

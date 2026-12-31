@@ -2002,5 +2002,17 @@
     "épreuve": "trial",
     "épreuves": "trials",
     "1 pièce manque": "1 document missing",
-    ":count pièces manquent": ":count documents missing"
+    ":count pièces manquent": ":count documents missing",
+    "Membre du jury": "Jury member",
+    "Jury": "Jury",
+    "Jury · :count": "Jury · :count",
+    "Président du jury": "Head of the jury",
+    "Cette personne est candidate à ce passage.": "This person is a candidate in this exam.",
+    "Le jury est choisi par le staff technique.": "The jury is chosen by the technical staff.",
+    "membre du jury de ce passage": "member of the jury for this exam",
+    "Expert ajouté au jury. Il reçoit une alerte.": "Expert added to the jury. They receive an alert.",
+    "Expert retiré du jury.": "Expert removed from the jury.",
+    "Retirer :name du jury ?": "Remove :name from the jury?",
+    "Aucun expert dans le jury pour le moment.": "No expert on the jury yet.",
+    "Ajouter au jury": "Add to the jury"
 }

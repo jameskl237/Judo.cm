@@ -6,6 +6,7 @@ use App\Enums\EntryStatus;
 use App\Enums\EventType;
 use App\Enums\LicenceStatus;
 use App\Enums\Role;
+use App\Enums\ScopeType;
 use App\Livewire\Academy\CandidateForm;
 use App\Livewire\Academy\CandidateShow;
 use App\Livewire\Academy\ExamShow;
@@ -24,6 +25,8 @@ use App\Models\User;
 use App\Services\Academy\CandidateFileService;
 use App\Services\Academy\CandidateService;
 use App\Services\Academy\ExamService;
+use App\Services\Events\Badge;
+use App\Services\Events\DesignationService;
 use App\Services\Events\EntryFeeService;
 use App\Services\Events\EntryService;
 use App\Services\Events\EventService;
@@ -227,6 +230,54 @@ class DanExamTest extends TestCase
         $this->assertTrue($this->apply($event)->is($candidate));
         Storage::disk('local')->assertExists($file);
         $this->assertThrows(fn () => $this->apply($event, $neighbour, $this->member), AuthorizationException::class);
+    }
+
+    public function test_the_staff_builds_the_jury(): void
+    {
+        $event = $this->event();
+        $this->open($event);
+        $service = app(DesignationService::class);
+        $expert = User::factory()->role(Role::Expert)->create(['last_name' => 'Kano']);
+        $president = User::factory()->role(Role::President)->create();
+        $input = ['role' => 'expert', 'user_id' => $expert->id];
+        foreach ([$president, $this->agent, $this->manager, $expert] as $user) {
+            $this->assertThrows(fn () => $service->designate($user, $event, $input), AuthorizationException::class);
+        }
+        // Le staff choisit le jury, pas les arbitres.
+        $this->assertThrows(fn () => $service->designate($this->staff, $event, ['role' => 'referee', 'user_id' => $expert->id]), AuthorizationException::class);
+        $this->assertInvalid('user_id', fn () => $service->designate($this->staff, $event, ['role' => 'expert', 'user_id' => $this->manager->id]));
+
+        $page = Livewire::actingAs($this->staff)->test(ExamShow::class, ['event' => $event->id])->call('addJuror')->assertHasErrors('user_id')
+            ->set('user_id', $expert->id)->set('position', 'Président du jury')->call('addJuror')->assertHasNoErrors()->assertSee('Jury · 1');
+        $this->assertSame(['Vous êtes désigné'], $expert->notifications->pluck('data.title')->all());
+        $this->assertInvalid('user_id', fn () => $service->designate($this->staff, $event, $input));
+        $this->actingAs($expert->fresh())->get('/mes-designations')->assertOk()->assertSee('Passage de DAN 2027')->assertSee('Président du jury');
+        $this->actingAs($president)->get("/evenements/{$event->id}/designations")->assertOk()->assertSee('Kano')->assertDontSee('value="expert"', false);
+        $this->actingAs($this->manager)->get("/passages-de-dan/{$event->id}")->assertOk()->assertDontSee('Kano');
+        // Siéger n'ouvre pas les dossiers des candidats.
+        $candidate = $this->apply($event);
+        $this->actingAs($expert->fresh())->get("/passages-de-dan/dossiers/{$candidate->id}")->assertForbidden();
+
+        Livewire::actingAs($this->staff);
+        $page->call('removeJuror', $event->designations()->sole()->id)->assertHasNoErrors()->assertSee('Jury · 0');
+        $this->assertContains('Désignation retirée', $expert->notifications()->get()->pluck('data.title'));
+    }
+
+    public function test_nobody_sits_on_the_jury_of_their_own_exam(): void
+    {
+        $event = $this->event();
+        $this->open($event);
+        $service = app(DesignationService::class);
+        $this->member->roleAssignments()->create(['role' => Role::Expert, 'scope_type' => ScopeType::Federation]);
+        $input = ['role' => 'expert', 'user_id' => $this->member->id];
+        $juror = $service->designate($this->staff, $event, $input);
+        app()->setLocale('en');
+        $this->assertSame('Jury member', Badge::fromDesignation($juror->load('user'), $event)->detail);
+        app()->setLocale('fr');
+        $this->assertInvalid('athlete_id', fn () => $this->apply($event), 'jury');
+        $service->remove($this->staff, $event, $juror->id);
+        $this->apply($event);
+        $this->assertInvalid('user_id', fn () => $service->designate($this->staff, $event, $input), 'candidate');
     }
 
     public function test_the_documents_are_checked_and_private(): void

@@ -2,6 +2,7 @@
 
 namespace App\Services\Academy;
 
+use App\Enums\Role;
 use App\Models\Athlete;
 use App\Models\Candidate;
 use App\Models\Entry;
@@ -67,7 +68,7 @@ class CandidateService
 
                 return [
                     'athlete' => $athlete, 'exam' => $exam, 'candidate' => $candidates->get($athlete->id),
-                    'problem' => $exam === null ? $this->closed($next($athlete->grade)) : ($exam->ageProblem($athlete) ?? $this->entries->candidateProblem($event, $athlete)),
+                    'problem' => $exam === null ? $this->closed($next($athlete->grade)) : ($this->juryProblem($event, $athlete) ?? $exam->ageProblem($athlete) ?? $this->entries->candidateProblem($event, $athlete)),
                 ];
             });
     }
@@ -87,7 +88,7 @@ class CandidateService
             $next = $this->nextGrades()($athlete->grade);
             $exam = $this->exams->grades($event)->firstWhere('grade_id', $next?->id);
 
-            if ($problem = $exam === null ? $this->closed($next) : $exam->ageProblem($athlete)) {
+            if ($problem = $exam === null ? $this->closed($next) : ($this->juryProblem($event, $athlete) ?? $exam->ageProblem($athlete))) {
                 throw ValidationException::withMessages(['athlete_id' => "{$athlete->full_name} : $problem"]);
             }
 
@@ -170,6 +171,13 @@ class CandidateService
         $grades = Grade::where('active', true)->orderBy('position')->get();
 
         return fn (Grade $grade): ?Grade => $grades->first(fn (Grade $other): bool => $other->position > $grade->position);
+    }
+
+    /** On ne se juge pas soi-même (ACA-06). */
+    private function juryProblem(Event $event, Athlete $athlete): ?string
+    {
+        return $athlete->user_id !== null && $event->designations()->where(['role' => Role::Expert, 'user_id' => $athlete->user_id])->exists()
+            ? __('membre du jury de ce passage') : null;
     }
 
     private function closed(?Grade $next): string

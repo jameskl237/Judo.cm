@@ -12,7 +12,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** Désignations d'un événement : lues par la fédération, modifiées par le président (EVT-09). */
+/** Désignations d'un événement : lues par la fédération, modifiées par le président (EVT-09) ; le jury l'est par le staff technique (ACA-06). */
 #[Title('Désignations')]
 class EventStaff extends Component
 {
@@ -55,14 +55,15 @@ class EventStaff extends Component
     {
         $this->authorize('manage-events');
         $event = Event::with('designations.user')->findOrFail($this->eventId);
-        $canDesignate = Auth::user()->can('designate');
+        $roles = $designations->roles($event);
+        $open = array_values(array_filter($roles, fn (Role $role): bool => $designations->canDesignate(Auth::user(), $role)));
         $role = Role::tryFrom($this->role);
 
         return view('events.event-staff', [
             'event' => $event,
-            'roles' => DesignationService::ROLES,
-            'canDesignate' => $canDesignate,
-            'candidates' => $canDesignate && in_array($role, DesignationService::ROLES, true) ? $designations->candidates(Auth::user(), $event, $role) : collect(),
+            'roles' => $roles,
+            'open' => $open,
+            'candidates' => in_array($role, $open, true) ? $designations->candidates(Auth::user(), $event, $role) : collect(),
             // Les arbitres proposés par les clubs (EVT-04).
             'proposed' => $event->entries()->with('club')->where('function', 'referee')->whereIn('status', [EntryStatus::Pending, EntryStatus::Validated])->get()->keyBy('user_id'),
         ]);

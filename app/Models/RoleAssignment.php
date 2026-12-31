@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use App\Enums\ScopeType;
+use App\Notifications\Phrase;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +31,12 @@ class RoleAssignment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Un expert désigné siège au jury du passage (ACA-06). */
+    public function duty(): Phrase
+    {
+        return $this->role === Role::Expert && $this->scope_type === ScopeType::Event ? Phrase::of('Membre du jury') : Phrase::label($this->role);
     }
 
     /** @return array<string, string> */

@@ -2002,5 +2002,17 @@
     "épreuve": "審査科目",
     "épreuves": "審査科目",
     "1 pièce manque": "書類が1点不足",
-    ":count pièces manquent": "書類が:count点不足"
+    ":count pièces manquent": "書類が:count点不足",
+    "Membre du jury": "審査員",
+    "Jury": "審査員団",
+    "Jury · :count": "審査員・:count名",
+    "Président du jury": "審査員長",
+    "Cette personne est candidate à ce passage.": "この人はこの審査の受審者です。",
+    "Le jury est choisi par le staff technique.": "審査員は技術スタッフが選びます。",
+    "membre du jury de ce passage": "この審査の審査員です",
+    "Expert ajouté au jury. Il reçoit une alerte.": "専門家を審査員に加えました。本人に通知が届きます。",
+    "Expert retiré du jury.": "専門家を審査員から外しました。",
+    "Retirer :name du jury ?": ":nameさんを審査員から外しますか？",
+    "Aucun expert dans le jury pour le moment.": "審査員はまだいません。",
+    "Ajouter au jury": "審査員に加える"
 }

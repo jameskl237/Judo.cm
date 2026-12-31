@@ -24,20 +24,18 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Staff technique et arbitres retenus pour un événement (EVT-09), désignés par le président. */
+/** Staff technique et arbitres retenus pour un événement (EVT-09), désignés par le président ; jury d'un passage de DAN (ACA-06), choisi par le staff technique. */
 class DesignationService
 {
-    public const ROLES = [Role::TechnicalStaff, Role::Referee];
-
     public function __construct(private AccessService $access, private AuditLogger $audit) {}
 
     /** @param array<string, mixed> $input user_id, role et position (« Responsable de la pesée ») */
     public function designate(User $actor, Event $event, array $input): RoleAssignment
     {
-        $this->authorize($actor);
+        $this->authorize($actor, Role::tryFrom((string) ($input['role'] ?? '')));
         $input['position'] = Str::squish((string) ($input['position'] ?? '')) ?: null;
         $data = Validator::make($input, [
-            'role' => ['required', Rule::in(array_column(self::ROLES, 'value'))],
+            'role' => ['required', Rule::in(array_column($this->roles($event), 'value'))],
             'user_id' => ['required', 'string'],
             'position' => ['nullable', 'string', 'max:100'],
         ], ['user_id.required' => __('Choisissez une personne.')])->validate();
@@ -50,6 +48,10 @@ class DesignationService
 
             if ($event->designations()->where(['user_id' => $user->id, 'role' => $role])->exists()) {
                 throw ValidationException::withMessages(['user_id' => __('Cette personne est déjà désignée.')]);
+            }
+
+            if ($role === Role::Expert && $event->activeEntries()->whereRelation('athlete', 'user_id', $user->id)->exists()) {
+                throw ValidationException::withMessages(['user_id' => __('Cette personne est candidate à ce passage.')]);
             }
 
             $designation = $user->roleAssignments()->create([
@@ -67,12 +69,12 @@ class DesignationService
 
     public function remove(User $actor, Event $event, string $designationId): void
     {
-        $this->authorize($actor);
+        /** @var RoleAssignment $designation */
+        $designation = $event->designations()->with('user')->findOrFail($designationId);
+        $this->authorize($actor, $designation->role);
 
-        DB::transaction(function () use ($actor, $event, $designationId) {
+        DB::transaction(function () use ($actor, $event, $designation) {
             $event = $this->lock($event);
-            /** @var RoleAssignment $designation */
-            $designation = $event->designations()->with('user')->findOrFail($designationId);
             $designation->delete();
             $this->audit->record('designation.retrait', $actor, $event, ['compte' => $designation->user_id, 'role' => $designation->role->value]);
 
@@ -87,16 +89,16 @@ class DesignationService
     {
         foreach ($designations->loadMissing('user') as $designation) {
             Notification::send($designation->user, new InAppNotification(
-                Phrase::of('Vous êtes désigné'), Phrase::of(':event · :date · :role', ['event' => $event->title, 'date' => [$event->starts_on, $event->ends_on], 'role' => $designation->position ?? Phrase::label($designation->role)]),
+                Phrase::of('Vous êtes désigné'), Phrase::of(':event · :date · :role', ['event' => $event->title, 'date' => [$event->starts_on, $event->ends_on], 'role' => $designation->position ?? $designation->duty()]),
                 'calendar', route('designations', absolute: false),
             ));
         }
     }
 
-    /** Comptes que le président peut encore désigner pour cet événement. @return Collection<int, User> */
+    /** Comptes que cet acteur peut encore désigner pour cet événement. @return Collection<int, User> */
     public function candidates(User $actor, Event $event, Role $role): Collection
     {
-        $this->authorize($actor);
+        $this->authorize($actor, $role);
 
         return $this->people($role)->whereNotIn('id', $event->designations()->where('role', $role)->select('user_id'))
             ->orderBy('last_name')->orderBy('first_name')->get();
@@ -113,6 +115,17 @@ class DesignationService
     public static function hasWeighIn(RoleAssignment $designation): bool
     {
         return $designation->role === Role::TechnicalStaff && $designation->event->type === EventType::Competition;
+    }
+
+    /** @return list<Role> */
+    public function roles(Event $event): array
+    {
+        return [Role::TechnicalStaff, Role::Referee, ...($event->type === EventType::DanExam ? [Role::Expert] : [])];
+    }
+
+    public function canDesignate(User $actor, ?Role $role): bool
+    {
+        return $role === Role::Expert ? $this->access->canManageExams($actor) : $this->access->canDesignate($actor);
     }
 
     /** @return Builder<User> */
@@ -132,8 +145,8 @@ class DesignationService
         return $event;
     }
 
-    private function authorize(User $actor): void
+    private function authorize(User $actor, ?Role $role): void
     {
-        throw_unless($this->access->canDesignate($actor), AuthorizationException::class, __('Les désignations sont réservées au président.'));
+        throw_unless($this->canDesignate($actor, $role), AuthorizationException::class, $role === Role::Expert ? __('Le jury est choisi par le staff technique.') : __('Les désignations sont réservées au président.'));
     }
 }
