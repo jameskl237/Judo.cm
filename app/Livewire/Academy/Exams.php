@@ -8,7 +8,7 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-/** Les prochains passages de DAN, pour le staff, les clubs et les athlètes. */
+/** Les passages de DAN à venir et les derniers terminés, pour le staff, les clubs et les athlètes. */
 #[Title('Passages de DAN')]
 class Exams extends Component
 {
@@ -18,6 +18,7 @@ class Exams extends Component
 
         return view('academy.exams', [
             'exams' => $exams->exams()->upcoming()->get()->map(fn (Event $event): array => ['event' => $event, 'grades' => $exams->grades($event)]),
+            'past' => $exams->exams()->reorder('ends_on', 'desc')->where('ends_on', '<', Event::today())->limit(10)->get(),
         ]);
     }
 }

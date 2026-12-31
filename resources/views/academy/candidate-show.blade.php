@@ -13,6 +13,12 @@
         @if ($entry->status === App\Enums\EntryStatus::Unpaid)
             <p class="mt-5 rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('Frais à payer par le club avant la date limite.') }} @can('manage-entries') <a href="{{ route('events.show', [$event, 'payer' => 'club-'.$entry->club_id]) }}" class="link">{{ __('Payer') }}</a> @endcan</p> @endif
     </section>
+    @if ($candidate->examGrade->published_at && $candidate->outcome())
+        <section class="card" aria-labelledby="results-title">
+            <div class="flex flex-wrap items-center justify-between gap-3"><h2 id="results-title" class="text-lg font-extrabold">{{ __('Résultats') }}</h2><x-exam-outcome :outcome="$candidate->outcome()" /></div>
+            <x-details class="mt-4" :rows="$candidate->examGrade->trials()->mapWithKeys(fn ($trial) => [$trial->name => $candidate->results->firstWhere('exam_item_id', $trial->id)?->result->label()])->all()" />
+        </section>
+    @endif
     <section class="card" aria-labelledby="documents-title">
         <h2 id="documents-title" class="text-lg font-extrabold">{{ __('Pièces du dossier') }}</h2>
         <p class="text-sm text-muted">{{ $candidate->isOpen() ? __('PDF, JPG ou PNG, :size Mo au plus, jusqu’au :date inclus. Seuls le candidat, son club, le staff technique et la fédération les voient.', ['size' => intdiv(App\Services\Academy\CandidateFileService::MAX_BYTES, 1024 * 1024), 'date' => $event->entry_deadline->isoFormat(__('D MMMM YYYY'))]) : __('Ce dossier ne se modifie plus.') }}</p>
@@ -35,6 +41,16 @@
             @endforelse
         </ul>
     </section>
-    @if ($mine && $event->acceptsEntries() && $entry->status !== App\Enums\EntryStatus::Withdrawn)
+    @if ($decides && in_array($entry->status, [App\Enums\EntryStatus::Pending, App\Enums\EntryStatus::Validated], true) && $candidate->results->isEmpty())
+        <section class="card grid gap-4" aria-labelledby="decision-title">
+            <h2 id="decision-title" class="text-lg font-extrabold">{{ __('Décision') }}</h2>
+            @if ($entry->status === App\Enums\EntryStatus::Pending)
+                @if ($missing->isEmpty()) <div><button type="button" wire:click="approve" class="btn btn-primary max-sm:w-full">{{ __('Valider le dossier') }}</button></div>
+                @else <p class="text-sm text-muted">{{ __('Le dossier pourra être validé quand toutes les pièces seront déposées.') }}</p> @endif
+            @endif
+            <form wire:submit="refuse" wire:confirm="{{ __('Refuser ce dossier ? Le club et le candidat reçoivent le motif.') }}" class="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><x-field name="reason" :label="__('Motif du refus')" maxlength="500" required /><button class="btn btn-danger">{{ __('Refuser') }}</button></form>
+        </section>
+    @endif
+    @if ($mine && $event->acceptsEntries() && $candidate->results->isEmpty() && $entry->status !== App\Enums\EntryStatus::Withdrawn)
         <button type="button" wire:click="withdraw" wire:confirm="{{ __('Retirer cette candidature ?') }}" class="btn btn-danger">{{ __('Retirer la candidature') }}</button> @endif
 </div>

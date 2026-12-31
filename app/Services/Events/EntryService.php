@@ -176,7 +176,7 @@ class EntryService
      */
     public function approve(User $actor, Event $event, array $ids): int
     {
-        $this->authorize($this->access->canManageEvents($actor));
+        $this->authorizeDecision($actor, $event, $ids);
 
         return DB::transaction(function () use ($actor, $event, $ids) {
             $event = Event::lockForUpdate()->findOrFail($event->id);
@@ -197,6 +197,7 @@ class EntryService
             foreach ($entries as $entry) {
                 $entry->forceFill(['status' => EntryStatus::Validated, 'decided_at' => now()])->save();
                 $this->audit->record('engagement.validation', $actor, $entry);
+                $this->tellCandidate($entry, Phrase::of('Dossier validé'), $event->title);
             }
 
             foreach ($entries->groupBy('club_id') as $clubId => $group) {
@@ -211,7 +212,7 @@ class EntryService
 
     public function refuse(User $actor, Entry $entry, ?string $reason): void
     {
-        $this->authorize($this->access->canManageEvents($actor));
+        $this->authorizeDecision($actor, $entry->event, [$entry->id]);
         $reason = Str::squish((string) $reason);
         Validator::make(['reason' => $reason], ['reason' => ['required', 'string', 'max:500']])->validate();
 
@@ -223,6 +224,7 @@ class EntryService
             $entry->forceFill(['status' => EntryStatus::Withdrawn, 'withdrawal_reason' => $reason, 'decided_at' => now()])->save();
             $this->audit->record('engagement.refus', $actor, $entry);
             $this->notifications->toClub($entry->club_id, $this->alert($event, Phrase::of('Engagement refusé'), "{$entry->person_name} · {$reason}"));
+            $this->tellCandidate($entry, Phrase::of('Dossier refusé'), "{$event->title} · {$reason}");
         });
     }
 
@@ -385,6 +387,10 @@ class EntryService
     /** Un candidat n'est validé qu'avec toutes ses pièces (ACA-05). */
     private function dossierProblem(Entry $entry): ?string
     {
+        if ($entry->candidate?->examGrade->published_at !== null) {
+            return __('la liste des admis est déjà publiée');
+        }
+
         $missing = $entry->candidate?->missing();
 
         return $missing?->isNotEmpty() ? __('dossier incomplet, il manque : :documents', ['documents' => $missing->pluck('name')->implode(', ')]) : null;
@@ -418,11 +424,15 @@ class EntryService
         return $entry;
     }
 
-    /** Seul un athlète validé peut figurer dans un tirage. */
+    /** Seul un athlète validé peut figurer dans un tirage, ou avoir des résultats à un passage de DAN. */
     private function assertNotDrawn(Entry $entry): void
     {
         if ($entry->status === EntryStatus::Validated) {
             DrawService::assertNotPublished([$entry->event_category_id], 'entries');
+
+            if ($entry->candidate?->results()->exists()) {
+                throw ValidationException::withMessages(['entries' => __('Ce candidat a déjà des résultats : son dossier ne change plus.')]);
+            }
         }
     }
 
@@ -443,6 +453,21 @@ class EntryService
     private function alert(Event $event, string|Phrase $title, string|Phrase $body): InAppNotification
     {
         return new InAppNotification($title, $body, 'calendar', route('events.show', $event, absolute: false));
+    }
+
+    /** La fédération, ou le staff technique pour les seuls candidats d'un passage de DAN (ACA-07). @param list<string> $ids */
+    private function authorizeDecision(User $actor, Event $event, array $ids): void
+    {
+        $this->authorize($this->access->canManageEvents($actor)
+            || ($this->access->canManageExams($actor) && $event->entries()->whereKey($ids)->whereDoesntHave('candidate')->doesntExist()));
+    }
+
+    /** Un candidat a pu s'inscrire seul : il est prévenu en plus de son club. */
+    private function tellCandidate(Entry $entry, Phrase $title, string $body): void
+    {
+        if ($entry->candidate !== null) {
+            $entry->athlete->user?->notify(new InAppNotification($title, $body, 'medal', route('dan.candidate', $entry->candidate, absolute: false)));
+        }
     }
 
     private function authorize(bool $allowed): void

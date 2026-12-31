@@ -14,4 +14,8 @@
             @endforeach
         </ul>
     @endif
+    @if ($past->isNotEmpty())
+        <section class="card" aria-labelledby="past-title"><h2 id="past-title" class="text-lg font-extrabold">{{ __('Passages terminés') }}</h2>
+            <ul class="mt-2 divide-y divide-line">@foreach ($past as $event) <li wire:key="{{ $event->id }}" class="flex flex-wrap justify-between gap-x-4 py-3"><a href="{{ route('dan.show', $event) }}" class="font-semibold hover:underline">{{ $event->title }}</a><span class="text-muted">{{ $event->dates }}</span></li> @endforeach</ul></section>
+    @endif
 </div>

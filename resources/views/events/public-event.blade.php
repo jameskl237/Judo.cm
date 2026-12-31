@@ -20,6 +20,18 @@
         @if ($hasResults) @can('broadcast', $event) <a href="{{ route('events.videos.add', $event) }}" class="btn btn-light mt-5"><x-icon name="plus" />{{ __('Ajouter une vidéo') }}</a> @endcan @endif
         @if ($event->description) <p class="mt-5 whitespace-pre-line">{{ $event->description }}</p> @endif
     </section>
+    @if ($admitted->isNotEmpty())
+        <section class="card">
+            <h2 class="text-xl font-extrabold">{{ __('Admis') }}</h2>
+            @foreach ($admitted as $exam)
+                <h3 class="eyebrow mt-5 mb-1">{{ __($exam->grade->name) }} · {{ $exam->candidates->count() }}</h3>
+                <ul class="divide-y divide-line">
+                    @forelse ($exam->candidates as $candidate) <li class="flex flex-wrap justify-between gap-x-4 py-2.5"><a href="{{ route('judokas.show', $candidate->entry->athlete) }}" class="font-semibold hover:underline">{{ $candidate->entry->person_name }}</a><span class="text-muted">{{ $candidate->entry->club->name }}</span></li>
+                    @empty <li class="py-2.5 text-muted">{{ __('Aucun admis.') }}</li> @endforelse
+                </ul>
+            @endforeach
+        </section>
+    @endif
     @if ($exams->isNotEmpty())
         <section class="card">
             <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-extrabold">{{ __('DAN ouverts') }}</h2>

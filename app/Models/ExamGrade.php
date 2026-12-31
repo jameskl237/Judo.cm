@@ -18,7 +18,7 @@ class ExamGrade extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['min_age' => 'integer', 'min_months' => 'integer'];
+        return ['min_age' => 'integer', 'min_months' => 'integer', 'published_at' => 'immutable_datetime'];
     }
 
     /** @return BelongsTo<Event, $this> */

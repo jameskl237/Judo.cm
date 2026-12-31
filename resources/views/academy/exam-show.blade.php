@@ -2,6 +2,7 @@
     <x-page-header :title="$event->title" :subtitle="$event->dates.' · '.$event->place">
         @if ($event->acceptsEntries() && $grades->isNotEmpty() && (auth()->user()->can('manage-entries') || auth()->user()->can('own-athlete')))
             <a href="{{ route('dan.apply', $event) }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Inscrire un candidat') }}</a> @endif
+        @can('manage-exams') @if ($grades->isNotEmpty()) <a href="{{ route('dan.results', $event) }}" class="btn {{ $event->hasStarted() ? 'btn-primary' : 'btn-light' }}"><x-icon name="medal" />{{ __('Résultats') }}</a> @endif @endcan
     </x-page-header>
     <x-status />
     <x-form-errors name="grade" />
@@ -63,7 +64,7 @@
                         <p class="text-sm text-muted">{{ __($candidate->examGrade->grade->name) }} · {{ $candidate->entry->club->name }}</p></div>
                     @if ($candidate->entry->status !== App\Enums\EntryStatus::Withdrawn)
                         <x-badge :tone="$missing ? 'red' : 'green'">{{ match (true) { $missing > 1 => __(':count pièces manquent', ['count' => $missing]), $missing === 1 => __('1 pièce manque'), default => __('Dossier complet') } }}</x-badge> @endif
-                    <x-entry-status :status="$candidate->entry->status" />
+                    @if ($candidate->examGrade->published_at && $candidate->entry->status === App\Enums\EntryStatus::Validated) <x-exam-outcome :outcome="$candidate->outcome()" /> @else <x-entry-status :status="$candidate->entry->status" /> @endif
                 </li>
             @empty <li class="py-4 text-muted">{{ __('Aucun dossier pour le moment.') }}</li>
             @endforelse

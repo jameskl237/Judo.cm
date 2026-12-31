@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\EntryStatus;
+use App\Enums\ExamOutcome;
+use App\Enums\TrialResult;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +38,26 @@ class Candidate extends Model
     public function documents(): HasMany
     {
         return $this->hasMany(CandidateDocument::class);
+    }
+
+    /** @return HasMany<CandidateResult, $this> */
+    public function results(): HasMany
+    {
+        return $this->hasMany(CandidateResult::class);
+    }
+
+    /** Admis avec toutes les épreuves réussies ; null tant qu'il en manque une. */
+    public function outcome(): ?ExamOutcome
+    {
+        $trials = $this->examGrade->trials()->pluck('id');
+        $results = $this->results->whereIn('exam_item_id', $trials)->pluck('result');
+
+        return match (true) {
+            $trials->isEmpty() || $results->count() < $trials->count() => null,
+            $results->every(fn (TrialResult $result): bool => $result === TrialResult::Passed) => ExamOutcome::Admitted,
+            $results->every(fn (TrialResult $result): bool => $result === TrialResult::Absent) => ExamOutcome::Absent,
+            default => ExamOutcome::Rejected,
+        };
     }
 
     /** Pièces pas encore déposées. @return Collection<int, ExamItem> */

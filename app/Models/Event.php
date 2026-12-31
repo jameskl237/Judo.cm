@@ -82,6 +82,11 @@ class Event extends Model
         return $this->belongsTo(CompetitionLevel::class);
     }
 
+    public function hasStarted(): bool
+    {
+        return $this->starts_on->toDateString() <= self::today();
+    }
+
     public function isOver(): bool
     {
         return $this->ends_on->toDateString() < self::today();

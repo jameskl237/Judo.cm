@@ -4,11 +4,14 @@ namespace Tests\Feature\Academy;
 
 use App\Enums\EntryStatus;
 use App\Enums\EventType;
+use App\Enums\ExamOutcome;
 use App\Enums\LicenceStatus;
 use App\Enums\Role;
 use App\Enums\ScopeType;
+use App\Enums\TrialResult;
 use App\Livewire\Academy\CandidateForm;
 use App\Livewire\Academy\CandidateShow;
+use App\Livewire\Academy\ExamResults;
 use App\Livewire\Academy\ExamShow;
 use App\Models\Athlete;
 use App\Models\Candidate;
@@ -24,6 +27,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Services\Academy\CandidateFileService;
 use App\Services\Academy\CandidateService;
+use App\Services\Academy\ExamResultService;
 use App\Services\Academy\ExamService;
 use App\Services\Events\Badge;
 use App\Services\Events\DesignationService;
@@ -278,6 +282,83 @@ class DanExamTest extends TestCase
         $service->remove($this->staff, $event, $juror->id);
         $this->apply($event);
         $this->assertInvalid('user_id', fn () => $service->designate($this->staff, $event, $input), 'candidate');
+    }
+
+    /** Un candidat au dossier complet, validé par le staff. */
+    private function ready(Event $event, Athlete $athlete): Candidate
+    {
+        $candidate = $this->apply($event, $athlete);
+        foreach ($candidate->examGrade->documents() as $index => $item) {
+            $this->upload($this->manager, $candidate, $index)->assertOk();
+        }
+        app(EntryService::class)->approve($this->staff, $event, [$candidate->entry_id]);
+
+        return $candidate;
+    }
+
+    public function test_the_staff_approves_or_refuses_the_candidates_only(): void
+    {
+        $event = $this->event();
+        $this->open($event);
+        $candidate = $this->apply($event);
+        $page = Livewire::actingAs($this->staff)->test(CandidateShow::class, ['candidate' => $candidate->id])->assertDontSee('Valider le dossier')
+            ->call('approve')->assertHasErrors('entries');
+        $this->upload($this->manager, $candidate, 0);
+        $this->upload($this->manager, $candidate, 1);
+        Livewire::actingAs($this->manager)->test(CandidateShow::class, ['candidate' => $candidate->id])->assertDontSee('Décision')->call('approve')->assertForbidden();
+        $this->actingAs($this->staff);
+        $page->call('$refresh')->assertSee('Valider le dossier')->call('approve')->assertHasNoErrors()->assertSee('Dossier validé.');
+        $this->assertContains('Dossier validé', $this->member->notifications->pluck('data.title'));
+        $page->call('refuse')->assertHasErrors('reason')->set('reason', 'Certificat expiré')->call('refuse')->assertHasNoErrors()->assertSee('Certificat expiré');
+        $this->assertSame(EntryStatus::Withdrawn, $candidate->entry->fresh()->status);
+
+        // Les coachs et arbitres engagés restent à la fédération.
+        $coach = User::factory()->role(Role::Coach, $this->club->id)->create();
+        $entry = (new Entry)->forceFill(['event_id' => $event->id, 'club_id' => $this->club->id, 'user_id' => $coach->id, 'function' => 'coach', 'status' => EntryStatus::Pending, 'video_consented_at' => now()]);
+        $entry->save();
+        $this->assertThrows(fn () => app(EntryService::class)->approve($this->staff, $event, [$entry->id]), AuthorizationException::class);
+    }
+
+    public function test_the_results_give_the_list_of_the_admitted(): void
+    {
+        $event = $this->event();
+        $exam = $this->open($event, input: ['trials' => "Kata\nCombat"]);
+        [$good, $bad, $away] = [$this->ready($event, $this->athlete), $this->ready($event, $this->athlete('Recale')), $this->ready($event, $this->athlete('Parti'))];
+        [$kata, $fight] = $exam->fresh()->trials()->all();
+        $service = app(ExamResultService::class);
+        $this->assertInvalid('results', fn () => $service->mark($this->staff, $good, $kata, TrialResult::Passed), 'jour du passage');
+
+        $this->travelTo('2027-03-14 09:00');
+        foreach ([$this->manager, $this->agent, $this->member] as $user) {
+            $this->assertThrows(fn () => $service->mark($user, $good, $kata, TrialResult::Passed), AuthorizationException::class);
+            $this->actingAs($user)->get("/passages-de-dan/{$event->id}/resultats")->assertForbidden();
+        }
+        $page = Livewire::actingAs($this->staff)->test(ExamResults::class, ['event' => $event->id])->assertSee('Encore 3 candidats')
+            ->call('mark', $good->id, $kata->id, 'passed')->call('mark', $good->id, $fight->id, 'passed')->assertHasNoErrors()->assertSee('Encore 2 candidats')
+            ->call('publish', $exam->id)->assertHasErrors('results');
+        $page->call('mark', $bad->id, $kata->id, 'passed')->call('mark', $bad->id, $fight->id, 'failed')
+            ->call('mark', $away->id, $kata->id, 'absent')->call('mark', $away->id, $fight->id, 'absent');
+        $this->assertSame([ExamOutcome::Admitted, ExamOutcome::Rejected, ExamOutcome::Absent], array_map(fn (Candidate $candidate) => $candidate->fresh()->outcome(), [$good, $bad, $away]));
+        $this->assertInvalid('entries', fn () => app(EntryService::class)->refuse($this->staff, $good->entry, 'Erreur'));
+
+        // Rien ne se voit avant la publication.
+        $this->actingAs($this->manager)->get("/passages-de-dan/dossiers/{$bad->id}")->assertOk()->assertDontSee('Non admis');
+        $this->get("/calendrier/{$event->id}")->assertDontSee('Ngo');
+        $this->actingAs($this->staff);
+        $page->call('publish', $exam->id)->assertHasNoErrors()->assertSee('Admis publiés')->call('mark', $bad->id, $fight->id, 'passed')->assertHasErrors('results');
+        $this->assertContains('Vous êtes admis au 1er dan', $this->member->notifications()->get()->pluck('data.title'));
+        $this->assertContains('Passage de DAN 2027 · admis : 1 sur 3', $this->manager->notifications()->get()->pluck('data.body'));
+        $this->actingAs($this->manager)->get("/passages-de-dan/dossiers/{$bad->id}")->assertOk()->assertSee('Non admis');
+        auth()->logout();
+        $this->get("/calendrier/{$event->id}")->assertOk()->assertSee('Admis')->assertSee('Ngo')->assertDontSee('Recale')->assertDontSee('Parti');
+
+        // Le lendemain, une erreur se corrige encore.
+        $this->travelTo('2027-03-15 09:00');
+        $this->actingAs($this->staff)->get('/passages-de-dan')->assertOk()->assertSee('Passages terminés')->assertSee('Passage de DAN 2027');
+        $page->call('unpublish', $exam->id);
+        $this->get("/calendrier/{$event->id}")->assertDontSee('Ngo');
+        $page->call('mark', $bad->id, $fight->id, 'passed')->call('publish', $exam->id)->assertHasNoErrors();
+        $this->get("/calendrier/{$event->id}")->assertSee('Ngo')->assertSee('Recale');
     }
 
     public function test_the_documents_are_checked_and_private(): void

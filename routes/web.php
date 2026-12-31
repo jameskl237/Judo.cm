@@ -175,7 +175,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
     });
 
-    // Passages de DAN (ACA-04, ACA-05) : le staff règle, le club ou l'athlète dépose son dossier.
+    // Passages de DAN (ACA-04 à ACA-07) : le staff règle, le club ou l'athlète dépose son dossier.
     Route::middleware('can:view-exams')->prefix('/passages-de-dan')->group(function () {
         Route::get('/', Academy\Exams::class)->name('dan');
         Route::get('/dossiers/{candidate}', Academy\CandidateShow::class)->name('dan.candidate');
@@ -186,6 +186,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
         Route::get('/{event}', Academy\ExamShow::class)->name('dan.show');
         Route::get('/{event}/inscrire', Academy\CandidateForm::class)->name('dan.apply');
+        Route::get('/{event}/resultats', Academy\ExamResults::class)->middleware('can:manage-exams')->name('dan.results');
     });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');

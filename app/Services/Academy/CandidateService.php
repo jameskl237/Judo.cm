@@ -42,7 +42,7 @@ class CandidateService
     {
         $clubIds = $this->access->canManageExams($actor) ? null : $this->access->eventClubIds($actor);
 
-        return Candidate::with(['entry.athlete.grade', 'entry.club', 'entry.event', 'examGrade.grade', 'examGrade.items', 'documents'])
+        return Candidate::with(['entry.athlete.grade', 'entry.club', 'entry.event', 'examGrade.grade', 'examGrade.items', 'documents', 'results'])
             ->when($clubIds !== null, fn (Builder $query) => $query->whereHas('entry', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereIn('club_id', $clubIds)->orWhereHas('athlete', fn (Builder $query) => $query->where('user_id', $actor->id)))));
     }
