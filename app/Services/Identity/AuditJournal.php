@@ -63,7 +63,7 @@ class AuditJournal
         'contenu.publication' => 'Contenu publié', 'contenu.renvoi' => 'Contenu renvoyé à son auteur', 'contenu.suppression' => 'Contenu supprimé',
         'passage.conditions' => 'Conditions d\'un DAN enregistrées', 'passage.fermeture' => 'DAN retiré du passage', 'passage.candidature' => 'Candidat inscrit au passage', 'passage.piece' => 'Pièce déposée au dossier',
         'passage.resultat' => 'Résultat d\'une épreuve de DAN', 'passage.publication' => 'Admis à un DAN publiés', 'passage.correction' => 'Liste des admis retirée pour correction',
-        'passage.diplome' => 'Diplôme de DAN délivré', 'passage.diplome_retire' => 'Diplôme de DAN retiré', 'athlete.grade' => 'Grade changé après un passage de DAN',
+        'passage.diplome' => 'Diplôme de DAN délivré', 'passage.diplome_retire' => 'Diplôme de DAN retiré', 'passage.video' => 'Vidéo d\'un passage de DAN ajoutée', 'passage.video_supprimee' => 'Vidéo d\'un passage de DAN supprimée', 'athlete.grade' => 'Grade changé après un passage de DAN',
         'combats.arbitres' => 'Arbitres affectés', 'combats.arbitre' => 'Arbitre d\'un combat modifié',
         'paiement.demande' => 'Paiement demandé', 'paiement.confirmation' => 'Paiement reçu', 'paiement.echec' => 'Paiement échoué',
         'paiement.montant_different' => 'Montant reçu différent', 'annonce.envoi' => 'Annonce envoyée',

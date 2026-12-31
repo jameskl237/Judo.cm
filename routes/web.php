@@ -6,6 +6,7 @@ use App\Http\Controllers\CandidateDocumentController;
 use App\Http\Controllers\DeskController;
 use App\Http\Controllers\DiplomaController;
 use App\Http\Controllers\DrawPrintController;
+use App\Http\Controllers\ExamVideoController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LearningContentController;
 use App\Http\Controllers\LicenceCardController;
@@ -43,8 +44,10 @@ Route::middleware('throttle:60,1')->group(function () {
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/academie', Academy\Contents::class)->name('academy');
     Route::get('/academie/contenus/{content}', Academy\ContentShow::class)->name('academy.show');
+    Route::get('/videos-de-passage/{video}', Academy\ExamVideoShow::class)->name('dan.video');
 });
 Route::get('/academie/contenus/{content}/fichier', [LearningContentController::class, 'show'])->name('academy.file');
+Route::get('/videos-de-passage/{video}/fichier', [ExamVideoController::class, 'show'])->name('dan.video.file');
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
@@ -195,6 +198,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/{event}', Academy\ExamShow::class)->name('dan.show');
         Route::get('/{event}/inscrire', Academy\CandidateForm::class)->name('dan.apply');
         Route::get('/{event}/resultats', Academy\ExamResults::class)->middleware('can:manage-exams')->name('dan.results');
+        // Vidéos du passage (ACA-08).
+        Route::middleware('can:manage-exams')->group(function () {
+            Route::get('/{event}/videos', Academy\ExamVideos::class)->name('dan.videos');
+            Route::middleware('throttle:1200,1')->controller(ExamVideoController::class)->group(function () {
+                Route::post('/{event}/videos/{target}', 'store')->name('dan.videos.store');
+                Route::post('/videos/envois/{upload}', 'append')->name('dan.videos.append');
+            });
+        });
     });
 
     Route::get('/annonces', Federation\Announcements::class)->middleware('can:send-announcements')->name('announcements');

@@ -2,7 +2,8 @@
     <x-page-header :title="$event->title" :subtitle="$event->dates.' · '.$event->place">
         @if ($event->acceptsEntries() && $grades->isNotEmpty() && (auth()->user()->can('manage-entries') || auth()->user()->can('own-athlete')))
             <a href="{{ route('dan.apply', $event) }}" class="btn btn-primary"><x-icon name="plus" />{{ __('Inscrire un candidat') }}</a> @endif
-        @can('manage-exams') @if ($grades->isNotEmpty()) <a href="{{ route('dan.results', $event) }}" class="btn {{ $event->hasStarted() ? 'btn-primary' : 'btn-light' }}"><x-icon name="medal" />{{ __('Résultats') }}</a> @endif @endcan
+        @can('manage-exams') @if ($grades->isNotEmpty()) <a href="{{ route('dan.results', $event) }}" class="btn {{ $event->hasStarted() ? 'btn-primary' : 'btn-light' }}"><x-icon name="medal" />{{ __('Résultats') }}</a> @endif
+            @if ($event->hasStarted()) <a href="{{ route('dan.videos', $event) }}" class="btn btn-light"><x-icon name="video" />{{ __('Vidéos') }}</a> @endif @endcan
     </x-page-header>
     <x-status />
     <x-form-errors name="grade" />

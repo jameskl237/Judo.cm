@@ -6,6 +6,7 @@ use App\Enums\EventType;
 use App\Models\Event;
 use App\Services\Academy\ExamResultService;
 use App\Services\Academy\ExamService;
+use App\Services\Academy\ExamVideoService;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DrawService;
 use App\Services\Competition\ResultsService;
@@ -29,7 +30,7 @@ class PublicEvent extends Component
         $this->eventId = $event->id;
     }
 
-    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams, ContestVideoService $videos, ExamService $exams, ExamResultService $examResults): View
+    public function render(EntryService $entries, DrawService $draws, CallService $calls, ResultsService $results, VideoStreamService $streams, ContestVideoService $videos, ExamService $exams, ExamResultService $examResults, ExamVideoService $examVideos): View
     {
         $event = Event::public()->with(['region', 'categories', 'minGrade'])->findOrFail($this->eventId);
 
@@ -37,6 +38,8 @@ class PublicEvent extends Component
             'event' => $event,
             'exams' => $event->type === EventType::DanExam ? $exams->grades($event) : collect(),
             'admitted' => $event->type === EventType::DanExam ? $examResults->admitted($event) : collect(),
+            // Sans compte : la page est la même pour tous.
+            'examVideos' => $event->type === EventType::DanExam ? $examVideos->visibleTo(null)->where('event_id', $event->id)->get() : collect(),
             'filmed' => $streams->live($event)->isNotEmpty(),
             'hasVideos' => $videos->exist($event),
             'hasOrder' => $calls->isVisible($event),

@@ -13,6 +13,7 @@ use App\Livewire\Academy\CandidateForm;
 use App\Livewire\Academy\CandidateShow;
 use App\Livewire\Academy\ExamResults;
 use App\Livewire\Academy\ExamShow;
+use App\Livewire\Academy\ExamVideoShow;
 use App\Models\Athlete;
 use App\Models\Candidate;
 use App\Models\CandidateDocument;
@@ -21,6 +22,7 @@ use App\Models\Diploma;
 use App\Models\Entry;
 use App\Models\Event;
 use App\Models\ExamGrade;
+use App\Models\ExamVideo;
 use App\Models\Grade;
 use App\Models\Licence;
 use App\Models\Region;
@@ -408,6 +410,53 @@ class DanExamTest extends TestCase
         $this->athlete->fresh()->update(['grade_id' => $this->grade('2e dan')->id]);
         $service->unpublish($this->staff, $exam);
         $this->assertSame('2e dan', $this->athlete->fresh()->grade->name);
+    }
+
+    public function test_the_videos_of_the_exam_are_public_for_the_admitted_only(): void
+    {
+        $event = $this->event();
+        $exam = $this->open($event);
+        $trial = $exam->fresh()->trials()->first();
+        [$good, $bad] = [$this->ready($event, $this->athlete), $this->ready($event, $this->athlete('Recale'))];
+        $bytes = "\0\0\0\x18ftypisom\0\0\2\0isommp42";
+        $film = function (User $user, string $target, string $content) use ($event): TestResponse {
+            $start = $this->actingAs($user)->postJson("/passages-de-dan/{$event->id}/videos/$target", ['name' => $target, 'size' => strlen($content)]);
+
+            return $start->status() !== 201 ? $start : $this->call('POST', "/passages-de-dan/videos/envois/{$start->json('data.id')}?offset=0", server: ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/octet-stream'], content: $content);
+        };
+        $film($this->staff, 'passage', $bytes)->assertJsonValidationErrors('file');
+        $this->travelTo('2027-03-14 09:00');
+        $film($this->manager, 'passage', $bytes)->assertForbidden();
+        $film($this->staff, 'passage', self::PDF)->assertJsonValidationErrors('file');
+        $film($this->staff, "{$good->id}-{$exam->documents()->first()->id}", $bytes)->assertNotFound();
+        foreach (['passage', "{$good->id}-{$trial->id}", $bad->id] as $target) {
+            $film($this->staff, $target, $bytes)->assertOk()->assertJsonPath('data.video.url', route('dan.videos', $event));
+        }
+        [$whole, $first, $second] = ExamVideo::orderBy('id')->get()->all();
+        $this->get("/passages-de-dan/{$event->id}/videos")->assertOk()->assertSee('Vidéos · 3')->assertSee('Dossier seulement');
+
+        $sees = function (?User $user, array $expected) use ($whole, $first, $second): void {
+            $user ? $this->actingAs($user) : auth()->logout();
+            foreach ([$whole, $first, $second] as $index => $video) {
+                $this->get("/videos-de-passage/{$video->id}")->assertStatus($expected[$index]);
+                $this->get("/videos-de-passage/{$video->id}/fichier", ['Range' => 'bytes=0-3'])->assertStatus($expected[$index] === 200 ? 206 : 404);
+            }
+        };
+        // Avant la publication, seuls le dossier et le staff montrent un candidat.
+        $sees(null, [200, 404, 404]);
+        $sees($this->member, [200, 200, 404]);
+        $sees($this->manager, [200, 200, 200]);
+        $results = app(ExamResultService::class);
+        $results->mark($this->staff, $good, $trial, TrialResult::Passed);
+        $results->mark($this->staff, $bad, $trial, TrialResult::Failed);
+        $results->publish($this->staff, $exam);
+        $sees(null, [200, 200, 404]);
+        $this->get("/calendrier/{$event->id}")->assertSee('Vidéos du passage')->assertSee('Ngo · 1er dan · Kata')->assertDontSee('Recale');
+
+        Livewire::actingAs($this->manager)->test(ExamVideoShow::class, ['video' => $first->id])->call('delete')->assertForbidden();
+        Livewire::actingAs($this->agent)->test(ExamVideoShow::class, ['video' => $first->id])->call('delete')->assertRedirect(route('calendar.show', $event));
+        $this->assertModelMissing($first);
+        Storage::disk('local')->assertMissing($first->file);
     }
 
     public function test_the_documents_are_checked_and_private(): void

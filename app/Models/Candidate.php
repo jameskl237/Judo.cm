@@ -53,6 +53,12 @@ class Candidate extends Model
         return $this->hasOne(Diploma::class)->whereNull('revoked_at');
     }
 
+    /** @return HasMany<ExamVideo, $this> */
+    public function videos(): HasMany
+    {
+        return $this->hasMany(ExamVideo::class)->orderBy('id');
+    }
+
     /** Admis avec toutes les épreuves réussies ; null tant qu'il en manque une. */
     public function outcome(): ?ExamOutcome
     {

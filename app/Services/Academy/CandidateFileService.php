@@ -45,7 +45,7 @@ class CandidateFileService
     /** @return bool vrai une fois le dernier morceau reçu : la pièce est au dossier */
     public function append(User $actor, VideoUpload $upload, int $offset, string $bytes): bool
     {
-        abort_if($upload->candidate === null || $upload->examItem === null, 404);
+        abort_if($upload->event_id !== null || $upload->candidate === null || $upload->examItem === null, 404);
         throw_unless($upload->user_id === $actor->id && $this->candidates->canEdit($actor, $upload->candidate), AuthorizationException::class, __('Cet envoi appartient à un autre compte.'));
 
         if ($upload->isTooLarge($offset, $bytes)) {

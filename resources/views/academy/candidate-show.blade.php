@@ -20,6 +20,12 @@
             @if ($candidate->diploma) <a href="{{ route('diplomas.show', $candidate->diploma) }}" target="_blank" class="btn btn-primary mt-5"><x-icon name="medal" />{{ __('Voir le diplôme') }}</a> @endif
         </section>
     @endif
+    @if ($candidate->videos->isNotEmpty())
+        <section class="card" aria-labelledby="videos-title">
+            <h2 id="videos-title" class="text-lg font-extrabold">{{ __('Vidéos') }}</h2>
+            <ul class="mt-2 divide-y divide-line">@foreach ($candidate->videos as $video) <li class="py-3"><a href="{{ route('dan.video', $video) }}" class="flex items-center gap-2 font-semibold hover:underline"><x-icon name="video" />{{ $video->trial?->name ?? __('Toutes les épreuves') }}</a></li> @endforeach</ul>
+        </section>
+    @endif
     <section class="card" aria-labelledby="documents-title">
         <h2 id="documents-title" class="text-lg font-extrabold">{{ __('Pièces du dossier') }}</h2>
         <p class="text-sm text-muted">{{ $candidate->isOpen() ? __('PDF, JPG ou PNG, :size Mo au plus, jusqu’au :date inclus. Seuls le candidat, son club, le staff technique et la fédération les voient.', ['size' => intdiv(App\Services\Academy\CandidateFileService::MAX_BYTES, 1024 * 1024), 'date' => $event->entry_deadline->isoFormat(__('D MMMM YYYY'))]) : __('Ce dossier ne se modifie plus.') }}</p>

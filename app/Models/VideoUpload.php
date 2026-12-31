@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Fichier envoyé par petits morceaux : la vidéo d'un combat (VideoUploadService), un contenu technique (ContentFileService)
- * ou une pièce d'un dossier de DAN (CandidateFileService).
+ * Fichier envoyé par petits morceaux : la vidéo d'un combat (VideoUploadService), un contenu technique (ContentFileService),
+ * une pièce d'un dossier de DAN (CandidateFileService) ou la vidéo d'un passage (ExamVideoService).
  * Aucun champ en affectation de masse.
  */
 class VideoUpload extends Model

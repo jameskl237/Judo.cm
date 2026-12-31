@@ -31,7 +31,7 @@ class VideoUploadService
     public const MAX_BYTES = 500 * 1024 * 1024;
 
     /** Le contenu du fichier décide, pas son nom. */
-    private const TYPES = ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm'];
+    public const TYPES = ['video/mp4' => 'mp4', 'video/x-m4v' => 'mp4', 'video/quicktime' => 'mov', 'video/webm' => 'webm'];
 
     public function __construct(private AccessService $access, private AuditLogger $audit, private DeskService $desk, private ScheduleService $schedule) {}
 

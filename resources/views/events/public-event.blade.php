@@ -32,6 +32,12 @@
             @endforeach
         </section>
     @endif
+    @if ($examVideos->isNotEmpty())
+        <section class="card">
+            <h2 class="text-xl font-extrabold">{{ __('Vidéos du passage') }}</h2>
+            <ul class="mt-3 divide-y divide-line">@foreach ($examVideos as $video) <li class="py-3"><a href="{{ route('dan.video', $video) }}" class="flex items-center gap-2 font-semibold hover:underline"><x-icon name="video" />{{ $video->label }}</a></li> @endforeach</ul>
+        </section>
+    @endif
     @if ($exams->isNotEmpty())
         <section class="card">
             <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-xl font-extrabold">{{ __('DAN ouverts') }}</h2>
