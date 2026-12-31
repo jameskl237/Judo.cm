@@ -20,13 +20,14 @@ use App\Livewire\Licences;
 use App\Livewire\Media;
 use App\Livewire\Search;
 use App\Models\Payment;
+use App\Services\Federation\SettingsService;
 use App\Services\Identity\AccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// Le portail public remplacera cette redirection.
-Route::redirect('/', '/tableau-de-bord');
+// Accueil public, avec ou sans compte.
+Route::get('/', fn (SettingsService $settings) => view('home', ['season' => $settings->currentSeason()]))->middleware('throttle:60,1')->name('home');
 
 // Choix de la langue, depuis chaque page.
 Route::post('/langue', LanguageController::class)->middleware('throttle:60,1')->name('language');
@@ -46,6 +47,7 @@ Route::get('/academie/contenus/{content}/fichier', [LearningContentController::c
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/direct', Competition\LiveNow::class)->name('live');
     Route::get('/classement', Competition\Rankings::class)->name('rankings');
     Route::get('/videos', Media\Videos::class)->name('videos');
     Route::get('/videos/{video}', Media\VideoShow::class)->name('videos.show');

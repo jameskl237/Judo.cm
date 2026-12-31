@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/css/home.css', 'resources/js/home.js'],
             refresh: true,
             fonts: [
                 bunny('Plus Jakarta Sans', {
@@ -14,6 +14,9 @@ export default defineConfig({
                 }),
                 // Écrans de salle : pupitre et tableau d'affichage.
                 bunny('Bebas Neue', { weights: [400] }),
+                // Accueil : seule cette page les demande.
+                bunny('Anton', { weights: [400], preload: false }),
+                bunny('Archivo Black', { weights: [400], preload: false }),
             ],
         }),
         tailwindcss(),

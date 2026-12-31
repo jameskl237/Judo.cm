@@ -32,6 +32,23 @@ class Navigation
         ],
     ];
 
+    /**
+     * Les pages ouvertes à tous, dans l'ordre d'une visite : le combat du jour, puis les dates, les personnes et les archives.
+     *
+     * @return list<array{route: string, label: string, icon: string, hint: string}>
+     */
+    public static function visitor(): array
+    {
+        return [
+            ['route' => 'live', 'label' => __('Direct'), 'icon' => 'video', 'hint' => __('Les combats du jour, le score et l’image de chaque tatami filmé.')],
+            ['route' => 'calendar', 'label' => __('Calendrier'), 'icon' => 'calendar', 'hint' => __('Les dates, les engagés, les tirages et l’ordre de passage.')],
+            ['route' => 'judokas', 'label' => __('Judokas'), 'icon' => 'users', 'hint' => __('La fiche de chaque athlète : club, grade, médailles et combats.')],
+            ['route' => 'rankings', 'label' => __('Classement'), 'icon' => 'medal', 'hint' => __('Les athlètes par catégorie, les clubs et les régions.')],
+            ['route' => 'videos', 'label' => __('Vidéos'), 'icon' => 'video', 'hint' => __('Les combats déjà filmés, à revoir et à partager.')],
+            ['route' => 'academy', 'label' => __('Académie'), 'icon' => 'book', 'hint' => __('Techniques, katas et documents des experts, par grade.')],
+        ];
+    }
+
     /** Barre du bas sur téléphone, du plus utile au moins utile. Les écrans publics complètent les comptes simples. */
     private const SHORTCUTS = ['licences', 'events', 'athletes', 'designations', 'my-athlete', 'licences.check', 'academy.manage'];
 
