@@ -10,11 +10,13 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\Shop\ProductService;
+use App\Services\Shop\ProductVideoService;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -122,5 +124,33 @@ class ProductTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(ProductService::class)->save($user, $product, []);
+    }
+
+    public function test_the_president_adds_and_deletes_the_videos_of_a_product(): void
+    {
+        $product = $this->product();
+        $bytes = "\0\0\0\x18ftypisom\0\0\2\0isommp42";
+        $film = function (User $user, string $content) use ($product): TestResponse {
+            $start = $this->actingAs($user)->postJson("/boutique/{$product->id}/videos", ['name' => 'demo.mp4', 'size' => strlen($content)]);
+
+            return $start->status() !== 201 ? $start : $this->call('POST', "/boutique/videos/envois/{$start->json('data.id')}?offset=0", server: ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/octet-stream'], content: $content);
+        };
+        $film(User::factory()->role(Role::Buyer)->create(), $bytes)->assertForbidden();
+        $film($this->president, "%PDF-1.4\n%fin")->assertJsonValidationErrors('file');
+        for ($i = 0; $i < ProductVideoService::MAX_VIDEOS; $i++) {
+            $film($this->president, $bytes)->assertOk()->assertJsonPath('data.video.url', route('shop.edit', $product));
+        }
+        $film($this->president, $bytes)->assertJsonValidationErrors('file');
+
+        $video = $product->videos()->first();
+        auth()->logout();
+        $this->get("/boutique/{$product->id}")->assertOk()->assertSee('Vidéo 3');
+        $this->get("/boutique/videos/{$video->id}/fichier", ['Range' => 'bytes=0-3'])->assertStatus(206);
+        $product->forceFill(['visible' => false])->save();
+        $this->get("/boutique/videos/{$video->id}/fichier")->assertNotFound();
+
+        Livewire::actingAs($this->president)->test(ProductForm::class, ['product' => $product])->call('deleteVideo', $video->id);
+        $this->assertModelMissing($video);
+        Storage::disk('local')->assertMissing($video->file);
     }
 }

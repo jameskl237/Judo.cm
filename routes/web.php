@@ -10,6 +10,8 @@ use App\Http\Controllers\ExamVideoController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LearningContentController;
 use App\Http\Controllers\LicenceCardController;
+use App\Http\Controllers\ProductVideoController;
+use App\Http\Controllers\RankingPrintController;
 use App\Http\Controllers\ResultsPrintController;
 use App\Http\Controllers\VideoFileController;
 use App\Http\Controllers\VideoUploadController;
@@ -60,6 +62,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/boutique/panier', Shop\Cart::class)->name('shop.cart');
     Route::get('/boutique/{product}', Shop\ProductShow::class)->whereUlid('product')->name('shop.show');
 });
+Route::get('/boutique/videos/{video}/fichier', [ProductVideoController::class, 'show'])->name('shop.video');
 
 // Calendrier public (EVT-02) et liste des engagés (EVT-08).
 Route::middleware('throttle:60,1')->group(function () {
@@ -162,6 +165,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('can:manage-entries')->group(function () {
         Route::get('/evenements', Events\Events::class)->name('events');
         Route::get('/evenements/{event}', Events\EventShow::class)->name('events.show');
+        Route::get('/evenements/{event}/dossards', Shop\BibOrder::class)->name('events.bibs');
         Route::get('/evenements/{event}/engager', Events\EntryForm::class)->name('events.enter');
     });
 
@@ -199,9 +203,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::middleware('can:manage-shop')->group(function () {
         Route::get('/boutique/nouveau', Shop\ProductForm::class)->name('shop.create');
         Route::get('/boutique/{product}/modifier', Shop\ProductForm::class)->name('shop.edit');
+        Route::middleware('throttle:1200,1')->controller(ProductVideoController::class)->group(function () {
+            Route::post('/boutique/{product}/videos', 'store')->name('shop.videos.store');
+            Route::post('/boutique/videos/envois/{upload}', 'append')->name('shop.videos.append');
+        });
     });
     Route::get('/commandes', Shop\Orders::class)->middleware('can:view-orders')->name('orders');
     Route::get('/commandes/{order}', Shop\OrderShow::class)->middleware('can:view-orders')->name('orders.show');
+
+    Route::get('/classement/impression', RankingPrintController::class)->name('rankings.print');
 
     // Diplômes de DAN (ACA-09).
     Route::get('/diplomes/{diploma}', [DiplomaController::class, 'show'])->name('diplomas.show');

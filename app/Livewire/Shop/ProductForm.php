@@ -4,8 +4,10 @@ namespace App\Livewire\Shop;
 
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\ProductVideo;
 use App\Services\Identity\PhotoStorage;
 use App\Services\Shop\ProductService;
+use App\Services\Shop\ProductVideoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -119,13 +121,19 @@ class ProductForm extends Component
         $this->{$list} = array_values($this->{$list});
     }
 
-    public function save(ProductService $products): void
+    public function deleteVideo(string $id, ProductVideoService $videos): void
+    {
+        $videos->delete(Auth::user(), ProductVideo::where('product_id', $this->productId)->findOrFail($id));
+        session()->flash('status', __('Vidéo supprimée.'));
+    }
+
+    public function save(ProductService $products, bool $thenVideo = false): void
     {
         $this->resetErrorBag();
         $product = $products->save(Auth::user(), $this->productId ? Product::findOrFail($this->productId) : null,
             $this->only(['name', 'kind', 'description', 'visible', 'rows']), $this->kept, $this->added);
         session()->flash('status', __('Produit enregistré.'));
-        $this->redirectRoute('shop.show', $product);
+        $this->redirectRoute($thenVideo ? 'shop.edit' : 'shop.show', $product);
     }
 
     public function render(): View

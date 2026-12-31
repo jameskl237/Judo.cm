@@ -1,5 +1,9 @@
 <div class="space-y-6">
-    <x-page-header :title="match ($view) { 'clubs' => __('Classement des clubs'), 'regions' => __('Classement des régions'), default => $heading }" :subtitle="$view === 'athletes' ? ($category === '' ? __('Les points gagnés aux compétitions, toutes catégories confondues') : __('Les points gagnés aux compétitions, par catégorie')) : __('Les médailles gagnées aux compétitions de la saison')" />
+    <x-page-header :title="match ($view) { 'clubs' => __('Classement des clubs'), 'regions' => __('Classement des régions'), default => $heading }" :subtitle="$view === 'athletes' ? ($category === '' ? __('Les points gagnés aux compétitions, toutes catégories confondues') : __('Les points gagnés aux compétitions, par catégorie')) : __('Les médailles gagnées aux compétitions de la saison')">
+        @if (auth()->check() && ($view === 'athletes' ? $rows : $delegations)->isNotEmpty())
+            <a href="{{ route('rankings.print', array_filter($view === 'athletes' ? ['sexe' => $sex, 'categorie' => $category] : ['vue' => $view, 'saison' => $season])) }}" target="_blank" class="btn btn-light"><x-icon name="download" />{{ __('Imprimer ou enregistrer en PDF') }}</a>
+        @endif
+    </x-page-header>
     <x-tabs action="show" :current="$view" :options="['athletes' => [__('Athlètes'), null], 'clubs' => [__('Clubs'), null], 'regions' => [__('Régions'), null]]" :label="__('Choisir un classement')" />
     @if ($view !== 'athletes')
         @include('competition.medal-table')

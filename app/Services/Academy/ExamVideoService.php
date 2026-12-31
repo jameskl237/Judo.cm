@@ -15,13 +15,10 @@ use App\Services\Media\VideoUploadService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Http\File;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 /** Vidéos d'un passage de DAN, mises en ligne par le staff technique (ACA-08). */
 class ExamVideoService
@@ -97,11 +94,9 @@ class ExamVideoService
                 return false;
             }
 
-            $file = new File($upload->path());
-            $extension = VideoUploadService::TYPES[$file->getMimeType()] ?? $this->refuse(__('Ce fichier n\'est pas une vidéo MP4, MOV ou WebM.'));
             $video = (new ExamVideo)->forceFill([
                 ...$upload->only(['event_id', 'candidate_id', 'exam_item_id']), 'uploaded_by_id' => $actor->id,
-                'file' => Storage::disk('local')->putFileAs('exam-videos', $file, Str::ulid().'.'.$extension) ?: throw new RuntimeException('Vidéo non enregistrée.'),
+                'file' => $upload->storeVideo('exam-videos'),
             ]);
             $video->save();
             $this->audit->record('passage.video', $actor, $video->event, $this->details($video));

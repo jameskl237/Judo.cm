@@ -19,6 +19,7 @@ class Navigation
             ['athletes', 'Athlètes', 'users', ['athletes', 'athletes.create', 'athletes.edit'], 'manage-athletes', 'Les fiches des judokas'],
             ['athletes.transfers', 'Transferts', 'swap', 'athletes.transfer*', 'manage-athletes', 'Passer un athlète d\'un club à un autre'],
             ['events', 'Événements', 'calendar', ['events', 'events.*'], 'manage-entries', 'Compétitions, engagements et résultats'],
+            ['rankings', 'Classement national', 'medal', ['rankings', 'rankings.*'], null, 'Consulter et imprimer le classement des athlètes, clubs et régions'],
             ['dan', 'Passages de DAN', 'medal', ['dan', 'dan.*'], 'view-exams', 'Conditions, inscriptions et dossiers des candidats'],
             ['academy.manage', 'Contenus', 'book', ['academy.manage', 'academy.create', 'academy.edit'], 'write-contents', 'Écrire, valider et publier les contenus'],
             ['academy', 'Académie', 'video', ['academy', 'academy.show'], null, 'Les vidéos et documents des experts'],

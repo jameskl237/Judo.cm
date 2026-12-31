@@ -1,6 +1,7 @@
 @php($labels = ['size' => __('Taille'), 'color' => __('Couleur'), 'price' => __('Prix en FCFA')])
 <div class="max-w-4xl space-y-6">
     <x-page-header :title="$product ? __('Modifier :name', ['name' => $product->name]) : __('Nouveau produit')" />
+    <x-status />
     <form wire:submit="save" class="space-y-6">
         <section class="card space-y-5">
             <div class="grid gap-5 sm:grid-cols-2">
@@ -67,6 +68,28 @@
             <button type="button" wire:click="addRow" class="btn btn-light"><x-icon name="plus" />{{ __('Ajouter une ligne') }}</button>
         </section>
         <div class="flex justify-between gap-3"><a href="{{ $product ? route('shop.show', $product) : route('shop') }}" class="btn btn-light">{{ __('Annuler') }}</a>
-            <button class="btn btn-primary" wire:loading.attr="disabled">{{ __('Enregistrer') }}</button></div>
+            <span class="flex flex-wrap justify-end gap-3">@unless ($product) <button type="button" wire:click="save(true)" wire:loading.attr="disabled" class="btn btn-light">{{ __('Enregistrer et ajouter une vidéo') }}</button> @endunless
+                <button class="btn btn-primary" wire:loading.attr="disabled">{{ __('Enregistrer') }}</button></span></div>
     </form>
+    @if ($product)
+        @assets @vite('resources/js/app.js') @endassets
+        <section id="videos" class="card space-y-4" aria-labelledby="videos-title">
+            <div><h2 id="videos-title" class="text-lg font-extrabold">{{ __('Vidéos') }}</h2>
+                <p class="mt-1 text-sm text-muted">{{ __('Enregistrez d’abord vos autres changements : la page se recharge après l’envoi.') }}</p></div>
+            @foreach ($product->videos as $video)
+                <div wire:key="{{ $video->id }}" class="flex flex-wrap items-end gap-4"><x-video-player :src="route('shop.video', $video, false)" :label="__('Vidéo :number', ['number' => $loop->iteration])" class="w-full sm:max-w-sm" />
+                    <button type="button" wire:click="deleteVideo('{{ $video->id }}')" wire:confirm="{{ __('Supprimer cette vidéo ? Le fichier sera effacé.') }}" class="btn btn-danger">{{ __('Supprimer') }}</button></div>
+            @endforeach
+            @if ($product->videos->count() < App\Services\Shop\ProductVideoService::MAX_VIDEOS)
+                <form wire:ignore class="grid gap-4" x-on:submit.prevent="send()" x-data="videoUpload(@js(['start' => route('shop.videos.store', $product), 'append' => route('shop.videos.append', 'UPLOAD'), 'token' => csrf_token(), 'failure' => __('L’envoi a échoué. Recommencez : il reprendra où il s’est arrêté.')]))">
+                    <div><label for="video" class="mb-1.5 block text-sm font-semibold">{{ __('Fichier vidéo') }}</label>
+                        <input id="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm" x-on:change="choose($el.files[0])" x-bind:disabled="busy" required class="input h-auto! py-2.5!">
+                        <p class="mt-1.5 text-sm text-muted">{{ __('MP4, MOV ou WebM, :size Mo au plus.', ['size' => intdiv(App\Services\Media\VideoUploadService::MAX_BYTES, 1024 * 1024)]) }}</p></div>
+                    <x-upload-progress />
+                    <div class="flex flex-wrap gap-3"><button class="btn btn-primary" x-bind:disabled="busy">{{ __('Envoyer la vidéo') }}</button>
+                        <button type="button" style="display: none" x-show="busy" x-on:click="stop()" class="btn btn-light">{{ __('Arrêter l’envoi') }}</button></div>
+                </form>
+            @endif
+        </section>
+    @endif
 </div>

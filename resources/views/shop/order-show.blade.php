@@ -9,7 +9,8 @@
             <ul class="mt-2 divide-y divide-line">
                 @foreach ($order->lines as $line)
                     <li class="flex items-start justify-between gap-4 py-3"><div class="min-w-0"><p class="font-bold break-words">{{ $line->name }}</p>
-                        <p class="text-sm text-muted">{{ implode(' · ', array_filter([$line->variant, $line->quantity.' × '.$money($line->price)])) }}</p></div>
+                        <p class="text-sm text-muted">{{ implode(' · ', array_filter([$line->variant, $line->quantity.' × '.$money($line->price)])) }}</p>
+                        @if ($line->printed) <p class="text-sm">{{ __('À imprimer :') }} <strong>{{ $line->printed }}</strong></p> @endif</div>
                         <strong class="whitespace-nowrap">{{ $money($line->total) }}</strong></li>
                 @endforeach
                 <li class="flex justify-between gap-4 py-3 text-lg font-extrabold"><span>{{ __('Total') }}</span><span class="whitespace-nowrap">{{ $money($order->amount) }}</span></li>

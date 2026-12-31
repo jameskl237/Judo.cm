@@ -26,6 +26,12 @@ class Product extends Model
         return $this->hasMany(ProductVariant::class)->orderBy('position');
     }
 
+    /** @return HasMany<ProductVideo, $this> */
+    public function videos(): HasMany
+    {
+        return $this->hasMany(ProductVideo::class)->orderBy('id');
+    }
+
     /** Liens temporaires, clé : chemin. @return Attribute<array<string, string>, never> */
     protected function photoUrls(): Attribute
     {

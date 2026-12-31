@@ -1,4 +1,4 @@
-@php($photos = array_values($product->photo_urls))
+@php([$photos, $videos] = [array_values($product->photo_urls), $product->videos])
 <div class="space-y-6">
     <x-page-header :title="$product->name" :subtitle="$product->kind->label()">
         @can('manage-shop') <a href="{{ route('shop.edit', $product) }}" class="btn btn-light">{{ __('Modifier') }}</a> @endcan
@@ -9,13 +9,18 @@
     @unless ($product->visible) <p class="rounded-xl bg-warm px-4 py-3 text-sm text-warm-ink">{{ __('Ce produit est masqué : les acheteurs ne le voient pas.') }}</p> @endunless
     <div class="grid items-start gap-6 lg:grid-cols-2">
         <div class="card" x-data="{ photos: @js($photos), current: 0 }">
-            <div class="grid aspect-square place-items-center overflow-hidden rounded-xl bg-white text-line">
-                @if ($photos) <img src="{{ $photos[0] }}" x-bind:src="photos[current]" alt="{{ $product->name }}" class="size-full object-contain"> @else <x-icon name="bag" class="size-20!" /> @endif</div>
-            @if (count($photos) > 1)
+            <div class="grid aspect-square place-items-center overflow-hidden rounded-xl bg-white text-line" @if ($photos) x-show="current < photos.length" @elseif ($videos->isNotEmpty()) style="display: none" @endif>
+                @if ($photos) <img src="{{ $photos[0] }}" x-bind:src="photos[Math.min(current, photos.length - 1)]" alt="{{ $product->name }}" class="size-full object-contain"> @else <x-icon name="bag" class="size-20!" /> @endif</div>
+            {{-- Quitter une vidéo la retire de la page : elle s'arrête. --}}
+            @foreach ($videos as $index => $video)
+                <template x-if="current === {{ count($photos) + $index }}"><div><x-video-player :src="route('shop.video', $video, false)" :label="__('Vidéo :number', ['number' => $index + 1])" /></div></template>
+            @endforeach
+            @if (count($photos) + $videos->count() > 1)
                 <div class="mt-3 flex flex-wrap gap-2">
-                    @foreach ($photos as $index => $url)
-                        <button type="button" x-on:click="current = {{ $index }}" x-bind:aria-pressed="current === {{ $index }}" aria-label="{{ __('Photo :number', ['number' => $index + 1]) }}"
-                            class="size-16 overflow-hidden rounded-lg border-2 border-line bg-white aria-pressed:border-brand"><img src="{{ $url }}" alt="" class="size-full object-contain"></button>
+                    @foreach ([...$photos, ...$videos] as $index => $media)
+                        @php($isPhoto = $index < count($photos))
+                        <button type="button" x-on:click="current = {{ $index }}" x-bind:aria-pressed="current === {{ $index }}" aria-label="{{ $isPhoto ? __('Photo :number', ['number' => $index + 1]) : __('Vidéo :number', ['number' => $index + 1 - count($photos)]) }}"
+                            class="grid size-16 place-items-center overflow-hidden rounded-lg border-2 border-line bg-white text-brand aria-pressed:border-brand">@if ($isPhoto) <img src="{{ $media }}" alt="" class="size-full object-contain"> @else <x-icon name="video" class="size-7!" /> @endif</button>
                     @endforeach</div>
             @endif
         </div>

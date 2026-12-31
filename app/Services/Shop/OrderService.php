@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\OrderStep;
 use App\Models\Payment;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Notifications\InAppNotification;
 use App\Notifications\Phrase;
@@ -63,24 +64,35 @@ class OrderService
     /**
      * Commande le contenu du panier, puis le vide.
      *
-     * @param  array<string, mixed>  $input  club_id (vide : pour soi), note, et total : le montant affiché à l'acheteur
+     * @param  array<string, mixed>  $input  club_id (vide : pour soi), note et total
      */
     public function place(User $actor, ShoppingCart $cart, array $input): Order
     {
-        throw_unless($this->access->canOrder($actor), AuthorizationException::class, __('Ce compte consulte la boutique sans pouvoir acheter. Utilisez un compte client.'));
         $clubId = ($input['club_id'] ?? '') ?: null;
-        throw_if($clubId !== null && ! in_array($clubId, $this->access->shopClubIds($actor), true), AuthorizationException::class, __('Vous ne commandez que pour votre club.'));
-        $data = Validator::make($input, ['note' => ['nullable', 'string', 'max:500'], 'total' => ['required', 'integer']], attributes: ['note' => __('message')])->validate();
+        $this->authorizeOrder($actor, $clubId);
 
         if ($cart->refresh()) {
             $this->refuse(__('Un article n\'est plus en vente : il a été retiré du panier. Vérifiez avant de commander.'));
         }
 
         $items = $cart->items();
-        $variants = $cart->variants();
-        $amount = (int) $variants->sum(fn ($variant): int => $variant->price * $items[$variant->id]);
+        $order = $this->create($actor, $clubId, $cart->variants()->map(fn (ProductVariant $variant): array => ['variant' => $variant, 'quantity' => $items[$variant->id]])->all(), $input);
+        $cart->clear();
 
-        if ($variants->isEmpty()) {
+        return $order;
+    }
+
+    /**
+     * @param  list<array{variant: ProductVariant, quantity: int, entry_id?: string, printed?: string}>  $lines  articles en vente, vérifiés par l'appelant
+     * @param  array<string, mixed>  $input  note, et total : le montant affiché à l'acheteur
+     */
+    public function create(User $actor, ?string $clubId, array $lines, array $input): Order
+    {
+        $this->authorizeOrder($actor, $clubId);
+        $data = Validator::make($input, ['note' => ['nullable', 'string', 'max:500'], 'total' => ['required', 'integer']], attributes: ['note' => __('message')])->validate();
+        $amount = (int) array_sum(array_map(fn (array $line): int => $line['variant']->price * $line['quantity'], $lines));
+
+        if ($lines === []) {
             $this->refuse(__('Votre panier est vide.'));
         }
         if ($amount !== (int) $data['total']) {
@@ -91,25 +103,23 @@ class OrderService
         }
 
         // Un seul numéro de commande à la fois.
-        $order = Cache::lock('shop-orders', 10)->block(5, fn (): Order => DB::transaction(function () use ($actor, $clubId, $data, $items, $variants, $amount): Order {
+        return Cache::lock('shop-orders', 10)->block(5, fn (): Order => DB::transaction(function () use ($actor, $clubId, $data, $lines, $amount): Order {
             $order = (new Order)->forceFill([
                 'number' => $this->nextNumber(), 'user_id' => $actor->id, 'club_id' => $clubId, 'amount' => $amount,
                 'status' => OrderStatus::Unpaid, 'note' => $data['note'] ?? null,
             ]);
             $order->save();
-            foreach ($variants as $variant) {
+            foreach ($lines as $line) {
                 (new OrderLine)->forceFill([
-                    'order_id' => $order->id, 'product_variant_id' => $variant->id, 'name' => $variant->product->name,
-                    'variant' => $variant->label, 'price' => $variant->price, 'quantity' => $items[$variant->id],
+                    'order_id' => $order->id, 'product_variant_id' => $line['variant']->id, 'name' => $line['variant']->product->name,
+                    'variant' => $line['variant']->label, 'price' => $line['variant']->price, 'quantity' => $line['quantity'],
+                    'entry_id' => $line['entry_id'] ?? null, 'printed' => $line['printed'] ?? null,
                 ])->save();
             }
             $this->audit->record('boutique.commande', $actor, $order, ['montant' => $amount]);
 
             return $order;
         }));
-        $cart->clear();
-
-        return $order;
     }
 
     /** @param array<string, mixed> $input operator et phone */
@@ -195,6 +205,12 @@ class OrderService
     private function alert(Order $order, Phrase $title, ?string $body = null): InAppNotification
     {
         return new InAppNotification($title, $body ?? $order->number.' · '.($order->club->name ?? $order->buyer->full_name), 'bag', route('orders.show', $order, absolute: false));
+    }
+
+    private function authorizeOrder(User $actor, ?string $clubId): void
+    {
+        throw_unless($this->access->canOrder($actor), AuthorizationException::class, __('Ce compte consulte la boutique sans pouvoir acheter. Utilisez un compte client.'));
+        throw_if($clubId !== null && ! in_array($clubId, $this->access->shopClubIds($actor), true), AuthorizationException::class, __('Vous ne commandez que pour votre club.'));
     }
 
     /** L'acheteur, ou un responsable du club ; la fédération suit sans payer à leur place. */

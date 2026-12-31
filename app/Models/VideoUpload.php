@@ -2,15 +2,21 @@
 
 namespace App\Models;
 
+use App\Services\Media\VideoUploadService;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\File;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Fichier envoyé par petits morceaux : la vidéo d'un combat (VideoUploadService), un contenu technique (ContentFileService),
- * une pièce d'un dossier de DAN (CandidateFileService) ou la vidéo d'un passage (ExamVideoService).
+ * une pièce d'un dossier de DAN (CandidateFileService),
+ * la vidéo d'un passage (ExamVideoService) ou d'un produit (ProductVideoService).
  * Aucun champ en affectation de masse.
  */
 class VideoUpload extends Model
@@ -80,6 +86,15 @@ class VideoUpload extends Model
     public function isTooLarge(int $offset, string $bytes): bool
     {
         return strlen($bytes) > self::MAX_CHUNK_BYTES || $offset + strlen($bytes) > $this->size;
+    }
+
+    /** Copie le fichier complet dans un dossier privé, si son contenu est bien une vidéo. @return string son chemin */
+    public function storeVideo(string $folder): string
+    {
+        $file = new File($this->path());
+        $extension = VideoUploadService::TYPES[$file->getMimeType()] ?? throw ValidationException::withMessages(['file' => __('Ce fichier n\'est pas une vidéo MP4, MOV ou WebM.')]);
+
+        return Storage::disk('local')->putFileAs($folder, $file, Str::ulid().'.'.$extension) ?: throw new RuntimeException('Vidéo non enregistrée.');
     }
 
     public function discard(): void

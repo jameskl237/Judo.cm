@@ -8,13 +8,11 @@ use App\Services\Competition\MedalTableService;
 use App\Services\Competition\RankingService;
 use App\Services\Federation\SettingsService;
 use Illuminate\Contracts\View\View;
-use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /** Classements publics : athlètes par points (ATH-05), clubs et régions par médailles (ATH-07). */
-#[Layout('layouts.public')]
 class Rankings extends Component
 {
     public const VIEWS = ['athletes', 'clubs', 'regions'];
@@ -65,6 +63,9 @@ class Rankings extends Component
 
     public function render(RankingService $ranking, MedalTableService $medals, SettingsService $settings): View
     {
+        // Un membre connecté garde le menu de son espace.
+        $layout = auth()->check() ? 'layouts.app' : 'layouts.public';
+
         if (! in_array($this->view, self::VIEWS, true)) {
             $this->view = 'athletes';
         }
@@ -78,7 +79,7 @@ class Rankings extends Component
 
             return view('competition.rankings', [
                 'seasons' => $seasons, 'delegations' => $medals->table($seasons->firstWhere('id', $this->season), $this->view === 'clubs'),
-            ])->title($this->view === 'clubs' ? __('Classement des clubs') : __('Classement des régions'));
+            ])->layout($layout)->title($this->view === 'clubs' ? __('Classement des clubs') : __('Classement des régions'));
         }
 
         $sex = Sex::tryFrom($this->sex);
@@ -95,11 +96,16 @@ class Rankings extends Component
             'categories' => $categories->groupBy(fn (WeightCategory $category): string => __($category->ageCategory->name).' · '.$category->sex->label()),
             'rows' => $rows->take($this->shown),
             'remaining' => max(0, $rows->count() - $this->shown),
-            'heading' => $heading = match ($sex) {
-                Sex::Female => __('Classement national des dames'),
-                Sex::Male => __('Classement national des hommes'),
-                null => __('Classement national'),
-            },
-        ])->title($heading);
+            'heading' => $heading = self::heading($sex),
+        ])->layout($layout)->title($heading);
+    }
+
+    public static function heading(?Sex $sex): string
+    {
+        return match ($sex) {
+            Sex::Female => __('Classement national des dames'),
+            Sex::Male => __('Classement national des hommes'),
+            null => __('Classement national'),
+        };
     }
 }

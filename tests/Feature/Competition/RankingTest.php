@@ -179,6 +179,31 @@ class RankingTest extends TestCase
         $this->getJson('/api/v1/rankings?categorie=toutes&sexe=X')->assertUnprocessable();
     }
 
+    public function test_every_account_reads_the_ranking_in_its_space_and_prints_it_with_the_letterhead(): void
+    {
+        [$a, $b] = $this->athletes(2);
+        $this->play($this->competition('Championnat national'), [$a, $b]);
+
+        // Un visiteur lit le classement, sans le menu ni l'impression.
+        $this->get('/classement')->assertOk()->assertDontSee('/classement/impression');
+        $this->get('/classement/impression')->assertRedirect(route('login'));
+
+        foreach (Role::cases() as $role) {
+            $this->actingAs(User::factory()->role($role)->create());
+            $this->get('/classement')->assertOk()->assertSee('Mon compte,')->assertSee('/classement/impression');
+            $this->get('/menu')->assertOk()->assertSee(route('rankings'));
+            $this->get('/classement/impression')->assertOk()->assertSee(config('federation.name'))->assertSeeInOrder([$a->full_name, $b->full_name])->assertSee('Page 1/1');
+        }
+
+        $this->get("/classement/impression?categorie={$this->weight->id}")->assertOk()->assertSee($this->weight->label)->assertSee($a->full_name);
+        $this->get('/classement/impression?vue=clubs&saison=toutes')->assertOk()->assertSee('Classement des clubs')->assertSee($a->club->name);
+        $this->get('/classement/impression?vue=regions')->assertOk()->assertSee($a->club->region->name);
+        // Une liste vide ou une catégorie inconnue ne s'imprime pas.
+        $this->get('/classement/impression?sexe=F')->assertNotFound();
+        $this->get('/classement/impression?categorie=inconnue')->assertNotFound();
+        $this->get('/classement?sexe=F')->assertOk()->assertDontSee('/classement/impression');
+    }
+
     public function test_clubs_and_regions_are_ranked_by_medals_over_a_season(): void
     {
         [$a, $b, $c, $d, $e] = $this->athletes(5);
