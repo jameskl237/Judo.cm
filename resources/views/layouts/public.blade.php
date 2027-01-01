@@ -31,6 +31,7 @@
         @foreach ([['route' => 'home', 'label' => __('Accueil')], ...$visitor] as $link) <a href="{{ route($link['route']) }}" class="grid min-h-11 place-items-center hover:text-brand">{{ $link['label'] }}</a> @endforeach
     </nav></footer>
     @auth <x-bottom-nav /> @endauth
+    @if (auth()->user()?->followedAthletes()->exists()) <livewire:identity.alerts /> @endif
     <x-confirm />
     <x-loader />
 </body>

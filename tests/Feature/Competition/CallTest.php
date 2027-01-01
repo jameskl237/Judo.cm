@@ -8,6 +8,7 @@ use App\Events\ContestCalled;
 use App\Livewire\Competition\CallScreen;
 use App\Livewire\Competition\Contests;
 use App\Livewire\Competition\RunningOrder;
+use App\Livewire\Identity\Alerts;
 use App\Models\Athlete;
 use App\Models\AuditLog;
 use App\Models\Club;
@@ -21,6 +22,7 @@ use App\Models\Season;
 use App\Models\User;
 use App\Models\WeighIn;
 use App\Models\WeightCategory;
+use App\Services\Athletes\FollowService;
 use App\Services\Competition\CallService;
 use App\Services\Competition\DeskService;
 use App\Services\Competition\DrawService;
@@ -321,5 +323,36 @@ class CallTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.day', '2027-03-14')->assertJsonPath('data.tatamis.0.current.id', $first->id)->assertJsonPath('data.tatamis.1.current', null)
             ->assertJsonPath('data.tatamis.0.next.0.called_at', null);
         $this->deleteJson("/api/v1/contests/{$first->id}/call")->assertNoContent();
+    }
+
+    public function test_followers_are_told_once_when_the_contest_is_called(): void
+    {
+        $this->draw(73, 8);
+        $this->start();
+        [$first, $other] = [$this->next(1), $this->next(2)];
+        [$both, $elsewhere, $blocked] = User::factory()->count(3)->role(Role::Buyer)->create()->all();
+        $follows = app(FollowService::class);
+        foreach ([$first->white->athlete, $first->blue->athlete] as $athlete) {
+            $follows->follow($both, $athlete);
+            $follows->follow($blocked, $athlete);
+        }
+        $follows->follow($elsewhere, $other->white->athlete);
+        $blocked->forceFill(['status' => 'disabled'])->save();
+
+        $this->calls->call($this->staff, $first);
+        $this->assertSame([1, 0, 0], [$both->notifications()->count(), $elsewhere->notifications()->count(), $blocked->notifications()->count()]);
+        $alert = $both->notifications()->sole();
+        $this->assertSame(['Combat appelé au tatami 1', '/direct'], [$alert->data['title'], $alert->data['url']]);
+        $this->assertStringContainsString($first->white->person_name.' contre '.$first->blue->person_name, $alert->data['body']);
+
+        // Visible sur la page ouverte pendant trois minutes, sauf si on la ferme.
+        Livewire::actingAs($elsewhere)->test(Alerts::class)->assertDontSee('Combat appelé');
+        $page = Livewire::actingAs($both)->test(Alerts::class)->assertSee('Combat appelé au tatami 1');
+        $page->call('close', $alert->id)->assertDontSee('Combat appelé');
+        $alert->fresh()->markAsUnread();
+        $page->call('$refresh')->assertSee('Combat appelé')->call('open', $alert->id)->assertRedirect('/direct');
+        $alert->fresh()->markAsUnread();
+        $this->travel(4)->minutes();
+        Livewire::test(Alerts::class)->assertDontSee('Combat appelé');
     }
 }

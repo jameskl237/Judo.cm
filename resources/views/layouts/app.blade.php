@@ -59,6 +59,7 @@
             {{ $slot }}</main>
     </div>
     <x-bottom-nav />
+    @if (auth()->user()?->followedAthletes()->exists()) <livewire:identity.alerts /> @endif
     <x-confirm />
     <x-loader />
 </body>

@@ -9,9 +9,12 @@ use App\Models\Announcement;
 use App\Models\Order;
 use App\Models\User;
 use App\Notifications\InAppNotification;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 /** Alertes dans l'application. */
 class NotificationService
@@ -52,6 +55,17 @@ class NotificationService
     {
         Notification::send(User::where('status', AccountStatus::Active)->whereHas('roleAssignments', fn ($query) => $query
             ->where(['role' => Role::ClubManager, 'scope_type' => ScopeType::Club, 'scope_id' => $clubId]))->get(), $notification);
+    }
+
+    /** La même alerte pour beaucoup de comptes, écrite par paquets. @param Builder<User> $users */
+    public function toMany(Builder $users, InAppNotification $notification): void
+    {
+        $users->select('id')->chunkById(500, function (Collection $chunk) use ($notification): void {
+            DatabaseNotification::insert($chunk->map(fn (User $user): array => [
+                'id' => (string) Str::uuid(), 'type' => $notification::class, 'notifiable_type' => $user->getMorphClass(), 'notifiable_id' => $user->id,
+                'data' => json_encode($notification->toArray($user), JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
+            ])->all());
+        });
     }
 
     public function markRead(User $user, string $id): DatabaseNotification

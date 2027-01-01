@@ -1,12 +1,16 @@
 <div class="space-y-6">
     <a href="{{ route('judokas') }}" class="link">{{ __('← Tous les judokas') }}</a>
+    <x-status />
+    <x-form-errors name="follow" />
     <section class="card">
-        <div class="flex items-center gap-4 sm:gap-5">
+        <div class="flex flex-wrap items-center gap-4 sm:gap-5">
             <x-athlete-photo :$athlete public size="size-16 text-xl sm:size-24 sm:text-3xl" />
-            <div class="min-w-0">
+            <div class="min-w-0 flex-1 basis-40">
                 <h1 class="text-2xl font-extrabold sm:text-3xl">{{ $athlete->full_name }}</h1>
                 <p class="mt-1 text-muted">{{ $athlete->club->name }} · {{ $athlete->club->region->name }}</p>
             </div>
+            @if ($following) <button type="button" wire:key="unfollow" wire:click="unfollow" wire:loading.attr="disabled" aria-label="{{ __('Ne plus suivre ce judoka') }}" title="{{ __('Ne plus suivre ce judoka') }}" class="btn btn-light max-sm:w-full"><x-icon name="check" />{{ __('Judoka suivi') }}</button>
+            @else <button type="button" wire:key="follow" wire:click="follow" wire:loading.attr="disabled" class="btn btn-primary max-sm:w-full"><x-icon name="bell" />{{ __('Suivre ce judoka') }}</button> @endif
         </div>
         <dl class="mt-6 grid gap-5 border-t border-line pt-6 sm:grid-cols-3">
             @foreach ([
