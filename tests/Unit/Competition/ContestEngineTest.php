@@ -179,6 +179,23 @@ class ContestEngineTest extends TestCase
         $this->assertSame([95_000, 2], [$end->state()['elapsed'], $end->state()['white']['yuko']]);
     }
 
+    public function test_the_operator_can_go_straight_to_golden_score(): void
+    {
+        $jump = [[0, 'hajime'], [60, 'golden_score']];
+        $state = $this->play($jump, 100)->state();
+        $this->assertSame([true, false, 0, 60_000, null], [$state['golden'], $state['running'], $state['elapsed'], $state['regular'], $state['end']]);
+        $this->assertSame(30_000, $this->play([...$jump, [70, 'hajime']], 100)->state()['elapsed']);
+        $this->assertEnd('blue', WinReason::Score, [...$jump, [70, 'hajime'], [80, 'yuko blue']]);
+        // Annulé, le combat reprend là où il était.
+        $state = $this->play([[0, 'hajime'], [50, 'matte'], [60, 'golden_score'], [70, 'undo']], 80)->state();
+        $this->assertSame([false, false, 50_000, 0], [$state['golden'], $state['running'], $state['elapsed'], $state['regular']]);
+        $this->assertSame(240_000, $this->play([[0, 'hajime']], 300)->state()['regular']);
+        // Pas sans égalité, ni pendant une immobilisation, ni deux fois, ni si la catégorie n'en a pas.
+        foreach ([[[[0, 'hajime'], [10, 'yuko white']], []], [[[0, 'hajime'], [10, 'osaekomi white']], []], [$jump, []], [[[0, 'hajime'], [10, 'ippon white']], []], [[[0, 'hajime']], ['golden_ms' => 0]]] as [$actions, $rules]) {
+            $this->assertNotNull($this->play($actions, 70, $rules)->obstacle(Action::GoldenScore));
+        }
+    }
+
     public function test_a_score_given_on_the_signal_still_counts(): void
     {
         $lead = [[0, 'hajime'], [10, 'yuko white']];

@@ -43,7 +43,7 @@ class DeskController extends Controller
         return response()->json(['data' => $this->desk->correct($request->user(), $contest, $request->only(['target', 'decision', 'side', 'sequence']), $request->header('Idempotency-Key'))]);
     }
 
-    /** reason ; en-tête Idempotency-Key. */
+    /** reason, facultatif ; en-tête Idempotency-Key. */
     public function reopen(Request $request, Contest $contest): JsonResponse
     {
         return response()->json(['data' => $this->desk->reopen($request->user(), $contest, $request->string('reason')->value(), $request->header('Idempotency-Key'))]);

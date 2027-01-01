@@ -90,7 +90,7 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
 .board .count { font-size: calc(var(--u) * 7.4); }
 
 /* ---------- Pupitre, maquette 16:10 ---------- */
-.desk { --u: min(1vw, 1.6vh); grid-template-rows: 6.8fr minmax(0, 24fr) minmax(0, 24fr) minmax(0, 28.5fr) 16.7fr; }
+.desk { --u: min(1vw, 1.6vh); grid-template-rows: 6.8fr minmax(0, 24fr) minmax(0, 24fr) minmax(0, 28.5fr) minmax(0, 16.7fr); }
 .desk .band { grid-template-columns: minmax(0, 1fr) calc(var(--u) * 22.5) calc(var(--u) * 9.6) calc(var(--u) * 33); gap: calc(var(--u) * 1.6); padding: 0 calc(var(--u) * 1.6); }
 .desk .name { font-size: calc(var(--u) * 3.5); }
 .desk .region { font-size: calc(var(--u) * 7.4); }
@@ -117,7 +117,7 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
 .desk .holdbox { display: flex; flex-direction: column; justify-content: center; gap: calc(var(--u) * .7); height: 100%; border: 2px solid #333; border-radius: calc(var(--u) * .5); padding: calc(var(--u) * 1.2); }
 .desk .holdbox small { font-size: max(12px, calc(var(--u) * 1.15)); color: var(--hall-label); }
 .desk .count { font-size: calc(var(--u) * 6.4); }
-.desk .orders { display: grid; grid-template-rows: 1fr auto; gap: calc(var(--u) * .7); height: 100%; }
+.desk .orders { display: grid; grid-template-rows: 1fr auto auto; gap: calc(var(--u) * .7); height: 100%; }
 .desk .orders .main { border-radius: calc(var(--u) * .5); background: #007a5e; color: #fff; font-size: calc(var(--u) * 6); letter-spacing: .08em; }
 .desk .orders .main.stop { background: #ce1126; }
 .desk .orders:has(.hantei) { grid-template-rows: 1fr 1fr; }
@@ -125,7 +125,8 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
 .desk .orders .hantei.white { background: #fff; color: #000; }
 .desk .orders .hantei.blue { background: var(--blue); color: #fff; }
 .desk .orders .side { border: 2px solid #666; border-radius: calc(var(--u) * .4); padding: calc(var(--u) * .7) 0 calc(var(--u) * .5); font-size: calc(var(--u) * 2); letter-spacing: .06em; }
-.desk .foot { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 15.5) calc(var(--u) * 11.5) calc(var(--u) * 16.5); gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); background: var(--hall-foot); }
+.desk .orders .to-golden { border-radius: calc(var(--u) * .4); background: #fcd116; color: #000; padding: calc(var(--u) * .7) 0 calc(var(--u) * .5); font-size: calc(var(--u) * 2); letter-spacing: .06em; }
+.desk .foot { position: relative; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 15.5) calc(var(--u) * 11.5) calc(var(--u) * 16.5); gap: calc(var(--u) * 1); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.6); background: var(--hall-foot); }
 .desk .foot > button { border-radius: calc(var(--u) * .4); font-size: calc(var(--u) * 2.1); letter-spacing: .05em; line-height: 1.05; }
 .desk .undo { border: calc(var(--u) * .2) solid #888; }
 .desk .foot > button small { display: block; margin-top: .4em; font-size: max(11px, calc(var(--u) * 1)); letter-spacing: 0; }
@@ -137,21 +138,18 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
 .desk .journal ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 calc(var(--u) * 1.5); margin-top: calc(var(--u) * .4); }
 .desk .journal li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 max(11px, calc(var(--u) * 1.15))/1.45 'Plus Jakarta Sans', sans-serif; text-transform: none; }
 .desk .fix { flex: none; border: 1px solid #007a5e; border-radius: 6px; padding: .3em .8em; background: #fff; color: #00573f; font: 700 max(12px, calc(var(--u) * 1.05))/1.3 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif; text-transform: none; }
-/* Corriger une décision (CMP-14) : au doigt comme à la souris. */
-.fix-box { width: min(94vw, 40rem); max-height: 92dvh; margin: auto; overflow-y: auto; border-radius: 16px; padding: 24px; background: #fff; color: #14221c; font: 500 16px/1.45 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif; text-transform: none; }
-.fix-box::backdrop { background: rgb(0 0 0 / .7); }
-.fix-box h2 { margin-bottom: 8px; font-size: 22px; font-weight: 800; }
-.fix-box label { display: block; margin: 16px 0 6px; font-weight: 600; }
-.fix-box button { min-height: 48px; border: 1px solid #b9c2bd; border-radius: 10px; padding: 8px 16px; background: #fff; color: #14221c; font-weight: 700; }
-.fix-box .lines { display: grid; gap: 8px; margin-top: 12px; }
-.fix-box .lines button { text-align: left; }
-.fix-box .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
-.fix-box .choices b { width: 4.5rem; }
-.fix-box .choices button { flex: 1 1 7rem; }
-.fix-box .blue button { border-color: #0000a0; background: #0000a0; color: #fff; }
-.fix-box .strong { border-color: #007a5e; background: #007a5e; color: #fff; }
-.fix-box .danger { border-color: #ce1126; color: #a50d1e; }
-.fix-box .close { display: block; margin: 20px 0 0 auto; }
+/* Corriger une décision (CMP-14), à la place du journal : au doigt comme à la souris. Il grandit vers le haut, sans déplacer les autres boutons. */
+.desk .journal:has(.lines, .choices) { z-index: 10; align-self: end; min-height: 100%; max-height: calc(var(--u) * 26); overflow-y: auto; }
+.desk .journal :is(.lines, .choices) { margin-top: calc(var(--u) * .5); gap: calc(var(--u) * .5); font: 700 max(12px, calc(var(--u) * 1.15))/1.2 'Plus Jakarta Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Hiragino Sans', 'Yu Gothic UI', Meiryo, sans-serif; text-transform: none; }
+.desk .journal .lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.desk .journal .choices { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.desk .journal .choices > div { display: flex; grid-column: 1; align-items: center; gap: calc(var(--u) * .5); min-width: 0; }
+.desk .journal .choices b { flex: none; width: 3.2em; }
+.desk .journal :is(.lines, .choices) button { min-height: max(34px, calc(var(--u) * 3.4)); border: 1px solid #b9c2bd; border-radius: 6px; padding: 0 .7em; background: #fff; color: #14221c; }
+.desk .journal .lines button { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.desk .journal .choices > div button { flex: 1 1 0; min-width: 0; padding: 0 .3em; }
+.desk .journal .choices .blue button { border-color: #0000a0; background: #0000a0; color: #fff; }
+.desk .journal .choices .danger { grid-area: 1 / 2 / 3 / 3; max-width: 9em; border-color: #ce1126; color: #a50d1e; }
 .desk .notice { position: absolute; bottom: calc(100% + 8px); left: calc(var(--u) * 1.6); z-index: 20; max-width: 40rem; border-radius: 10px; padding: 12px 16px; font: 600 16px/1.35 'Plus Jakarta Sans', sans-serif; text-transform: none; }
 
 /* Tablette debout et téléphone : les boutons passent sous les scores, et la page défile. */
@@ -166,8 +164,10 @@ html[data-mode=light] .hall .band-blue { background: var(--blue); }
     .desk .time { grid-template-columns: 1fr 1fr; }
     .desk .time > :nth-child(2) { grid-row: 1; grid-column: 1 / -1; }
     .desk .orders .main { min-height: 84px; }
-    .desk .orders .side { min-height: 44px; }
-    .desk .foot { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .desk .orders :is(.side, .to-golden) { min-height: 44px; }
+    .desk .journal :is(.lines, .choices) button { min-height: 44px; }
+    .desk .foot { grid-template-rows: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .desk .journal:has(.lines, .choices) { min-height: 0; max-height: none; }
     .desk .foot > button { min-height: 64px; font-size: 18px; }
     .desk .journal { grid-column: 1 / -1; }
     .desk .notice { position: fixed; bottom: 12px; right: 12px; left: 12px; }

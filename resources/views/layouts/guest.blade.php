@@ -33,6 +33,7 @@
             {{ $slot }}
         </div>
     </main>
+    <x-confirm />
     <x-loader />
 </body>
 </html>

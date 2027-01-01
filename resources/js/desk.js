@@ -22,10 +22,9 @@ document.addEventListener('alpine:init', () => {
         error: '',
         offline: false,
         pending: 0,
-        // Correction (CMP-14) : la décision choisie, et le dernier numéro vu à l'ouverture de la fenêtre.
+        // Correction (CMP-14), dans le journal : le choix est ouvert, puis la décision choisie.
+        picking: false,
         fixing: null,
-        seen: 0,
-        reason: '',
         now: performance.now(),
         received: performance.now(),
         queue: Promise.resolve(),
@@ -58,6 +57,8 @@ document.addEventListener('alpine:init', () => {
             const { sequence, state } = this.state;
             if (next.sequence < sequence || (next.sequence === sequence && state === 'finished' && next.state !== 'finished')) return;
             const changed = (next.state === 'finished') !== (state === 'finished');
+            // La correction ouverte portait sur l'état d'avant.
+            if (next.sequence !== sequence || next.state !== state) this.closeFix();
             this.state = next;
             this.celebrate(next);
             this.listen(next);
@@ -99,8 +100,9 @@ document.addEventListener('alpine:init', () => {
             return this.state.running ? 'matte' : this.state.frozen ? 'yoshi' : 'hajime';
         },
 
-        act(action, question = null) {
-            if (!this.can(action) || (question && !window.confirm(question))) return;
+        /** Chaque bouton agit tout de suite, sans question : une erreur s'annule ou se corrige. */
+        act(action) {
+            if (!this.can(action)) return;
             const [type, side = null] = action.split(':');
             const body = { type, side };
             if (type === 'undo') body.sequence = this.state.sequence;
@@ -118,20 +120,23 @@ document.addEventListener('alpine:init', () => {
 
         openFix() {
             this.fixing = null;
-            this.reason = '';
-            this.seen = this.state.sequence;
-            this.$refs.fix.showModal();
+            this.picking = true;
+        },
+
+        closeFix() {
+            this.fixing = null;
+            this.picking = false;
         },
 
         /** Sans décision : elle est retirée. */
         correct(decision = null, side = null) {
-            this.$refs.fix.close();
-            this.send(urls.correct, { target: this.fixing.sequence, decision, side, sequence: this.seen });
+            const target = this.fixing.sequence;
+            this.closeFix();
+            this.send(urls.correct, { target, decision, side, sequence: this.state.sequence });
         },
 
         reopen() {
-            this.$refs.fix.close();
-            this.send(urls.reopen, { reason: this.reason });
+            this.send(urls.reopen, {});
         },
 
         /** Une action à la fois, dans l'ordre. La même clé à chaque essai : le serveur ne compte l'action qu'une fois. */
@@ -180,9 +185,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         key(event) {
-            if (this.$refs.fix.open || event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
+            if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
             const digit = event.code.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
-            const action = digit ? KEYS[digit] : { Space: this.main, KeyT: 'toketa', KeyS: 'sono_mama', Backspace: 'undo' }[event.code];
+            const action = digit ? KEYS[digit] : { Space: this.main, KeyT: 'toketa', KeyS: 'sono_mama', KeyG: 'golden_score', Backspace: 'undo' }[event.code];
             if (action) {
                 event.preventDefault();
                 if (!event.repeat) this.act(action);

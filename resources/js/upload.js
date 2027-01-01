@@ -1,3 +1,5 @@
+import { guardLeaving } from './confirm';
+
 /** Envoi d'une vidéo par morceaux (VID-08) : après une coupure du réseau, il reprend où il s'est arrêté. */
 const WAIT = 3000;
 
@@ -12,13 +14,12 @@ document.addEventListener('alpine:init', () => {
         stopped: false,
 
         init() {
-            this.leave = (event) => this.busy && event.preventDefault();
-            window.addEventListener('beforeunload', this.leave);
+            this.unguard = guardLeaving(() => this.busy);
         },
 
         destroy() {
             this.stopped = true;
-            window.removeEventListener('beforeunload', this.leave);
+            this.unguard();
         },
 
         get percent() {

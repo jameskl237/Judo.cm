@@ -130,7 +130,7 @@ class DeskService
             $winner = $end['winner'] ? $contest->{$end['winner']} : null;
             $contest->forceFill([
                 'state' => ContestState::Finished, 'winner_entry_id' => $winner?->id, 'win_reason' => $end['reason'], 'finished_at' => now(), 'confirmed_by_id' => $actor->id,
-                'result' => ['white' => $final['white'], 'blue' => $final['blue'], 'golden' => $final['golden'], 'ms' => $final['elapsed'] + ($final['golden'] ? $contest->rules['duration_ms'] : 0)],
+                'result' => ['white' => $final['white'], 'blue' => $final['blue'], 'golden' => $final['golden'], 'ms' => $final['elapsed'] + $final['regular']],
             ])->save();
             $next = $this->progress->advance($contest->draw_id);
             $this->audit->record('combats.resultat', $actor, $contest->draw->event, [
@@ -206,15 +206,15 @@ class DeskService
 
     /**
      * Rouvre un résultat validé pour le corriger (CMP-14). Les combattants qu'il a placés quittent la suite du tirage,
-     * tant qu'aucun de leurs combats n'est appelé ; la nouvelle validation les y replace.
+     * tant qu'aucun de leurs combats n'est appelé ; la nouvelle validation les y replace. Le pupitre rouvre sans motif.
      *
      * @return array<string, mixed>
      */
     public function reopen(User $actor, Contest $contest, ?string $reason, ?string $key): array
     {
         $this->authorize($actor, $contest);
-        ['reason' => $reason, 'key' => $key] = Validator::make(['reason' => trim((string) $reason), 'key' => $key], [
-            'reason' => ['required', 'string', 'min:3', 'max:150'], 'key' => ['required', 'string', 'max:64'],
+        ['reason' => $reason, 'key' => $key] = Validator::make(['reason' => trim((string) $reason) ?: null, 'key' => $key], [
+            'reason' => ['nullable', 'string', 'min:3', 'max:150'], 'key' => ['required', 'string', 'max:64'],
         ], ['key.required' => __('L\'en-tête Idempotency-Key est obligatoire.')], ['reason' => __('motif')])->validate();
 
         return DB::transaction(function () use ($actor, $contest, $reason, $key) {
@@ -257,7 +257,7 @@ class DeskService
             $engine = $this->replay($contest, $actions);
             $old = ['vainqueur' => $contest->winner?->person_name ?? 'aucun', 'motif' => Phrase::french(fn (): string => $contest->win_reason->label())];
             $this->add($actions, $contest, $actor, $key, [
-                'type' => ContestActionType::Reopen, 'occurred_at' => $this->after($actions, CarbonImmutable::now()), 'note' => "{$old['vainqueur']}, {$old['motif']}. Motif : {$reason}",
+                'type' => ContestActionType::Reopen, 'occurred_at' => $this->after($actions, CarbonImmutable::now()), 'note' => "{$old['vainqueur']}, {$old['motif']}.".($reason ? " Motif : {$reason}" : ''),
                 'clock_ms' => $engine->state()['elapsed'], 'golden' => $engine->state()['golden'],
             ]);
             $contest->forceFill(['state' => ContestState::InProgress, 'winner_entry_id' => null, 'win_reason' => null, 'finished_at' => null, 'confirmed_by_id' => null, 'result' => null])->save();

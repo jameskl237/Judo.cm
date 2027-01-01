@@ -485,7 +485,7 @@ class DeskTest extends TestCase
         $placed = fn (string $entry): int => $this->schedule->contests($this->event)->whereKeyNot($contest->id)->where(fn ($query) => $query->where('white_entry_id', $entry)->orWhere('blue_entry_id', $entry))->count();
         $this->assertSame([1, 1], [$placed($white), $placed($blue)]);
 
-        $this->assertInvalid('reason', fn () => $this->desk->reopen($this->staff, $contest, ' ', 'r1'));
+        $this->assertInvalid('reason', fn () => $this->desk->reopen($this->staff, $contest, 'x', 'r1'));
         $state = $this->desk->reopen($this->staff, $contest, 'Mauvais combattant', 'r1');
         $this->assertSame(['in_progress', true, 'white'], [$state['state'], $state['reopened'], $state['end']['winner']]);
         $this->assertSame([0, 0], [$placed($white), $placed($blue)]);
@@ -502,6 +502,23 @@ class DeskTest extends TestCase
         $this->assertContains($blue, [$following->white_entry_id, $following->blue_entry_id]);
         $this->assertTrue($this->draws->verify($draw->fresh('contests')));
         $this->assertSame(1, AuditLog::where('action', 'combats.reouverture')->count());
+    }
+
+    public function test_the_desk_acts_at_once_without_any_question(): void
+    {
+        $contest = $this->called();
+        $this->actingAs($this->staff)->get("/pupitre/{$this->event->id}/1")->assertOk()->assertSee('Aller au golden score')->assertDontSee('<dialog', false)->assertDontSee('wire:confirm', false);
+        $this->act($contest, 'hajime');
+        $state = $this->act($contest, 'golden_score', 60);
+        $this->assertSame([true, false, 0], [$state['golden'], $state['running'], $state['clock_ms']]);
+        $this->act($contest, 'hajime', 5);
+        $this->desk->confirm($this->staff, $contest, $this->act($contest, 'yuko white', 20)['sequence']);
+        // La durée compte le temps vraiment combattu : 60 s, puis 20 s de golden score.
+        $this->assertSame(80_000, $contest->refresh()->result['ms']);
+        // Le pupitre rouvre sans demander de motif.
+        $url = "/pupitre/combats/{$contest->id}/reouverture";
+        $state = $this->postJson($url, [], ['Idempotency-Key' => 'r'])->assertOk()->assertJsonPath('data.state', 'in_progress')->json('data');
+        $this->assertStringNotContainsString('Motif', end($state['actions'])['label']);
     }
 
     public function test_a_result_stays_when_the_next_contest_is_already_called(): void

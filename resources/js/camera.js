@@ -1,3 +1,5 @@
+import { guardLeaving } from './confirm';
+
 /**
  * Caméra de l'appareil (VID-01) : l'image part du navigateur vers le serveur vidéo, par WebRTC (protocole WHIP).
  * Une coupure du réseau se répare seule tant que la personne n'a pas arrêté le direct.
@@ -24,20 +26,19 @@ document.addEventListener('alpine:init', () => {
             device: '',
             sound: true,
             portrait: false,
-            onLeave: null,
+            unguard: null,
             onVisible: null,
 
             init() {
                 if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) this.error = texts.insecure;
                 else if (!window.RTCPeerConnection) this.error = texts.unsupported;
-                this.onLeave = (event) => this.sending && event.preventDefault();
                 this.onVisible = () => document.visibilityState === 'visible' && this.sending && this.awake();
-                window.addEventListener('beforeunload', this.onLeave);
+                this.unguard = guardLeaving(() => this.sending);
                 document.addEventListener('visibilitychange', this.onVisible);
             },
 
             destroy() {
-                window.removeEventListener('beforeunload', this.onLeave);
+                this.unguard();
                 document.removeEventListener('visibilitychange', this.onVisible);
                 this.stop();
                 this.release();

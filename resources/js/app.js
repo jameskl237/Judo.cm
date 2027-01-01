@@ -1,3 +1,4 @@
+import './confirm';
 import './camera';
 import './desk';
 import './draw-show';

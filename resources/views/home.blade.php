@@ -92,6 +92,7 @@
     </main>
 
     <footer><div class="in"><b class="nom">Judo.cm</b>@foreach ($visitor as $link) <a href="{{ route($link['route']) }}">{{ $link['label'] }}</a> @endforeach <a href="#hero">{{ __('Haut de page') }}</a></div></footer>
+    <x-confirm />
     <x-loader />
 </body>
 </html>

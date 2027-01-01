@@ -82,9 +82,9 @@
                     <a href="{{ route('judokas.show', $selected) }}" class="btn btn-light">{{ __('Fiche publique') }}</a>
                 </div>
                 @can('manage-accounts')
-                    <form wire:submit="linkAccount" class="mt-6 space-y-3 border-t border-line pt-5">
+                    <form wire:submit="linkAccount" @if ($selected->user) wire:confirm="{{ __('Retirer à ce compte l\'accès à la fiche ?') }}" @endif class="mt-6 space-y-3 border-t border-line pt-5">
                         @if ($selected->user)
-                            <button class="btn btn-light w-full" wire:confirm="{{ __('Retirer à ce compte l\'accès à la fiche ?') }}">{{ __('Détacher le compte') }}</button>
+                            <button class="btn btn-light w-full">{{ __('Détacher le compte') }}</button>
                         @else
                             <x-field name="account_email" :label="__('Compte de l’athlète')" type="email" :hint="__('Le compte doit avoir le rôle « Athlète ». Il pourra changer sa photo.')" required />
                             <button class="btn btn-light w-full">{{ __('Lier ce compte') }}</button>

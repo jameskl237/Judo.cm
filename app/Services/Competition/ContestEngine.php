@@ -11,7 +11,7 @@ use DomainException;
  * toujours le même état. Les temps sont en millisecondes. Les fins viennent des règles, jamais de l'opérateur (CMP-13).
  *
  * @phpstan-type Side array{ippon: int, waza_ari: int, yuko: int, shido: int, hansoku_make: int, forfeit: int}
- * @phpstan-type State array{at: int, started: bool, golden: bool, running: bool, frozen: bool, elapsed: int, osaekomi: ?array{side: string, ms: int}, white: Side, blue: Side, decision: ?string, signal: ?array{type: string, at: int, golden: bool}, end: ?array{winner: ?string, reason: WinReason}}
+ * @phpstan-type State array{at: int, started: bool, golden: bool, running: bool, frozen: bool, elapsed: int, regular: int, osaekomi: ?array{side: string, ms: int}, white: Side, blue: Side, decision: ?string, signal: ?array{type: string, at: int, golden: bool}, end: ?array{winner: ?string, reason: WinReason}}
  * @phpstan-type Rules array{duration_ms: int, golden_ms?: ?int, yuko_ms: int, waza_ari_ms: int, ippon_ms: int, waza_ari_for_ippon: int, shido_limit: int}
  */
 class ContestEngine
@@ -31,7 +31,7 @@ class ContestEngine
     {
         $side = ['ippon' => 0, 'waza_ari' => 0, 'yuko' => 0, 'shido' => 0, 'hansoku_make' => 0, 'forfeit' => 0];
         $this->state = [
-            'at' => 0, 'started' => false, 'golden' => false, 'running' => false, 'frozen' => false, 'elapsed' => 0, 'osaekomi' => null, 'white' => $side, 'blue' => $side, 'decision' => null, 'signal' => null, 'end' => null,
+            'at' => 0, 'started' => false, 'golden' => false, 'running' => false, 'frozen' => false, 'elapsed' => 0, 'regular' => 0, 'osaekomi' => null, 'white' => $side, 'blue' => $side, 'decision' => null, 'signal' => null, 'end' => null,
         ];
     }
 
@@ -122,6 +122,7 @@ class ContestEngine
             $type === Action::Yoshi => [$this->state['running'], $this->state['frozen']] = [true, false],
             $type === Action::SonoMama => [$this->state['running'], $this->state['frozen']] = [false, true],
             $type === Action::Matte => $this->stop(),
+            $type === Action::GoldenScore => $this->startGolden(),
             $type === Action::Osaekomi => $this->state['osaekomi'] = ['side' => $side, 'ms' => 0],
             $type === Action::Toketa => $this->release(),
             $type === Action::Decision => $this->state['decision'] = $side,
@@ -156,7 +157,7 @@ class ContestEngine
             return $late || $both ? null : 'Le combat est terminé : confirmez le résultat, ou annulez la dernière action.';
         }
 
-        if (! $state['started'] && ! in_array($type, [Action::Hajime, Action::Forfeit, Action::HansokuMake], true)) {
+        if (! $state['started'] && ! in_array($type, [Action::Hajime, Action::GoldenScore, Action::Forfeit, Action::HansokuMake], true)) {
             return 'Le combat n\'a pas commencé : lancez-le avec hajime.';
         }
 
@@ -176,6 +177,13 @@ class ContestEngine
             Action::Osaekomi => match (true) {
                 $state['osaekomi'] !== null => 'Une immobilisation est déjà en cours.',
                 ! $state['running'] => 'L\'immobilisation se lance quand le temps tourne.',
+                default => null,
+            },
+            Action::GoldenScore => match (true) {
+                $state['golden'] => 'Le golden score a déjà commencé.',
+                ($this->rules['golden_ms'] ?? null) === 0 => 'Cette catégorie se joue sans golden score.',
+                $state['osaekomi'] !== null => 'Une immobilisation est déjà en cours.',
+                $this->lead() !== 0 => 'Le golden score ne se joue qu\'à égalité.',
                 default => null,
             },
             Action::Toketa => $state['osaekomi'] ? null : 'Aucune immobilisation en cours.',
@@ -268,6 +276,7 @@ class ContestEngine
         if (! $type->isClock() && ! $before['end']) {
             $this->state['elapsed'] = $now['elapsed'];
             $this->state['golden'] = $now['golden'];
+            $this->state['regular'] = $now['regular'];
             $this->state['running'] = $now['running'];
             // Le signal a déjà sonné ; après toketa annulé, le temps finira une autre fois.
             $this->state['signal'] = $type === Action::Toketa ? $before['signal'] : $now['signal'];
@@ -284,7 +293,6 @@ class ContestEngine
     /** Fins de combat, vérifiées après chaque changement (article 13). $at : l'instant du changement, s'il est déjà passé. */
     private function settle(?int $at = null): void
     {
-        [$white, $blue] = [$this->state['white'], $this->state['blue']];
         $out = array_filter(self::SIDES, fn (string $side): bool => $this->state[$side]['hansoku_make'] || $this->state[$side]['forfeit'] || $this->state[$side]['shido'] >= $this->rules['shido_limit']);
 
         if ($out) {
@@ -303,8 +311,7 @@ class ContestEngine
             }
         }
 
-        // Les yuko ne s'additionnent jamais en waza-ari ; un shido n'est pas un score.
-        $lead = [$white['waza_ari'], $white['yuko']] <=> [$blue['waza_ari'], $blue['yuko']];
+        $lead = $this->lead();
         $timeUp = $this->timeUp();
 
         if ($timeUp) {
@@ -316,9 +323,26 @@ class ContestEngine
         } elseif ($timeUp && $this->state['decision']) {
             $this->finish($this->state['decision'], WinReason::Decision);
         } elseif ($timeUp) {
-            $golden = ! $this->state['golden'] && ($this->rules['golden_ms'] ?? null) !== 0;
-            $this->state = [...$this->state, 'running' => false, 'frozen' => false, ...($golden ? ['golden' => true, 'elapsed' => 0] : [])];
+            if (! $this->state['golden'] && ($this->rules['golden_ms'] ?? null) !== 0) {
+                $this->startGolden();
+            } else {
+                [$this->state['running'], $this->state['frozen']] = [false, false];
+            }
         }
+    }
+
+    /** Qui mène : 1 pour Blanc, -1 pour Bleu, 0 à égalité. Les yuko ne s'additionnent jamais en waza-ari ; un shido n'est pas un score. */
+    private function lead(): int
+    {
+        ['white' => $white, 'blue' => $blue] = $this->state;
+
+        return [$white['waza_ari'], $white['yuko']] <=> [$blue['waza_ari'], $blue['yuko']];
+    }
+
+    /** Le chronomètre repart de zéro, à l'arrêt : le golden score se lance avec hajime. regular garde le temps déjà combattu. */
+    private function startGolden(): void
+    {
+        $this->state = [...$this->state, 'running' => false, 'frozen' => false, 'golden' => true, 'regular' => $this->state['elapsed'], 'elapsed' => 0];
     }
 
     private function finish(?string $winner, WinReason $reason): void

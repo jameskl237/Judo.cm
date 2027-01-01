@@ -126,6 +126,8 @@ class Contests extends Component
     public function reopen(ScheduleService $schedule, DeskService $desk): void
     {
         $this->resetErrorBag();
+        $this->reason = trim($this->reason);
+        $this->validate(['reason' => ['required', 'string', 'min:3', 'max:150']], attributes: ['reason' => __('motif')]);
         $contest = $schedule->contests($this->event())->findOrFail($this->reopening);
         $desk->reopen(Auth::user(), $contest, $this->reason, (string) Str::uuid());
         $this->redirectRoute('desk', [$this->eventId, $contest->tatami]);

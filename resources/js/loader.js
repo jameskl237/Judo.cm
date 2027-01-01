@@ -1,3 +1,5 @@
+import { opensPage } from './confirm';
+
 /** Loader central : changement de page, ou bouton dont la réponse tarde. Une attente courte ne montre rien. */
 const PAGE_DELAY = 250;
 const ACTION_DELAY = 600;
@@ -26,21 +28,10 @@ const show = () => {
     clearTimeout(limit);
     limit = setTimeout(reset, GIVE_UP);
 };
-const leave = (cancelled = () => false) => {
+const leave = () => {
     leaving = true;
     clearTimeout(delay);
-    delay = setTimeout(() => (cancelled() ? reset() : show()), PAGE_DELAY);
-};
-
-const opensPage = (link, event) => {
-    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-        return false;
-    }
-    if ((link.target && link.target !== '_self') || link.hasAttribute('download') || !link.protocol.startsWith('http')) {
-        return false;
-    }
-
-    return !(link.hash && link.href.split('#')[0] === location.href.split('#')[0]);
+    delay = setTimeout(show, PAGE_DELAY);
 };
 
 // Sur window, après les autres écouteurs : un clic ou un envoi annulé ne compte pas.
@@ -58,10 +49,10 @@ window.addEventListener('submit', (event) => {
         leave();
     }
 });
-// Redirections et rechargements. Si la page demande de rester (envoi en cours), rien ne s'affiche.
-window.addEventListener('beforeunload', (event) => {
+// Redirections et rechargements.
+window.addEventListener('beforeunload', () => {
     if (!skipped) {
-        leave(() => event.defaultPrevented);
+        leave();
     }
     skipped = false;
 });

@@ -59,6 +59,7 @@
             {{ $slot }}</main>
     </div>
     <x-bottom-nav />
+    <x-confirm />
     <x-loader />
 </body>
 </html>

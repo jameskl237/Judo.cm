@@ -9,6 +9,8 @@ enum ContestActionType: string
     case Matte = 'matte';
     case SonoMama = 'sono_mama';
     case Yoshi = 'yoshi';
+    /** Le combat passe au golden score sans attendre la fin du temps. */
+    case GoldenScore = 'golden_score';
     case Osaekomi = 'osaekomi';
     case Toketa = 'toketa';
     case Ippon = 'ippon';
@@ -35,7 +37,7 @@ enum ContestActionType: string
 
     public function isClock(): bool
     {
-        return in_array($this, [self::Hajime, self::Matte, self::SonoMama, self::Yoshi], true);
+        return in_array($this, [self::Hajime, self::Matte, self::SonoMama, self::Yoshi, self::GoldenScore], true);
     }
 
     public function isScore(): bool
@@ -72,6 +74,7 @@ enum ContestActionType: string
             self::Matte => __('Matte'),
             self::SonoMama => __('Sono-mama'),
             self::Yoshi => __('Yoshi'),
+            self::GoldenScore => __('Golden score'),
             self::Osaekomi => __('Osaekomi'),
             self::Toketa => __('Toketa'),
             self::Ippon => __('Ippon'),

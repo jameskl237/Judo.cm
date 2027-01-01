@@ -2,7 +2,7 @@
     <x-page-header :title="__('Annonces')" :subtitle="__('Informez les clubs, les arbitres ou une région')" />
     <x-status />
     <div class="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <form wire:submit="send" class="card space-y-5">
+        <form wire:submit="send" wire:confirm="{{ __('Envoyer cette annonce maintenant ?') }}" class="card space-y-5">
             <h2 class="text-lg font-extrabold">{{ __('Nouvelle annonce') }}</h2>
             <fieldset>
                 <legend class="eyebrow mb-2">{{ __('Destinataires') }}</legend>
@@ -27,7 +27,7 @@
                 <p class="mt-1 text-right text-xs text-muted"><span x-text="$wire.body.length">0</span> / {{ $maxBody }}</p>
             </div>
             <x-checkbox name="by_email">{{ __('Envoyer aussi par e-mail') }}</x-checkbox>
-            <button class="btn btn-primary w-full sm:w-auto" wire:loading.attr="disabled" wire:confirm="{{ __('Envoyer cette annonce maintenant ?') }}"><x-icon name="megaphone" />{{ __('Envoyer maintenant') }}</button>
+            <button class="btn btn-primary w-full sm:w-auto" wire:loading.attr="disabled"><x-icon name="megaphone" />{{ __('Envoyer maintenant') }}</button>
         </form>
         <section class="card">
             <h2 class="mb-2 text-lg font-extrabold">{{ __('Envoyées récemment') }}</h2>
